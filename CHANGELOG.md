@@ -46,6 +46,9 @@ All notable changes to finledgerpoli are documented here, following [Keep a Chan
 
 ### Changed
 
+- **The package now requires jsonschema 4.26.0** (was 4.25.1). The requirement is exact, so an environment
+  shared with other packages must accept that version. The development and CI tools move to ruff 0.17.6,
+  maturin 1.16.0 and uv 0.13.9.
 - **A strict reader replaces the figure-source reader. No released route reaches it yet.** The earlier reader
   guessed a file's layout and accepted many spellings of an amount, and files were found from which it listed
   only part of a figure. The new one reads a source one way, by the layout its entry declares, and for any bytes
