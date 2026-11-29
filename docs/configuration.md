@@ -55,6 +55,7 @@ commands and the `doctor --check-updates` network gate.
 | `runner_cpus` | CPUs for a recipe's container: 2 by default (1 to 64). |
 | `runner_pids` | Processes a recipe's container may run at once: 128 by default (16 to 4,096). |
 | `runner_tmp_mb` | Size of the container's writable `/tmp`, in MiB: 256 by default (16 to 16,384); the rest of its file system is read-only. These four apply to `docker` and `podman` recipes, not to approved local execution, and while at their defaults they leave the configuration hash as it was. |
+| `recipe_python` | The interpreter a leading `python` means in a recipe run with `--backend local`: `""` (the default) is the first `python`, then `python3`, on an absolute PATH entry; `"finassist"` is finassist's own interpreter; otherwise the interpreter's absolute path. Containers use the image's `python`. At its default it leaves the configuration hash as it was. See [workflows](workflows.md). |
 | `required_recipes` | Recipe names whose fresh passing check records are required for human review. |
 | `blocking_severities` | Finding severities that block readiness: critical/high/medium/low/info. |
 | `readiness_max_age_seconds` | Maximum age of audited review and check evidence. |
@@ -446,8 +447,9 @@ when the configuration names a list:
 - **`forbidden_token_hashes`:** up to 1,024 SHA256 hashes of canonical figures. A hash of a
   short number can be guessed, so keep the hashes private too.
 - **`forbidden_token_sources`:** not available in 0.12.0, and it cannot be turned on. It is planned
-  for a later release, to list the figures in delimited files such as custody exports; its reader can
-  still miss amounts written in shapes it does not read. A configuration that sets it to anything but
+  for a later release, to list the amounts in delimited files such as custody exports, each read
+  strictly by a layout its entry declares; the reader it had could miss amounts written in shapes
+  it did not read. A configuration that sets it to anything but
   an empty list, the default, is refused with `forbidden_token_sources_experimental` before any file is
   read, even beside `"forbidden_token_sources_experimental": true`: listed sources are never ignored.
   List the figures in `forbidden_token_file` or `forbidden_token_hashes` instead.
