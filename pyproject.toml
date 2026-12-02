@@ -25,7 +25,7 @@ classifiers = [
 requires-python = ">=3.11"
 license = "MIT"
 readme = "README.md"
-dependencies = ["httpx==0.28.1", "jsonschema==4.26.0"]
+dependencies = ["httpx==0.29.0", "jsonschema==4.26.0"]
 
 [project.urls]
 Homepage = "https://github.com/EleutheroiEdge/finance-dev-assistant"
@@ -43,7 +43,7 @@ yaml = ["PyYAML==6.0.3"]
 
 # Hash-locked alongside the dev extra for CI, release builds and wheel smoke checks.
 [dependency-groups]
-ci = ["build==1.6.1", "twine==7.0.0", "setuptools==84.2.1", "wheel==0.48.0", "maturin==1.16.0", "uv==0.13.9"]
+ci = ["build==1.6.1", "twine==7.0.0", "setuptools==84.2.1", "wheel==0.48.0", "maturin==1.16.0", "uv==0.13.10"]
 
 [project.scripts]
 finassist = "finassist.cli:main"

@@ -46,6 +46,8 @@ All notable changes to finledgerpoli are documented here, following [Keep a Chan
 
 ### Changed
 
+- **The package now requires httpx 0.29.0** (was 0.28.1). The requirement is exact, so an environment
+  shared with other packages must accept that version. The CI tools move to uv 0.13.10.
 - **The package now requires jsonschema 4.26.0** (was 4.25.1). The requirement is exact, so an environment
   shared with other packages must accept that version. The development and CI tools move to ruff 0.17.6,
   maturin 1.16.0 and uv 0.13.9.
