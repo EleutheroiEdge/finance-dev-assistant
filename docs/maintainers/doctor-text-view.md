@@ -47,7 +47,6 @@ Provider: openai; model configured; network enabled; prices set
 Key variable OPENAI_API_KEY: set
 Packet: 41,230 of 240,000 bytes
 Request: 45,120 bytes; reserves $0.0413
-This run used no network, read no key value and opened no ledger.
 
 Next steps:
   finassist --config finassist.json plan --repo . --base main --head
@@ -66,7 +65,6 @@ Range: main..feature/quarterly-metrics; 1 included; 1 refused; coverage
   incomplete
 Provider: openai; model configured; network enabled; prices set
 Key variable OPENAI_API_KEY: set
-This run used no network, read no key value and opened no ledger.
 
 Blockers
 1. file_limit_exceeded
@@ -149,7 +147,6 @@ Policy: gate-policy.json; from base; sha256 9f9f9f9...9f9f9f; pin matches
 Provider: openai; prices set; allowed host api.openai.com
 Key variable OPENAI_API_KEY: set
 Request: 45,120 of 120,000 bytes; reserves $0.0413
-This run used no network, read no key value and opened no ledger.
 
 Warnings
 1. private_paths_withheld
