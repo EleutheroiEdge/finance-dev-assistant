@@ -129,17 +129,21 @@ def ignore_state_directory(directory: Path, *, created: bool) -> None:
     except OSError:
         # Present already (kept as it is), or not writable: the state itself still works.
         return
+    closed = False
     try:
         data = STATE_IGNORE
         while data:
             data = data[os.write(fd, data):]
+        # The descriptor is released even when close itself fails, so it is never closed twice.
+        closed = True
         os.close(fd)
     except OSError:
         # Never leave a partial file behind: a later run would find it and keep it.
-        try:
-            os.close(fd)
-        except OSError:
-            pass
+        if not closed:
+            try:
+                os.close(fd)
+            except OSError:
+                pass
         try:
             target.unlink()
         except OSError:
@@ -150,7 +154,10 @@ def make_state_directory(directory: Path) -> bool:
     """Create the state directory owner-only; True only when this call created it."""
     try:
         directory.mkdir(mode=0o700, parents=True, exist_ok=False)
-    except FileExistsError:
+    except OSError:
+        # An existing drive, share or mount root can refuse mkdir with another error than
+        # FileExistsError (Windows: access denied); an existing directory is still fine, as with
+        # mkdir(exist_ok=True).
         if not directory.is_dir():
             raise
         return False

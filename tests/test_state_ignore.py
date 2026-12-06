@@ -9,7 +9,7 @@ import pytest
 from finassist.errors import AssistantError
 from finassist.evidence_store import EvidenceStore
 from finassist.ledger import Ledger
-from finassist.platform_support import STATE_IGNORE, ignore_state_directory
+from finassist.platform_support import STATE_IGNORE, ignore_state_directory, make_state_directory
 
 
 def _git(repo: Path, *args: str) -> str:
@@ -104,6 +104,54 @@ def test_a_failed_write_leaves_no_partial_ignore_file(tmp_path, monkeypatch):
     monkeypatch.setattr(os, "write", full)
     ignore_state_directory(tmp_path / ".finassist", created=True)
     assert not (tmp_path / ".finassist" / ".gitignore").exists()
+
+
+def test_a_failed_close_is_not_retried_and_leaves_no_file(tmp_path, monkeypatch):
+    real_close = os.close
+    calls = []
+
+    def failing_close(fd):
+        calls.append(fd)
+        real_close(fd)
+        raise OSError("synthetic: error reported on close")
+
+    (tmp_path / ".finassist").mkdir()
+    monkeypatch.setattr(os, "close", failing_close)
+    ignore_state_directory(tmp_path / ".finassist", created=True)
+    assert len(calls) == 1
+    assert not (tmp_path / ".finassist" / ".gitignore").exists()
+
+
+@pytest.mark.parametrize("error", [PermissionError, IsADirectoryError, OSError])
+def test_an_existing_root_that_refuses_mkdir_is_used_as_it_is(tmp_path, monkeypatch, error):
+    # A drive, share or mount root that already exists can refuse mkdir with another error than
+    # FileExistsError; the state must still open there, as it did with mkdir(exist_ok=True).
+    root = tmp_path / "volume-root"
+    root.mkdir()
+    real_mkdir = Path.mkdir
+
+    def refusing_mkdir(self, *args, **kwargs):
+        if self == root:
+            raise error("synthetic: refused on an existing root")
+        return real_mkdir(self, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "mkdir", refusing_mkdir)
+    assert make_state_directory(root) is False
+    with Ledger(root / "audit.sqlite") as ledger:
+        ledger.append({"event": "synthetic"})
+    with EvidenceStore(root / "evidence.sqlite"):
+        pass
+    # A root the user named that already existed never gets an ignore-all.
+    assert not (root / ".gitignore").exists()
+
+
+def test_a_missing_directory_that_cannot_be_created_still_raises(tmp_path, monkeypatch):
+    def refusing_mkdir(self, *args, **kwargs):
+        raise PermissionError("synthetic: no permission")
+
+    monkeypatch.setattr(Path, "mkdir", refusing_mkdir)
+    with pytest.raises(PermissionError):
+        make_state_directory(tmp_path / "missing")
 
 
 def test_patch_backup_ignores_a_new_state_directory(repository, tmp_path):
