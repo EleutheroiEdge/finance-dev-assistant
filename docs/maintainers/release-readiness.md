@@ -113,6 +113,50 @@ the earlier measurement was a literal under a credential label, and 40 of those 
 `placeholder_credential_paths` is the setting for test files that hold only made-up logins; its numbers (B3a)
 are reported beside B2 and B3 and do not count towards them.
 
+## Where 0.13.0 stands
+
+0.13.0 adds the project's own interpreter for local recipes (`recipe_python`) and the strict figure-source
+reader, which no released route reaches yet, and it holds the fixes and dependency updates merged since 0.12.0.
+It makes no claim about review accuracy: gates D1 to D6 and A7 are still not measured.
+
+Every row was measured on 6 December, offline, with no model call, on a wheel of main at `e7abf61` built the way
+the release workflow builds it (dated by the commit, sdist first, the wheel from the sdist, the sdist normalized;
+SHA-256 `5ca73b5d710f2518cc98cebbeeaeeb4ba3b86d2575fd60e39a3937ce8327481f`) and installed by hash into a fresh
+environment, on the same pinned reference set (`471b2dfe27d4dc2a`, 9 of 9 repositories, 25 changes each, none
+incomplete). The gates that are tests (A1, A4, A5, A6, B5 and B8) ran as the whole suite against that installed
+wheel: 8 groups and the time-limited tests, 0 failed. The release commit changes the version and the notes only.
+Before the tag, its own reproducible build is measured again (gate C1); the tag is pushed only when every count
+below repeats.
+
+| Gate | Result | Met |
+|---|---|---|
+| A1 | The matrix test passes on the wheel | Yes |
+| A2 | 1,092 of 1,092 numbers that the reference changes add are refused when listed, as on 0.12.0 | Yes |
+| A3 | 0 of 6,020 file versions refused with 1,000 control figures listed, and no collision, as on 0.12.0 | Yes |
+| A4 | Not a gate for 0.13.0: the figure-source reader is not reachable (see below). The differential test passes | Yes |
+| A5 | The route tests pass on the wheel | Yes |
+| A6 | The reply-screening tests pass on the wheel | Yes |
+| A7 | Not measured. It needs live calls | No |
+| A8 | Not a gate for 0.13.0 (see below); a measurement of the reader's code. 0 failures in 200,000 seeded mutants: 184,778 refused and 15,222 read | Yes |
+| A9 | Recall 1.000 and 0.998 (95% intervals from 0.997 and 0.994), precision 1.000 at both seeds, on 1,140 synthetic credentials and 340 look-alikes | Yes |
+| A10 | 23 of 23 payloads refused, 0 of 16 ordinary texts refused | Yes |
+| A11 | 450 of 450 checks byte-identical over 5 runs, under both documented setups | Yes |
+| B1 | 9 of 9 drafted policies are accepted by the gate: no change on the gate route as drafted is refused for its policy | Yes |
+| B2 | 185 of 225 (82%), as on 0.12.0. The threshold is 180 | Yes, with 5 to spare |
+| B3 | 188 of 225 (84%), as on 0.12.0. As drafted, 154 | Yes |
+| B3a | With test paths listed: gate route 201 (89%), configuration route 206 (92%), as on 0.12.0 | Reported |
+| B4 | Not re-measured: the refused lines were not read again. The earlier measurement stands: all 45 distinct lines refused for a credential held a literal value under a credential label | Not re-measured (earlier: yes) |
+| B5 | The labelled set passes on the wheel | Yes |
+| B6 | `doctor` median 0.37 s, 95th percentile 2.54 s, slowest 7.19 s over 1,800 runs, at a load average of about 0.9. The dense-number test passes on the wheel | Yes |
+| B7 | `scripts/upgrade_smoke.py` on the wheel: projects made by 0.3.1, 0.4.0, 0.9.0 and 0.10.0 upgrade with their configuration bytes unchanged | Yes |
+| B8 | The misconfiguration tests pass on the wheel | Yes |
+| B9 | Following the remedies sets up 189 changes on the configuration route (84%) and 186 on the gate route (83%), as on 0.12.0. No remedy fails, loops or is unexplained, and none grants a capability. The 36 and 39 left need a person: mostly a credential-like value (32 and 28) | Yes |
+| C1 | To run on the release commit's own build before the tag, as above | Before the tag |
+| D1 to D6 | Not measured. The live run has not been started, and D1 needs 36 more defects | No |
+| E1 | The release workflow attests every file. The README does not give the verifying command yet | No |
+| E2 | `scripts/action_lock.py --check` passes | Yes |
+| E3 | 7.1 on main at `e7abf61` (Scorecard 5.7.0, read on 6 December), up from 6.2. The checks at 0: Maintained (the repository is under 90 days old), Code-Review, CII-Best-Practices, Fuzzing and Contributors; Branch-Protection is 3 | No |
+
 ## Gates
 
 Each gate has a number, a threshold and the command that produces it. A gate without a
@@ -134,7 +178,7 @@ measurement is not passed.
 | A10. Hidden characters | Every payload of the published attack types (bidirectional controls, tag characters, zero-width and other invisible characters) is refused, and no ordinary text in other scripts is | `scripts/hidden_text_accuracy.py`, exit status 0 |
 | A11. The same answer every time | `doctor` on every reference change, under both documented setups (test paths listed, on the configuration and on the gate route), gives the same exit status and the same output and error output bytes in each of 5 runs | `scripts/doctor_stability.py`, exit status 0 |
 
-A4 and A8 measure the figure-source reader. It is not reachable in 0.12.0: a configuration or gate
+A4 and A8 measure the figure-source reader. It is not reachable in 0.12.0 or 0.13.0: a configuration or gate
 policy that lists a figure source is refused whatever else it sets, `"forbidden_token_sources_experimental":
 true` included, so no released route reads one, and A4 and A8 do not gate this release. The reader 0.12.0
 held missed amounts in shapes its corpus did not generate, and a strict reader has replaced it: a source is

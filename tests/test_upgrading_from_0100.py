@@ -100,7 +100,7 @@ def test_every_code_the_section_names_is_a_code_with_a_hint():
 
 def test_the_section_calls_figure_sources_not_available_and_never_complete():
     section = " ".join(_section().split())
-    assert "not available in 0.12.0, and no setting turns them on" in section
+    assert "not available in 0.13.0, and no setting turns them on" in section
     assert f'even beside `"{OPT_IN}": true`' in section
     assert "experimental" not in section.replace(OPT_IN, "") and "opt in" not in section
     # "complete" appears only to say the reader is not a complete screen.

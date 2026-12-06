@@ -446,7 +446,7 @@ when the configuration names a list:
   worktrees, with one figure per line.
 - **`forbidden_token_hashes`:** up to 1,024 SHA256 hashes of canonical figures. A hash of a
   short number can be guessed, so keep the hashes private too.
-- **`forbidden_token_sources`:** not available in 0.12.0, and it cannot be turned on. It is planned
+- **`forbidden_token_sources`:** not available in 0.13.0, and it cannot be turned on. It is planned
   for a later release, to list the amounts in delimited files such as custody exports, each read
   strictly by a layout its entry declares; the reader it had could miss amounts written in shapes
   it did not read. A configuration that sets it to anything but

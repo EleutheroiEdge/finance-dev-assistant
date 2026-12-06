@@ -693,7 +693,7 @@ and other encodings, and, outside `.py` files, hexadecimal.
 
 Two optional settings:
 
-- **`forbidden_token_sources`** is not available in 0.12.0, and it cannot be turned on: the reader
+- **`forbidden_token_sources`** is not available in 0.13.0, and it cannot be turned on: the reader
   it had could miss amounts in shapes it did not read, and the strict reader that replaces it is
   planned for a later release. A policy whose
   `model_review` holds the key at all, whatever its value and even beside
