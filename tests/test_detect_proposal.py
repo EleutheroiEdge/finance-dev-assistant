@@ -264,9 +264,9 @@ def test_a_month_cannot_hold_less_than_a_day_of_the_drafted_budget(tmp_path, cap
 def test_a_day_or_a_month_too_small_for_one_request_is_raised_on_its_own(tmp_path, capsys, monkeypatch, stated, raised,
                                                                         refused):
     """A run budget that is enough does not excuse the other two."""
-    monkeypatch.chdir(tmp_path)  # Its state stays out of the checkout.
     monkeypatch.setenv("REVIEW_PROVIDER_KEY", "fictional-provider-value")
-    # State follows this configuration, so the command runs from the directory that holds it.
+    # State follows this configuration, so the command runs from the directory that holds it,
+    # which also keeps its state out of the checkout.
     monkeypatch.chdir(tmp_path)
     repo, base, head = _near_the_limit(tmp_path)
     pricey = [*PROVIDER[:-4], "--input-usd-per-million", "100", "--output-usd-per-million", "2"]

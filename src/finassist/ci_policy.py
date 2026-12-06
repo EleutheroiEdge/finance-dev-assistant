@@ -36,7 +36,7 @@ _SCHEMA = {
         "max_steps": {"type": "integer", "minimum": 1, "maximum": 64},
         "max_check_seconds": {"type": "integer", "minimum": 1, "maximum": 3600},
         "config": {"type": "object"},
-        "workflow": {"type": "object", "description": "Workflow template structure is validated by the workflow loader; a complete workflow schema is a separate follow-up."},
+        "workflow": {"type": "object", "description": "Workflow template structure is validated by the workflow loader; schemas/workflow-template.schema.json publishes that structure for editors."},
         **FIXTURE_PROPERTIES,
     },
 }

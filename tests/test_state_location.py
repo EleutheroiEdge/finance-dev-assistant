@@ -89,6 +89,27 @@ def test_repository_root_is_the_nearest_ancestor_with_git(tmp_path):
     assert (folder, origin) == (root / ".finassist", "repository")
 
 
+def test_an_unreadable_git_entry_is_skipped_and_never_raises(tmp_path, monkeypatch):
+    root = tmp_path / "repo"
+    inner = root / "inner"
+    nested = inner / "a"
+    nested.mkdir(parents=True)
+    (root / ".git").mkdir()
+    (inner / ".git").mkdir()
+    blocked = inner / ".git"
+    real_is_dir = Path.is_dir
+
+    def is_dir(self):
+        if self == blocked:
+            raise PermissionError("synthetic: access denied")
+        return real_is_dir(self)
+
+    monkeypatch.setattr(Path, "is_dir", is_dir)
+    folder, origin = state_location(Namespace(
+        audit_dir=None, state_dir=None, config=None, repo=nested, command="plan"))
+    assert (folder, origin) == (root / ".finassist", "repository")
+
+
 def test_working_directory_is_used_when_no_git_ancestor_exists(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
     other = tmp_path / "other"

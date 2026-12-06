@@ -63,14 +63,25 @@ def _search_start(args) -> Path:
 
 
 def _repository_root(start: Path) -> Path | None:
-    """The nearest ancestor, start included, holding a .git directory or file. Git itself is not run."""
+    """The nearest ancestor, start included, holding a .git directory or file. Git itself is not run.
+
+    An ancestor that cannot be read counts as holding no .git, so the search goes on instead of failing. The search
+    does not stop at a mount point: a stricter stop could select another folder, and so a second spending ledger,
+    for a checkout that holds state already.
+    """
     current = Path(start).expanduser().absolute()
-    if not current.is_dir():
+    try:
+        if not current.is_dir():
+            current = current.parent
+    except OSError:
         current = current.parent
     for candidate in (current, *current.parents):
         marker = candidate / ".git"
-        if marker.is_dir() or marker.is_file():
-            return candidate
+        try:
+            if marker.is_dir() or marker.is_file():
+                return candidate
+        except OSError:
+            continue
     return None
 
 

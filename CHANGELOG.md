@@ -92,6 +92,14 @@ All notable changes to finledgerpoli are documented here, following [Keep a Chan
 
 ### Fixed
 
+- **The state folder keeps itself out of Git.** A command run without `init` first, such as
+  `doctor` or `plan`, or against another repository through `--repo`, left `.finassist/` with
+  the audit log untracked and not ignored, so one `git add -A` committed it. finassist now
+  writes a `.gitignore` holding `*` into a `.finassist` folder, or a state folder it has just
+  created; your own `.gitignore` is never edited, and a folder you named that already existed
+  is left alone.
+- **An ancestor folder that cannot be read no longer stops the command** while finassist looks
+  for the repository that holds the state folder; it counts as holding no `.git`.
 - **On Windows, a tool named with its suffix is found.** The search of `PATH` always added a
   suffix, so a name such as `pwsh.exe` was looked up as `pwsh.exe.EXE` and reported missing.
 

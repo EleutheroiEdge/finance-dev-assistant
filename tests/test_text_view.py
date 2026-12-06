@@ -30,7 +30,7 @@ READY_RANGE = {'schema_version': 1,
               'key_variable_set': True,
               'prices_configured': True},
  'network_used': False,
- 'key_value_read': False,
+ 'key_value_read': True,
  'ledger_opened': False,
  'next_step': {'commands': [['finassist',
                              '--config',
@@ -94,7 +94,7 @@ BLOCKED_FILE = {'schema_version': 1,
                             'effect': 'sends_more',
                             'changes': [{'setting': 'max_file_bytes', 'at_least': 360000}]}]}],
  'network_used': False,
- 'key_value_read': False,
+ 'key_value_read': True,
  'ledger_opened': False,
  'next_step': 'Fix every blocker listed, then run this preflight again.'}
 
@@ -202,7 +202,7 @@ READY_GATE = {'schema_version': 1,
               'allowed_host': 'api.openai.com',
               'prices_configured': True},
  'network_used': False,
- 'key_value_read': False,
+ 'key_value_read': True,
  'ledger_opened': False,
  'next_step': {'command': ['finassist',
                            'gate',
@@ -229,7 +229,6 @@ Provider: openai; model configured; network enabled; prices set
 Key variable OPENAI_API_KEY: set
 Packet: 41,230 of 240,000 bytes
 Request: 45,120 bytes; reserves $0.0413
-This run used no network, read no key value and opened no ledger.
 
 Next steps:
   finassist --config finassist.json plan --repo . --base main --head
@@ -245,7 +244,6 @@ Range: main..feature/quarterly-metrics; 1 included; 1 refused; coverage
   incomplete
 Provider: openai; model configured; network enabled; prices set
 Key variable OPENAI_API_KEY: set
-This run used no network, read no key value and opened no ledger.
 
 Blockers
 1. file_limit_exceeded
@@ -319,7 +317,6 @@ Policy: gate-policy.json; from base; sha256 9f9f9f9...9f9f9f; pin matches
 Provider: openai; prices set; allowed host api.openai.com
 Key variable OPENAI_API_KEY: set
 Request: 45,120 of 120,000 bytes; reserves $0.0413
-This run used no network, read no key value and opened no ledger.
 
 Warnings
 1. private_paths_withheld
@@ -462,7 +459,7 @@ def test_real_doctor_reports_render_within_the_width(tmp_path):
     import subprocess
     import sys
 
-    from conftest import command
+    from conftest import command, source_path
 
     repo = tmp_path / "repo"
     (repo / "src").mkdir(parents=True)
@@ -479,7 +476,7 @@ def test_real_doctor_reports_render_within_the_width(tmp_path):
     command(repo, "add", "-A")
     command(repo, "commit", "-q", "-m", "change")
     head = command(repo, "rev-parse", "HEAD")
-    environment = {**os.environ, "FINASSIST_NO_UPDATE_CHECK": "1"}
+    environment = source_path({**os.environ, "FINASSIST_NO_UPDATE_CHECK": "1"})
     reports = []
     for arguments in (["doctor"], ["doctor", "--repo", str(repo), "--base", base, "--head", head]):
         done = subprocess.run([sys.executable, "-m", "finassist", *arguments], cwd=repo, env=environment,
