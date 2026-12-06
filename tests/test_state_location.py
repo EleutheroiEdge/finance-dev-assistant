@@ -110,6 +110,46 @@ def test_an_unreadable_git_entry_is_skipped_and_never_raises(tmp_path, monkeypat
     assert (folder, origin) == (root / ".finassist", "repository")
 
 
+def test_an_unreadable_git_file_is_skipped_and_never_raises(tmp_path, monkeypatch):
+    # A .git file (a worktree or submodule pointer) whose check raises after is_dir said no.
+    root = tmp_path / "repo"
+    inner = root / "inner"
+    nested = inner / "a"
+    nested.mkdir(parents=True)
+    (root / ".git").mkdir()
+    (inner / ".git").write_text("gitdir: /synthetic\n", encoding="utf-8", newline="\n")
+    blocked = inner / ".git"
+    real_is_file = Path.is_file
+
+    def is_file(self):
+        if self == blocked:
+            raise PermissionError("synthetic: access denied")
+        return real_is_file(self)
+
+    monkeypatch.setattr(Path, "is_file", is_file)
+    folder, origin = state_location(Namespace(
+        audit_dir=None, state_dir=None, config=None, repo=nested, command="plan"))
+    assert (folder, origin) == (root / ".finassist", "repository")
+
+
+def test_an_unreadable_start_folder_searches_from_its_parent(tmp_path, monkeypatch):
+    root = tmp_path / "repo"
+    nested = root / "a" / "b"
+    nested.mkdir(parents=True)
+    (root / ".git").mkdir()
+    real_is_dir = Path.is_dir
+
+    def is_dir(self):
+        if self == nested:
+            raise PermissionError("synthetic: access denied")
+        return real_is_dir(self)
+
+    monkeypatch.setattr(Path, "is_dir", is_dir)
+    folder, origin = state_location(Namespace(
+        audit_dir=None, state_dir=None, config=None, repo=nested, command="plan"))
+    assert (folder, origin) == (root / ".finassist", "repository")
+
+
 def test_working_directory_is_used_when_no_git_ancestor_exists(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
     other = tmp_path / "other"
