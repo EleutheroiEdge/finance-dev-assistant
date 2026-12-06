@@ -19,6 +19,12 @@ from different folders against one configuration therefore share one spending
 ledger. Keep this directory outside Git. Patch backups remain in the target
 repository's `.finassist/patches`.
 
+So that `git status` stays clean, finassist writes a `.gitignore` holding `*` into a
+`.finassist` directory, or into a state directory it has just created. That file ignores
+the directory and itself; your own `.gitignore` is never edited. A state directory you
+name that already exists is left as it is: ignore it yourself, or use one outside the
+repository.
+
 If the folder a command used before this rule holds a spending ledger and the
 rule selects another, the command stops with `state_location_moved` before it
 writes anything, because two ledgers would each enforce the budget alone.
