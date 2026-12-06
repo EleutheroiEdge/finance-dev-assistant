@@ -124,9 +124,10 @@ the release workflow builds it (dated by the commit, sdist first, the wheel from
 SHA-256 `5ca73b5d710f2518cc98cebbeeaeeb4ba3b86d2575fd60e39a3937ce8327481f`) and installed by hash into a fresh
 environment, on the same pinned reference set (`471b2dfe27d4dc2a`, 9 of 9 repositories, 25 changes each, none
 incomplete). The gates that are tests (A1, A4, A5, A6, B5 and B8) ran as the whole suite against that installed
-wheel: 8 groups and the time-limited tests, 0 failed. The release commit changes the version and the notes only.
-Before the tag, its own reproducible build is measured again (gate C1); the tag is pushed only when every count
-below repeats.
+wheel: 8 groups and the time-limited tests, 0 failed. The release commit (`8fa76b3`, #175) changes no code: it
+sets the version, dates the notes, names 0.13.0 in three guides and their packaged copies, and tightens one test.
+Before the tag, its own reproducible build was measured again (gate C1), and the tag was pushed because every count
+below repeated.
 
 | Gate | Result | Met |
 |---|---|---|
@@ -151,7 +152,8 @@ below repeats.
 | B7 | `scripts/upgrade_smoke.py` on the wheel: projects made by 0.3.1, 0.4.0, 0.9.0 and 0.10.0 upgrade with their configuration bytes unchanged | Yes |
 | B8 | The misconfiguration tests pass on the wheel | Yes |
 | B9 | Following the remedies sets up 189 changes on the configuration route (84%) and 186 on the gate route (83%), as on 0.12.0. No remedy fails, loops or is unexplained, and none grants a capability. The 36 and 39 left need a person: mostly a credential-like value (32 and 28) | Yes |
-| C1 | To run on the release commit's own build before the tag, as above | Before the tag |
+| C1 | On the release commit's own reproducible build (wheel SHA-256 `2a9251183a32e53273cdf027bbf6f67f91601c3f123572c19659f27186cdeec8`), installed by hash, before the tag: the whole suite against the wheel (0 failed), A2, A3, A8 to A11, B1 to B3a, B6, B7 and B9 give the same counts as above. B6 was median 0.36 s, 95th percentile 2.53 s, slowest 7.08 s. Against the wheel of `e7abf61`, its 187 files differ only in the version, the three guides that name it and the package metadata | Yes |
+| C2 | The release workflow rebuilt both archives byte for byte and ran the suite on the wheel before publishing. The files on PyPI have the candidate's digests: the wheel `2a925118…cdeec8` and the sdist `e9664887…26e94ecda`. The wheel downloaded from PyPI by that hash installs, and `finassist --version` and `finledgerpoli --version` print 0.13.0. A1 to A3 and B1 to B3 are those of the candidate, since the bytes are the same | Yes |
 | D1 to D6 | Not measured. The live run has not been started, and D1 needs 36 more defects | No |
 | E1 | The release workflow attests every file. The README does not give the verifying command yet | No |
 | E2 | `scripts/action_lock.py --check` passes | Yes |
