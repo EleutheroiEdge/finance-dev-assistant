@@ -137,6 +137,8 @@ def test_an_unreadable_start_folder_searches_from_its_parent(tmp_path, monkeypat
     nested = root / "a" / "b"
     nested.mkdir(parents=True)
     (root / ".git").mkdir()
+    (root / "a" / ".git").mkdir()
+    (nested / ".git").mkdir()
     real_is_dir = Path.is_dir
 
     def is_dir(self):
@@ -147,7 +149,8 @@ def test_an_unreadable_start_folder_searches_from_its_parent(tmp_path, monkeypat
     monkeypatch.setattr(Path, "is_dir", is_dir)
     folder, origin = state_location(Namespace(
         audit_dir=None, state_dir=None, config=None, repo=nested, command="plan"))
-    assert (folder, origin) == (root / ".finassist", "repository")
+    # The search starts at the parent: the start folder's own .git is never looked at, and the parent's is found.
+    assert (folder, origin) == (root / "a" / ".finassist", "repository")
 
 
 def test_working_directory_is_used_when_no_git_ancestor_exists(tmp_path, monkeypatch):

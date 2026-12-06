@@ -2,7 +2,7 @@
 
 All notable changes to finledgerpoli are documented here, following [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
-## Unreleased
+## 0.13.0 - 2026-12-06
 
 ### Upgrading
 
@@ -31,11 +31,8 @@ All notable changes to finledgerpoli are documented here, following [Keep a Chan
 - **A `python -m MODULE` recipe whose interpreter lacks MODULE stops before it runs.** `check`
   reports `recipe_python_module_missing`, naming the module, instead of saving a failed check
   record. The lookup runs none of the snapshot's code.
-- **Two schema identifiers change for the new setting.** The configuration schema becomes
-  `urn:finledgerpoli:schema:config:3` and the CI policy schema, which refers to it,
-  `urn:finledgerpoli:schema:ci-policy:3`. Documents keep their `schema_version`. Update a pin on
-  a schema identifier or digest.
-- **Figure sources are still not available, and three schema identifiers change.** A configuration or gate
+- **Figure sources are still not available, and three schema identifiers change**, for them and for
+  `recipe_python`. A configuration or gate
   policy that lists `forbidden_token_sources` is refused with `forbidden_token_sources_experimental`, as in
   0.12.0, and one without them loads unchanged and keeps its hash and its `--policy-sha256` pin. The schemas
   now describe a figure-source entry as an object that declares the file's whole layout, so the configuration

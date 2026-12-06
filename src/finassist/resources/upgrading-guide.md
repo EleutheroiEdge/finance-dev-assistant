@@ -115,7 +115,7 @@ for a development build, and these steps are for it.
 
 ### A configuration or gate policy that lists figure sources
 
-Figure sources are not available in 0.12.0, and no setting turns them on. The reader they had
+Figure sources are not available in 0.13.0, and no setting turns them on. The reader they had
 could miss amounts written in shapes it did not read, so it was not a complete screen; a strict
 reader that replaces it is planned for a later release. Listed sources are never ignored: a configuration that sets `forbidden_token_sources` to
 anything but an empty list, and a gate policy that holds the key at all, is refused with
