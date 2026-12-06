@@ -12,7 +12,7 @@ import subprocess
 import tempfile
 
 from .config import Config
-from .platform_support import executable_modes_supported
+from .platform_support import executable_modes_supported, ignore_state_directory
 from .errors import AssistantError
 from .hidden_text import Waiting
 from .scope import git, git_command, git_environment, resolve
@@ -284,6 +284,7 @@ def apply_patch_artifact(repo: Path, artifact: dict, approved_hash: str, config:
         }
     )
     write_private(backup_path, backup_data)
+    ignore_state_directory(repo / ".finassist", created=False)
     try:
         subprocess.run(
             command + ["-"],

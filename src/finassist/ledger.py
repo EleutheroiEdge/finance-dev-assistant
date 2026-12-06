@@ -13,6 +13,7 @@ import sqlite3
 import uuid
 
 from .errors import AssistantError
+from .platform_support import ignore_state_directory, make_state_directory
 from .security import canonical, digest, regular_path
 
 CURRENT_RUN: ContextVar[str | None] = ContextVar("finassist_run", default=None)
@@ -27,7 +28,7 @@ class Ledger:
                 raise AssistantError("audit_evidence_missing")
             self.db = sqlite3.connect(self.path.as_uri() + "?mode=ro", uri=True, timeout=15, isolation_level=None)
             return
-        self.path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+        ignore_state_directory(self.path.parent, created=make_state_directory(self.path.parent))
         self.db = sqlite3.connect(self.path, timeout=15, isolation_level=None)
         self.path.chmod(0o600)
         self.db.executescript("""

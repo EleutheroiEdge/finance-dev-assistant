@@ -102,6 +102,68 @@ def clean_environment() -> dict[str, str]:
     return result
 
 
+# Ignores the directory it sits in, and itself, so `git status` stays clean.
+STATE_IGNORE = b"# Written by finassist: its private state stays out of Git.\n*\n"
+
+
+def ignore_state_directory(directory: Path, *, created: bool) -> None:
+    """Keep finassist's state directory out of Git without editing the project's ignore files.
+
+    Writes a `.gitignore` holding `*` inside the directory: only into a directory finassist has
+    just created or one named `.finassist`, and never over an existing file or link. A directory
+    the user chose that already existed, such as a repository root, is left alone.
+    """
+    from .security import regular_path
+
+    if not (created or directory.name == ".finassist"):
+        return
+    try:
+        # A link or reparse point at the file or any parent is refused before the open: Windows has no
+        # O_NOFOLLOW, and O_EXCL alone does not stop it following a dangling link there.
+        target = regular_path(directory / ".gitignore")
+    except AssistantError:
+        return
+    flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_BINARY", 0)
+    try:
+        fd = os.open(target, flags, 0o644)
+    except OSError:
+        # Present already (kept as it is), or not writable: the state itself still works.
+        return
+    closed = False
+    try:
+        data = STATE_IGNORE
+        while data:
+            data = data[os.write(fd, data):]
+        # The descriptor is released even when close itself fails, so it is never closed twice.
+        closed = True
+        os.close(fd)
+    except OSError:
+        # Never leave a partial file behind: a later run would find it and keep it.
+        if not closed:
+            try:
+                os.close(fd)
+            except OSError:
+                pass
+        try:
+            target.unlink()
+        except OSError:
+            pass
+
+
+def make_state_directory(directory: Path) -> bool:
+    """Create the state directory owner-only; True only when this call created it."""
+    try:
+        directory.mkdir(mode=0o700, parents=True, exist_ok=False)
+    except OSError:
+        # An existing drive, share or mount root can refuse mkdir with another error than
+        # FileExistsError (Windows: access denied); an existing directory is still fine, as with
+        # mkdir(exist_ok=True).
+        if not directory.is_dir():
+            raise
+        return False
+    return True
+
+
 def executable_modes_supported() -> bool:
     return os.name == "posix"
 

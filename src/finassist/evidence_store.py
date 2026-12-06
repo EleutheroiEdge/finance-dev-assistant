@@ -8,6 +8,7 @@ import sqlite3
 
 from .errors import AssistantError
 from .finance import observation_check
+from .platform_support import ignore_state_directory, make_state_directory
 from .security import canonical, check_text, digest
 from . import evidence_schema
 
@@ -18,7 +19,7 @@ class EvidenceStore:
         path = evidence_schema.resolve_evidence_path(path)
         existed = path.exists()
         evidence_schema.check_evidence_schema(path)
-        path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+        ignore_state_directory(path.parent, created=make_state_directory(path.parent))
         self.db = sqlite3.connect(path, timeout=15)
         # Check again before any chmod/DDL: a connection to a pre-existing newer
         # schema must never initialize tables or mutate its bytes.
