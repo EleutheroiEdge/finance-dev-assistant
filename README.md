@@ -121,6 +121,24 @@ a full rollback; later observations are not merged automatically. See the
 [upgrade guide](https://github.com/EleutheroiEdge/finance-dev-assistant/blob/main/docs/upgrading.md)
 or run `finassist guide upgrading` offline.
 
+### Verifying a release
+
+The release workflow, `.github/workflows/release.yml`, attests every distribution it publishes.
+On GitHub each file has build provenance (SLSA v1). On PyPI each file has a PEP 740 attestation
+from that workflow in its `pypi` environment, which PyPI serves at
+`https://pypi.org/integrity/finledgerpoli/<VERSION>/<FILE>/provenance`. To check a downloaded file
+against its GitHub attestation, with the [GitHub CLI](https://cli.github.com/):
+
+```sh
+gh release download v<VERSION> --repo EleutheroiEdge/finance-dev-assistant --pattern "*.whl" --pattern "*.tar.gz"
+gh attestation verify finledgerpoli-<VERSION>-py3-none-any.whl --repo EleutheroiEdge/finance-dev-assistant
+gh attestation verify finledgerpoli-<VERSION>.tar.gz --repo EleutheroiEdge/finance-dev-assistant
+```
+
+Each command prints `Verification succeeded!` and names the build and signer workflow, which for a
+release is `.github/workflows/release.yml@refs/tags/v<VERSION>`. Provenance ties a file to the
+workflow run that built it; it says nothing about whether the code is correct.
+
 ## How it works
 
 1. **Plan:** choose the exact commits, screen source and inspect what will be reviewed.
