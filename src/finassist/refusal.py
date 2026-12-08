@@ -12,7 +12,8 @@ def sensitive(rule: str, lines: list[int] | None = None) -> AssistantError:
     error = AssistantError("sensitive_content")
     error.local_details["rule"] = rule
     if lines is not None:
-        error.local_details["lines"] = sorted(set(lines))[:NAMED_LINES]
-        if len(lines) > NAMED_LINES:
+        distinct = sorted(set(lines))
+        error.local_details["lines"] = distinct[:NAMED_LINES]
+        if len(distinct) > NAMED_LINES:
             error.local_details["more_lines"] = True
     return error

@@ -7,6 +7,7 @@ finds in it. Block text is data: it is tokenized and parsed, never compiled or r
 
 from __future__ import annotations
 
+from bisect import bisect_right
 from pathlib import PurePosixPath
 import re
 
@@ -18,7 +19,9 @@ MARKDOWN_SUFFIXES = frozenset({".md", ".markdown"})
 PYTHON_INFO = frozenset({"python", "py", "python3", "py3"})
 
 _LINES = re.compile(r"\r\n|\r|\n")
-_OPENING = re.compile(r"( {0,3})(`{3,}|~{3,})(.*)")
+_FENCE_LINE = re.compile(r"( *)(`{3,}|~{3,})(.*)")  # a fence after any indent; the scan checks the indent
+# A line ending in `:`, perhaps with a comment after it that holds no quote, is a header.
+_HEADER_COMMENT = re.compile("[:][ \t]*(?:#[^\"']*)?$")
 _PROMPT = re.compile(r"(?:>>>|\.\.\.)(?: |$)")
 _LITERAL = re.compile(r"[\"'0-9]")  # a line without a quote or a digit holds no literal
 # Every credential name the parser looks for ends with one of these words, so a line without one
@@ -43,30 +46,64 @@ def python_fences(text: str) -> list[tuple[int, str]]:
     end of the document. A fence inside another fence is content. When the outer fence is not
     Python, its content is read again for Python fences, so a shorter Python fence shown inside
     a longer one is still screened.
+
+    The scan is linear in the document. Each line is classified once; the indent a fence strips
+    from its content is kept as a running count of spaces rather than as copied lines, since
+    removing up to a spaces and then up to b is removing up to a + b. A fence never closed holds
+    the rest of its range, so the scan simply goes on inside it, and a closing fence is looked up
+    among the bare fence lines of its character instead of by reading every line of the body.
     """
+    lines = _LINES.split(text)
+    marks = []  # (leading spaces, fence character, fence length, info) of each fence-shaped line
+    bare = {"`": [], "~": []}  # indexes of fence lines with nothing after the fence but blanks
+    for index, line in enumerate(lines):
+        shape = _FENCE_LINE.fullmatch(line)
+        if shape is None:
+            marks.append(None)
+            continue
+        info = shape.group(3)
+        marks.append((len(shape.group(1)), shape.group(2)[0], len(shape.group(2)), info))
+        if info.strip(" \t") == "":
+            bare[shape.group(2)[0]].append(index)
     found = []
-    work = [(_LINES.split(text), 1)]
+    work = [(0, len(lines), 0)]  # (first index, end index, spaces already removed)
     while work:
-        lines, first = work.pop()
-        index = 0
-        while index < len(lines):
-            opening = _OPENING.fullmatch(lines[index])
-            if opening is None or (opening.group(2)[0] == "`" and "`" in opening.group(3)):
+        index, stop, cut = work.pop()
+        while index < stop:
+            mark = marks[index]
+            if mark is None or mark[0] - cut > 3 or (mark[1] == "`" and "`" in mark[3]):
                 index += 1
                 continue
-            indent, fence, info = len(opening.group(1)), opening.group(2), opening.group(3)
-            closing = re.compile(" {0,3}" + re.escape(fence[0]) + "{" + str(len(fence)) + ",}[ \t]*")
-            end = index + 1
-            while end < len(lines) and closing.fullmatch(lines[end]) is None:
-                end += 1
-            body = [re.sub("^ {0,%d}" % indent, "", line) for line in lines[index + 1:end]]
-            start = first + index + 1
+            spaces, char, length, info = mark
+            indent = max(0, spaces - cut)
+            end = stop
+            candidates = bare[char]
+            for position in range(bisect_right(candidates, index), len(candidates)):
+                candidate = candidates[position]
+                if candidate >= stop:
+                    break
+                c_spaces, _char, c_length, _info = marks[candidate]
+                if c_length >= length and c_spaces - cut <= 3:
+                    end = candidate
+                    break
+            inner = cut + indent
             if _info_word(info) in PYTHON_INFO:
-                found.append((start, "\n".join(body) + "\n"))
-            elif body:
-                work.append((body, start))
-            index = end + 1
+                body = [_strip_spaces(line, inner) for line in lines[index + 1:end]]
+                found.append((index + 2, "\n".join(body) + "\n"))
+                index = end + 1
+            elif end == stop:  # never closed: its content is the rest of this range
+                index, cut = index + 1, inner
+            else:
+                if end > index + 1:
+                    work.append((index + 1, end, inner))
+                index = end + 1
     return sorted(found)
+
+
+def _strip_spaces(line: str, count: int) -> str:
+    """The line without up to `count` leading spaces."""
+    keep = len(line) - len(line.lstrip(" "))
+    return line[min(keep, count):]
 
 
 def fence_credential_hits(block: str, first_line: int) -> list[tuple[int, str]]:
@@ -74,8 +111,8 @@ def fence_credential_hits(block: str, first_line: int) -> list[tuple[int, str]]:
 
     A block that tokenizes and parses is read whole. One that does not, such as a snippet with
     interpreter prompts or with lines left out, is read line by line: each line, with a `>>>`
-    or `...` prompt and its indent removed, is parsed on its own, and a line ending in `:` is
-    read as the header of a compound statement. A line that still does not parse keeps only the
+    or `...` prompt and its indent removed, is parsed on its own, and a line ending in `:`, or
+    in `:` and a comment, is read as the header of a compound statement. A line that still does not parse keeps only the
     text rules, which have already read the whole document.
     """
     screen = python_screen(block)
@@ -89,8 +126,9 @@ def fence_credential_hits(block: str, first_line: int) -> list[tuple[int, str]]:
             code = code[prompt.end():].strip()
         if not _LITERAL.search(code) or not _LABEL_WORD.search(code):
             continue
-        if code.endswith(":"):
-            code += " ..."
+        header = _HEADER_COMMENT.search(code)
+        if header is not None:  # a compound statement's header, with or without a comment after it
+            code = code[:header.start() + 1] + " ..."
         screen = python_screen(code + "\n")
         if screen is not None:
             hits += [(first_line + offset, kind) for _line, kind in screen.credential_hits]

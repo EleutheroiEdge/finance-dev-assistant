@@ -155,3 +155,65 @@ def test_python_fence_credential_never_dispatches_or_reserves(gate_case, monkeyp
     report, calls = run(gate_case)
     assert report["verdict"] == "BLOCKED" and report["reasons"] == ["sensitive_content"] and not calls
     assert not (gate_case["state"] / "audit.sqlite").exists()
+
+
+def _nested_reference(text):
+    """The first, quadratic reading of the fences, kept as the oracle for the linear scan."""
+    import re
+    from finassist.markdown_python import PYTHON_INFO, _info_word
+    opening_shape = re.compile(r"( {0,3})(`{3,}|~{3,})(.*)")
+    found, work = [], [(re.split(r"\r\n|\r|\n", text), 1)]
+    while work:
+        lines, first = work.pop()
+        index = 0
+        while index < len(lines):
+            opening = opening_shape.fullmatch(lines[index])
+            if opening is None or (opening.group(2)[0] == "`" and "`" in opening.group(3)):
+                index += 1
+                continue
+            indent, fence, info = len(opening.group(1)), opening.group(2), opening.group(3)
+            closing = re.compile(" {0,3}" + re.escape(fence[0]) + "{" + str(len(fence)) + ",}[ \t]*")
+            end = index + 1
+            while end < len(lines) and closing.fullmatch(lines[end]) is None:
+                end += 1
+            body = [re.sub("^ {0,%d}" % indent, "", line) for line in lines[index + 1:end]]
+            if _info_word(info) in PYTHON_INFO:
+                found.append((first + index + 1, "\n".join(body) + "\n"))
+            elif body:
+                work.append((body, first + index + 1))
+            index = end + 1
+    return sorted(found)
+
+
+def test_the_linear_scan_finds_what_the_nested_reading_finds():
+    import random
+    pieces = ["```", "````", "~~~", "~~~~", "```python", "````py", "~~~python3", "```text", "~~~~ md",
+              "``` `x`", "text", "x = 1", "", "```\t", "~~~~~"]
+    chooser = random.Random(65)
+    for _ in range(3000):
+        lines = [" " * chooser.choice((0, 0, 0, 1, 2, 3, 4, 5, 7)) + chooser.choice(pieces)
+                 for _ in range(chooser.randrange(1, 14))]
+        text = "\n".join(lines) + chooser.choice(("", "\n"))
+        assert python_fences(text) == _nested_reference(text), text
+
+
+@pytest.mark.alone
+def test_fences_never_closed_one_inside_another_are_read_in_one_pass():
+    import time
+    chained = "```text\n" * 50_000 + f"```python\n{TYPED}\n"
+    began = time.perf_counter()
+    assert [first for first, _ in python_fences(chained)] == [50_002]
+    nested = "".join("~" * (3 + depth) + " text\n" for depth in range(400)) + "x\n" * 20_000
+    assert python_fences(nested) == []
+    assert time.perf_counter() - began < 20  # the nested reading took minutes for the first alone
+
+
+def test_a_compound_header_with_a_comment_is_read_as_a_header():
+    block = f"if x\ndef connect({AK}: str = {Q}{KEY}{Q}):  # a demo\n"
+    assert refusal(f"```python\n{block}```\n")["lines"] == [3]
+
+
+def test_a_refusal_counts_each_line_once():
+    from finassist.refusal import NAMED_LINES, sensitive
+    assert "more_lines" not in sensitive("credential_label", [1, 1] * NAMED_LINES).local_details
+    assert sensitive("credential_label", list(range(NAMED_LINES + 1))).local_details["more_lines"] is True
