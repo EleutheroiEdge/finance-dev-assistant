@@ -43,7 +43,7 @@ yaml = ["PyYAML==6.0.3"]
 
 # Hash-locked alongside the dev extra for CI, release builds and wheel smoke checks.
 [dependency-groups]
-ci = ["build==1.6.1", "twine==7.0.0", "setuptools==84.2.1", "wheel==0.48.0", "maturin==1.16.0", "uv==0.13.10"]
+ci = ["build==1.6.1", "twine==7.0.0", "setuptools==84.2.1", "wheel==0.48.0", "maturin==1.16.0", "uv==0.13.12"]
 
 [project.scripts]
 finassist = "finassist.cli:main"
