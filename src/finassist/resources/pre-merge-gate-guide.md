@@ -146,8 +146,8 @@ docstrings and other string text are screened with the text rules, and known
 secret formats are screened across the whole file. Python that does not tokenize
 and parse keeps the strict text rules.
 
-Other files (YAML, JSON, Markdown, TypeScript, Kotlin and so on) use the text
-rules. Credential-bearing key labels (`secret_key`, `aws_secret_access_key`,
+Other files (YAML, JSON, Markdown outside Python fences, TypeScript, Kotlin and so
+on) use the text rules. Credential-bearing key labels (`secret_key`, `aws_secret_access_key`,
 `access_key` and labels containing private, signing, encryption, client, master,
 auth or api), and password, secret, API-key and access/GitHub-token labels, are
 screened when their values meet the length/shape threshold. Bare `key` and
@@ -168,12 +168,12 @@ active-policy rollback screens both versions with their paths.
 Known limits of the text rules, which are no longer extended:
 
 - A typed assignment in non-Python text, such as `password: str = "..."` in a
-  Markdown code block, is not detected.
+  YAML value or a Markdown fence not marked as Python, is not detected.
 - A credential-named label followed by a digit-bearing type name, such as
   `signing_key` annotated `Ed25519PrivateKey`, is refused in Markdown, YAML,
   TypeScript or Kotlin.
 - Digit-free all-caps unquoted values resemble constants and are not detected.
-- Labels outside the vocabulary (for example `auth_token` or `pwd`) and values
+- Labels outside the vocabulary (for example `pwd` or `passphrase`) and values
   shorter than the threshold are not detected.
 - Values split across lines, encoded or built at runtime are not detected.
 

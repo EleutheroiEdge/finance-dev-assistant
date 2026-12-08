@@ -23,11 +23,13 @@ from .code_text import (MIN_SECRET_LENGTH, code_text, in_block_scalar, is_expans
                         is_yaml, looks_like_nested_key, yaml_block_scalars)
 from .errors import AssistantError
 from .hidden_text import Waiting, check_hidden, check_hidden_document, hidden
+from .markdown_python import is_markdown_path, screen_markdown_python
 from .occurrence_identity import active_allowance, allowance_in_effect
 from .platform_support import canonical_system_path
 from .path_alias_data import ASCII_CONFUSABLES, DEFAULT_IGNORABLE_RANGES
 from .python_annotations import credential_screening_view
 from .python_source import is_python_path, python_screen
+from .refusal import NAMED_LINES as _NAMED_LINES, sensitive as _sensitive
 from .reply_quotes import ends_there, read_reply
 from .signed_token import SIGNED_TOKEN
 
@@ -181,7 +183,6 @@ PLACEHOLDER_PATTERN = re.compile(r"[A-Za-z0-9_./*-]{1,512}")  # what such an ent
 PLACEHOLDER_STARS = re.compile(r"\*+")
 _FILE_SUFFIX = re.compile(r"\.[A-Za-z0-9*]+\Z")
 _NAMED = re.compile(r"[A-Za-z0-9]")
-_NAMED_LINES = 20  # line numbers a refusal names in local output
 
 
 def digest(data: bytes) -> str:
@@ -569,6 +570,8 @@ def _screen_credentials(text: str, extra_patterns: tuple[str, ...], source_path:
     try:
         _screen_text(text, credential_screening_view(text, source_path), extra_patterns, syntax,
                      credential_labels=labels)
+        if is_markdown_path(source_path):
+            screen_markdown_python(text, labels)
     except AssistantError as exc:
         allowance = active_allowance()
         if exc.code == "sensitive_content" and allowance is not None and allowance.explain(source_path):
@@ -864,17 +867,6 @@ def _hits(pattern: re.Pattern, text: str, syntax, first_line: int = 1) -> list[i
         if len(lines) > _NAMED_LINES:
             break
     return lines
-
-
-def _sensitive(rule: str, lines: list[int] | None = None) -> AssistantError:
-    """The refusal. The rule and the lines are for local output only, and it never holds a value."""
-    error = AssistantError("sensitive_content")
-    error.local_details["rule"] = rule
-    if lines is not None:
-        error.local_details["lines"] = sorted(set(lines))[:_NAMED_LINES]
-        if len(lines) > _NAMED_LINES:
-            error.local_details["more_lines"] = True
-    return error
 
 
 def refusal_location(error: AssistantError) -> dict:
