@@ -61,6 +61,18 @@ docstrings and other string text are screened with the text rules, and known
 secret formats are screened across the whole file. Python that does not tokenize
 and parse keeps the strict text rules.
 
+In Markdown (`.md`, `.markdown`), after the text rules have read the whole
+document, each fenced block whose info string starts with `python`, `py`,
+`python3` or `py3` (in any letter case, or written `{.python}`) is read with the
+same parser rules: a credential-named literal there is refused, with the line it
+stands on. Backtick and tilde fences follow CommonMark, and a fence that is never
+closed runs to the end of the document. A Python fence shown inside a longer fence
+of another language is read too. A block that does not parse, such as one with
+`>>>` prompts or elided lines, is read line by line, and a line that still does
+not parse keeps only the text rules. Fences in block quotes or list items indented
+past three spaces, and indented code blocks, are not read as Python. Block text is
+parsed, never run.
+
 In TypeScript and JavaScript (`.ts`, `.mts`, `.cts`, `.js`, `.mjs`, `.cjs`), Go, Java,
 Kotlin and SQL files, the screen first finds the file's strings and comments. In these
 languages a string literal needs quotes, so a credential-named field followed by an
@@ -244,11 +256,11 @@ only where a credential label stands before it.
 Known limits of the text rules, which are no longer extended:
 
 - A typed assignment in non-Python text, such as `password: str = "..."` in a
-  Markdown code block, is not detected.
+  YAML value or a Markdown fence not marked as Python, is not detected.
 - A credential-named label followed by a digit-bearing type name, such as
   `signing_key` annotated `Ed25519PrivateKey`, is refused in Markdown and YAML.
 - Digit-free all-caps unquoted values resemble constants and are not detected.
-- Labels outside the vocabulary (for example `auth_token` or `pwd`) and values
+- Labels outside the vocabulary (for example `pwd` or `passphrase`) and values
   shorter than the threshold are not detected.
 - Values split across lines, encoded or built at runtime are not detected.
 

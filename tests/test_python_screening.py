@@ -103,7 +103,8 @@ def test_unparseable_python_keeps_the_strict_text_rules():
     ("c.yaml", f"aws_secret_access_key: {KEY}Yb3\n", True),
     ("c.yaml", f"{SK}: Ed25519PrivateKey\n", True),             # documented text-rule limit
     ("README.md", f"```python\n{SK}: Ed25519PrivateKey\n```\n", True),
-    ("README.md", f"```python\npassword: str = {Q}{KEY}{Q}\n```\n", False),  # documented gap
+    ("README.md", f"```python\npassword: str = {Q}{KEY}{Q}\n```\n", True),   # Python fence (#65)
+    ("notes.txt", f"```python\npassword: str = {Q}{KEY}{Q}\n```\n", False),  # documented gap
     ("c.yaml", f"auth_key: {CAPS}\n", False),                   # documented gap
 ])
 def test_non_python_files_keep_the_text_rules(name, source, refused):

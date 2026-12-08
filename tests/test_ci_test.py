@@ -169,6 +169,7 @@ def test_every_test_that_times_itself_is_marked_to_run_alone():
         "test_strict_figure_sources.py::test_a_large_file_is_read_in_time",
         "test_strict_figure_sources.py::test_a_thousand_row_export_lists_every_amount_in_time",
         "test_hidden_text.py::test_a_million_characters_are_screened_in_bounded_time",
+        "test_markdown_python.py::test_fences_never_closed_one_inside_another_are_read_in_one_pass",
         "test_python_screening.py::test_long_zero_runs_screen_in_linear_time",
         "test_python_screening.py::test_many_numeric_credential_values_screen_in_linear_time",
         "test_python_screening.py::test_many_literals_screen_in_linear_time",
