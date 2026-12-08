@@ -29,6 +29,28 @@ def test_cash_reconciles_to_the_cent_and_detects_fee_omission():
     assert not weights_check(["0.3", "0.6"])["passed"]
 
 
+def test_weights_check_is_exact_unless_a_tolerance_is_given():
+    # Off by half a millionth on a percent scale, and by 1e-17: both fail by default.
+    short = weights_check(["99.9999995"], total="100")
+    assert not short["passed"]
+    assert short["tolerance"] == "0"
+    assert short["actual"] == "99.9999995"
+    assert not weights_check(["100.00000000000000001"], total="100")["passed"]
+    assert weights_check(["40", "60"], total="100")["passed"]
+    # A stated tolerance still applies, inclusively, and is echoed back.
+    lenient = weights_check(["99.9999995"], total="100", tolerance="0.000001")
+    assert lenient["passed"]
+    assert lenient["tolerance"] == "0.000001"
+    assert weights_check(["99.999999"], total="100", tolerance="0.000001")["passed"]
+    assert not weights_check(["99.9999989"], total="100", tolerance="0.000001")["passed"]
+    # A negative weight fails whatever the tolerance.
+    assert not weights_check(["-1", "101"], total="100", tolerance="5")["passed"]
+    with pytest.raises(AssistantError, match="invalid_weight_check"):
+        weights_check(["1"], tolerance="-0.1")
+    with pytest.raises(AssistantError, match="invalid_weight_check"):
+        weights_check([])
+
+
 def test_money_arithmetic_does_not_inherit_low_precision():
     with localcontext() as context:
         context.prec = 4

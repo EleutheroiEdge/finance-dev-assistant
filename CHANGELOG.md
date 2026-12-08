@@ -4,6 +4,13 @@ All notable changes to finledgerpoli are documented here, following [Keep a Chan
 
 ## 0.14.0 - Unreleased
 
+### Upgrading
+
+- **`finance-check weights` is exact by default.** The default `tolerance` was `"0.000001"`, so on a
+  percent scale a weight off by half a millionth passed: about $2.50 on a $500M book. It is now
+  `"0"`, the same as `finance-check cash`. To keep the old behaviour, pass
+  `"tolerance": "0.000001"` in the input. The result now also reports the `tolerance` it applied.
+
 ### Changed
 
 - **A credential in a Python fence in Markdown is refused.** After the text rules read a `.md` or
