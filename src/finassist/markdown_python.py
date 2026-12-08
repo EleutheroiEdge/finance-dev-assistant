@@ -7,9 +7,11 @@ finds in it. Block text is data: it is tokenized and parsed, never compiled or r
 
 from __future__ import annotations
 
-from bisect import bisect_right
+from bisect import bisect_left, bisect_right
+import io
 from pathlib import PurePosixPath
 import re
+import tokenize
 
 from .python_source import python_screen
 from .refusal import sensitive
@@ -20,8 +22,6 @@ PYTHON_INFO = frozenset({"python", "py", "python3", "py3"})
 
 _LINES = re.compile(r"\r\n|\r|\n")
 _FENCE_LINE = re.compile(r"( *)(`{3,}|~{3,})(.*)")  # a fence after any indent; the scan checks the indent
-# A line ending in `:`, perhaps with a comment after it that holds no quote, is a header.
-_HEADER_COMMENT = re.compile("[:][ \t]*(?:#[^\"']*)?$")
 _PROMPT = re.compile(r"(?:>>>|\.\.\.)(?: |$)")
 _LITERAL = re.compile(r"[\"'0-9]")  # a line without a quote or a digit holds no literal
 # Every credential name the parser looks for ends with one of these words, so a line without one
@@ -47,11 +47,13 @@ def python_fences(text: str) -> list[tuple[int, str]]:
     Python, its content is read again for Python fences, so a shorter Python fence shown inside
     a longer one is still screened.
 
-    The scan is linear in the document. Each line is classified once; the indent a fence strips
-    from its content is kept as a running count of spaces rather than as copied lines, since
-    removing up to a spaces and then up to b is removing up to a + b. A fence never closed holds
-    the rest of its range, so the scan simply goes on inside it, and a closing fence is looked up
-    among the bare fence lines of its character instead of by reading every line of the body.
+    Each line is classified once, and each is read by one scan only: a fence's content is read
+    by the scan of that fence, and the scan around it goes on after its closing line. The indent
+    a fence strips from its content is kept as a running count of spaces rather than as copied
+    lines, since removing up to a spaces and then up to b is removing up to a + b. A fence never
+    closed holds the rest of its range, so the scan goes on inside it. A closing fence is found
+    with a search tree over the bare fence lines of its character, in time logarithmic in their
+    number; one tree is built for each depth of stripped indent the scan reaches.
     """
     lines = _LINES.split(text)
     marks = []  # (leading spaces, fence character, fence length, info) of each fence-shaped line
@@ -65,7 +67,7 @@ def python_fences(text: str) -> list[tuple[int, str]]:
         marks.append((len(shape.group(1)), shape.group(2)[0], len(shape.group(2)), info))
         if info.strip(" \t") == "":
             bare[shape.group(2)[0]].append(index)
-    found = []
+    found, closers = [], {}
     work = [(0, len(lines), 0)]  # (first index, end index, spaces already removed)
     while work:
         index, stop, cut = work.pop()
@@ -76,16 +78,13 @@ def python_fences(text: str) -> list[tuple[int, str]]:
                 continue
             spaces, char, length, info = mark
             indent = max(0, spaces - cut)
-            end = stop
             candidates = bare[char]
-            for position in range(bisect_right(candidates, index), len(candidates)):
-                candidate = candidates[position]
-                if candidate >= stop:
-                    break
-                c_spaces, _char, c_length, _info = marks[candidate]
-                if c_length >= length and c_spaces - cut <= 3:
-                    end = candidate
-                    break
+            reach = (char, cut)
+            if reach not in closers:  # lengths of the lines that can close a fence at this indent
+                closers[reach] = _Longest([marks[line][2] if marks[line][0] - cut <= 3 else 0
+                                           for line in candidates])
+            found_at = closers[reach].first(bisect_right(candidates, index), bisect_left(candidates, stop), length)
+            end = stop if found_at is None else candidates[found_at]
             inner = cut + indent
             if _info_word(info) in PYTHON_INFO:
                 body = [_strip_spaces(line, inner) for line in lines[index + 1:end]]
@@ -106,13 +105,53 @@ def _strip_spaces(line: str, count: int) -> str:
     return line[min(keep, count):]
 
 
+class _Longest:
+    """A segment tree of maxima: the leftmost value in a range that is at least a bound."""
+
+    def __init__(self, values: list[int]):
+        self._size = 1
+        while self._size < len(values):
+            self._size *= 2
+        self._tree = [0] * (2 * self._size)
+        self._tree[self._size:self._size + len(values)] = values
+        for node in range(self._size - 1, 0, -1):
+            self._tree[node] = max(self._tree[2 * node], self._tree[2 * node + 1])
+
+    def first(self, start: int, stop: int, bound: int) -> int | None:
+        """The leftmost index in [start, stop) whose value is at least `bound`, or None.
+
+        A node is entered only when its maximum reaches the bound, so outside the two edges of
+        the range every node entered holds an answer: the walk is logarithmic in the size.
+        """
+        def walk(node: int, low: int, high: int) -> int | None:
+            if high <= start or low >= stop or self._tree[node] < bound:
+                return None
+            if high - low == 1:
+                return low
+            middle = (low + high) // 2
+            left = walk(2 * node, low, middle)
+            return left if left is not None else walk(2 * node + 1, middle, high)
+        return walk(1, 0, self._size) if start < stop else None
+
+
+def _without_comment(code: str) -> str:
+    """The line without a trailing comment, found by Python's tokenizer (which runs nothing)."""
+    try:
+        for token in tokenize.generate_tokens(io.StringIO(code).readline):
+            if token.type == tokenize.COMMENT:
+                return code[:token.start[1]].rstrip()
+    except (tokenize.TokenError, SyntaxError, ValueError):
+        pass
+    return code
+
+
 def fence_credential_hits(block: str, first_line: int) -> list[tuple[int, str]]:
     """(document line, kind) of each credential-named literal in one Python fence.
 
     A block that tokenizes and parses is read whole. One that does not, such as a snippet with
     interpreter prompts or with lines left out, is read line by line: each line, with a `>>>`
-    or `...` prompt and its indent removed, is parsed on its own, and a line ending in `:`, or
-    in `:` and a comment, is read as the header of a compound statement. A line that still does not parse keeps only the
+    or `...` prompt, its indent and any comment removed, is parsed on its own, and a line ending
+    in `:` is read as the header of a compound statement. A line that still does not parse keeps only the
     text rules, which have already read the whole document.
     """
     screen = python_screen(block)
@@ -126,9 +165,9 @@ def fence_credential_hits(block: str, first_line: int) -> list[tuple[int, str]]:
             code = code[prompt.end():].strip()
         if not _LITERAL.search(code) or not _LABEL_WORD.search(code):
             continue
-        header = _HEADER_COMMENT.search(code)
-        if header is not None:  # a compound statement's header, with or without a comment after it
-            code = code[:header.start() + 1] + " ..."
+        code = _without_comment(code)
+        if code.endswith(":"):  # a compound statement's header: give it a body to parse
+            code += " ..."
         screen = python_screen(code + "\n")
         if screen is not None:
             hits += [(first_line + offset, kind) for _line, kind in screen.credential_hits]

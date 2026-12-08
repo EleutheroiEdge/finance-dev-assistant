@@ -205,11 +205,14 @@ def test_fences_never_closed_one_inside_another_are_read_in_one_pass():
     assert [first for first, _ in python_fences(chained)] == [50_002]
     nested = "".join("~" * (3 + depth) + " text\n" for depth in range(400)) + "x\n" * 20_000
     assert python_fences(nested) == []
+    shorter_after = "````text\n" * 25_000 + "```\n" * 25_000 + "    ````\n" * 25_000  # none closes them
+    assert python_fences(shorter_after) == []
     assert time.perf_counter() - began < 20  # the nested reading took minutes for the first alone
 
 
-def test_a_compound_header_with_a_comment_is_read_as_a_header():
-    block = f"if x\ndef connect({AK}: str = {Q}{KEY}{Q}):  # a demo\n"
+@pytest.mark.parametrize("comment", ["# a demo", "# don't use it", '# the "demo" key: see below'])
+def test_a_compound_header_with_a_comment_is_read_as_a_header(comment):
+    block = f"if x\ndef connect({AK}: str = {Q}{KEY}{Q}):  {comment}\n"
     assert refusal(f"```python\n{block}```\n")["lines"] == [3]
 
 
