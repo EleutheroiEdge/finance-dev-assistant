@@ -2,6 +2,15 @@
 
 All notable changes to finledgerpoli are documented here, following [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## 0.14.0 - Unreleased
+
+### Upgrading
+
+- **`finance-check weights` is exact by default.** The default `tolerance` was `"0.000001"`, so on a
+  percent scale a weight off by half a millionth passed: about $2.50 on a $500M book. It is now
+  `"0"`, the same as `finance-check cash`. To keep the old behaviour, pass
+  `"tolerance": "0.000001"` in the input. The result now also reports the `tolerance` it applied.
+
 ## 0.13.0 - 2026-12-06
 
 ### Upgrading

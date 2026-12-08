@@ -78,7 +78,8 @@ def tax_estimate(*, short_term, long_term, short_rate, long_rate, method: str) -
 
 
 @_exact_math
-def weights_check(weights: list, *, total="1", tolerance="0.000001") -> dict:
+def weights_check(weights: list, *, total="1", tolerance="0") -> dict:
+    # Exact by default, like cash_check: a tolerance is a stated choice, never a silent one.
     values = [number(v) for v in weights]
     tol = number(tolerance)
     if not values or tol < 0:
@@ -89,6 +90,7 @@ def weights_check(weights: list, *, total="1", tolerance="0.000001") -> dict:
         "passed": all(v >= 0 for v in values) and abs(actual - number(total)) <= tol,
         "actual": str(actual),
         "expected": str(number(total)),
+        "tolerance": str(tol),
     }
 
 
