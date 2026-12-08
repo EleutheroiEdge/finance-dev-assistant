@@ -2,6 +2,16 @@
 
 All notable changes to finledgerpoli are documented here, following [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## 0.14.0 - Unreleased
+
+### Changed
+
+- **A credential in a Python fence in Markdown is refused.** After the text rules read a `.md` or
+  `.markdown` file, each fenced block marked `python`, `py`, `python3` or `py3` is read with the
+  same parser rules as `.py` source, so a typed assignment such as `password: str = "..."` there
+  is refused with `sensitive_content`, as it is in a Python file. A block that does not parse is
+  read line by line. Plain Markdown and fences of other languages keep the text rules.
+
 ## 0.13.0 - 2026-12-06
 
 ### Upgrading
