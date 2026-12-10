@@ -1,5 +1,5 @@
 {
-  "$id": "urn:finledgerpoli:schema:config:3",
+  "$id": "urn:finledgerpoli:schema:config:4",
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "additionalProperties": false,
   "allOf": [
@@ -660,6 +660,17 @@
       "title": "Text suffixes",
       "type": "array",
       "uniqueItems": true
+    },
+    "thinking_level": {
+      "default": "",
+      "enum": [
+        "",
+        "low",
+        "medium",
+        "high"
+      ],
+      "title": "Thinking level",
+      "type": "string"
     },
     "timeout_seconds": {
       "default": 60,
