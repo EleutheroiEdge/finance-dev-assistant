@@ -124,9 +124,9 @@ def test_year_figures_follow_the_as_of_date(base):
     assert "us.irs.gift-estate-amounts.2027" in ids and "us.irs.gift-estate-amounts.2026" not in ids
 
 
-@pytest.mark.parametrize("path", ["src/ui/theme.py", "src/firmdata/loader.py", "src/forms/layout.py"])
+@pytest.mark.parametrize("path", ["src/ui/theme.py", "src/warmdata/loader.py", "src/forms/layout.py"])
 def test_an_unrelated_change_selects_no_content_entry(base, path):
-    # A path glob weighs 3 on its own, so it must not match inside unrelated names ("firmdata" holds "rmd").
+    # A path glob weighs 3 on its own, so it must not match inside unrelated names ("warmdata" holds "rmd").
     chosen = _select(base, path, "def set_colour(button):\n    button.colour = 'blue'\n")
     assert [key for key in chosen if base.entries[key].pack in PACKS] == []
 
