@@ -1,0 +1,11 @@
+{
+ "schema": "finassist.knowledge-pack/1",
+ "id": "us-securities-regulation",
+ "title": "US securities regulation: the 1933 and 1934 Acts, key Exchange Act rules and the regulators",
+ "version": "2026.12.0",
+ "jurisdiction": "US-federal",
+ "maintainer": "finledgerpoli maintainers",
+ "description": "Outline notes on the Securities Act of 1933, the Securities Exchange Act of 1934, antifraud, broker-dealer books and records, Regulation SHO, and the roles of the SEC, FINRA, the MSRB and the options clearing system. Reference notes for reviewers of financial software, not legal, tax or investment advice.",
+ "license_note": "Summaries in our own words; official text at the linked sources.",
+ "default_review_interval_days": 365
+}

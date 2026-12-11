@@ -281,6 +281,41 @@ and rule it applies. A philosophy cannot sit in a built-in or repository pack.
 List ids in `knowledge.disabled`. They are never chosen and never always on. `knowledge list`
 names any disabled id it does not know under `unknown_disabled`, so a stale setting shows up.
 
+## Built-in packs
+
+Six packs of US federal material ship with finledgerpoli. They are reference notes for reviewers
+of portfolio, tax and trading software: summaries in our own words with links to the official
+text, not legal, tax or investment advice.
+
+| Pack | Covers |
+| --- | --- |
+| `us-securities-regulation` | Securities Act section 5; Exchange Act sections 10(b), 15 and 15B; Rule 10b-5; Rules 17a-3 and 17a-4; Regulation SHO; the roles of the SEC, FINRA, the MSRB and the options clearing system |
+| `us-investment-advisers` | Advisers Act sections 203 and 206; the 2019 fiduciary interpretation; Form ADV (Rule 204-1); custody (206(4)-2); marketing (206(4)-1); compliance programs (206(4)-7); code of ethics (204A-1); books and records (204-2); Regulation Best Interest |
+| `us-investment-companies` | Fund classes (sections 4 and 5(a)); diversification (5(b)(1)); liquidity (22e-4); derivatives (18f-4); names (35d-1) |
+| `us-sro-trading` | FINRA Rules 2111, 5310, 2360, 3110 and 4512; MSRB Rules G-17 and G-19; Rule 9b-1 and the options disclosure document; exercise, assignment and exercise by exception; Regulation T cash accounts |
+| `us-tax-investments` | Wash sales and the "substantially identical" question; basis reporting on Form 1099-B; lot identification and average basis; transfer statements; holding periods; capital loss limits; qualified dividends; required minimum distributions; 2026 and 2027 contribution limits; the net investment income tax |
+| `us-estate-planning` | Basis at death (1014) and by gift (1015); the gift tax annual exclusion; the unified credit; 2026 and 2027 exclusion amounts; inherited retirement accounts and the 10-year rule |
+
+Each pack also holds worked cases (`kind: case`): a synthetic scenario, the correct outcome and
+the entries it rests on, such as a loss sale repurchased in an IRA, specific-lot versus FIFO
+identification, the RMD age by birth year, or early assignment before an ex-dividend date.
+
+How to read them:
+
+- `status: verified` means the summary was checked against the source named in
+  `verified.against` on the date in `verified.on`. eCFR is not an official legal edition of the
+  CFR; entries checked against it say so. Entries that could not be checked stay `draft` and are
+  not used unless `knowledge.include_drafts` is set.
+- `effective.from` is the statute's enactment date, the publication date of the Federal Register
+  document that eCFR lists as the section's source, or for an SRO rule the effective date of the
+  version checked. Later compliance dates are stated in the entry text.
+- Figures that change each year (contribution limits, the gift tax annual exclusion, the basic
+  exclusion amount) are separate entries per year with `effective.from` and `effective.until`, so
+  a review dated in 2027 gets the 2027 figures. Add the next year's entry from the IRS
+  announcement; never edit an old year's figures.
+- `finassist knowledge check` lists entries past `review_by`. The packs are reviewed at least
+  once a year.
+
 ## Keeping knowledge current
 
 `finassist knowledge check` lists the entries that need attention, with reasons:
@@ -322,4 +357,5 @@ stderr.
   files.
 
 The built-in `example` pack is synthetic: its entries are drafts with made-up triggers, so it is
-never chosen for a real review. Copy it to start a pack of your own.
+never chosen for a real review. Copy it to start a pack of your own; the US packs above show
+full entries.
