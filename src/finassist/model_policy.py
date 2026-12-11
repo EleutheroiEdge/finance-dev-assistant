@@ -93,7 +93,9 @@ _COVERAGE_PROPERTIES = {"private_paths": {"enum": ["refuse", "skip-and-report"]}
                         # block (the default) refuses a range with nothing in scope; not-applicable is the
                         # policy author's statement that such a range needs no review (an explicit opt-in).
                         "out_of_scope_ranges": {"enum": ["block", "not-applicable"]},
-                        "related_max_bytes": {"type": "integer", "minimum": 1, "maximum": 400_000}}
+                        "related_max_bytes": {"type": "integer", "minimum": 1, "maximum": 400_000},
+                        # google only, as in the configuration: the thinking level each request sends.
+                        "thinking_level": {"enum": ["low", "medium", "high"]}}
 _SCHEMA = {
     "type": "object", "additionalProperties": False,
     "required": ["schema_version", "model_review"],
@@ -304,7 +306,7 @@ def policy_config_fields(model: dict, profile_text: list[str] | None) -> dict:
                          max_packet_bytes=max(2_000_000, model["max_request_bytes"]),
                          monthly_budget_usd=1_000_000)
     for key in ("private_paths", "unreviewable_paths", "placeholder_credential_paths", "related_context",
-                "related_max_bytes", "text_suffixes"):
+                "related_max_bytes", "text_suffixes", "thinking_level"):
         if key in model:
             config_fields[key] = model[key]
     if profile_text is not None:

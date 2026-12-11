@@ -21,6 +21,7 @@ commands and the `doctor --check-updates` network gate.
 | `endpoint` | Explicit provider API URL, or the built-in protocol default. |
 | `api_key_env` | Environment variable NAME only. Never a key value. |
 | `auth_header` | Authorization, api-key or x-api-key for the selected endpoint. |
+| `thinking_level` | google only: low, medium or high, sent as the thinking level; empty (the default) sends none. See the provider guide. |
 | `profile` | Selected name from the resolved profiles registry. |
 | `profiles` | Registry of names to nonempty checklist arrays. Replaces built-ins when supplied; general is required. |
 | `profile_files` | JSON registry files, strict relative POSIX .json paths inside this config directory. Definitions overlay profiles; duplicate paths, names and empty files fail. |
