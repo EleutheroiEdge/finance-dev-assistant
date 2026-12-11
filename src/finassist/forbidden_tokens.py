@@ -663,6 +663,8 @@ def screen_packet(packet: dict, system: str, snapshot: TokenSnapshot) -> None:
             if item[side] is not None:
                 screen_source(item[side], item.get("path"), snapshot)
     screen_related(packet, snapshot)
+    if "knowledge" in packet:  # reference data is sent too, so it is screened like the rest
+        screen_text(packet["knowledge"]["text"], snapshot)
 
 
 def screen_related(packet: dict, snapshot: TokenSnapshot) -> None:

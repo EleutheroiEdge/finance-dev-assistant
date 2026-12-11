@@ -117,6 +117,7 @@ PASSED_ON = {
     ("remedies.py", "{code}", "blocker['code']"): "attach_remedies repeats the code of a blocker already in the report",
     ("scope.py", "AssistantError", "first.code"): "_refused_names raises the first caught name refusal again",
     ("scope.py", "{code}", "exc.code"): "_refused_names groups caught name refusals by code",
+    ("knowledge.py", "{code}", "code"): "issue() builds a pack validation record from its own parameter",
 }
 EMITTERS = {"block", "warn", "block_path"}
 

@@ -23,6 +23,7 @@ from .ci_policy import decode_document
 from .config import Config
 from .doctor_environment import key_diagnostic
 from .errors import AssistantError
+from .knowledge_review import knowledge_instructions
 from .forbidden_tokens import screen_packet, screen_source
 from .model_gate import (NoReviewScope, ignore_change_needs_review, name_outcome, placeholder_occurrence_allowance,
                          prepare_model_source, prepare_token_guard)
@@ -700,7 +701,7 @@ class _Preflight:
             self._not_applicable = {"changed": packet.changed, "outside_allow_paths": packet.changed, "reviewed": 0}
             return None
         config, rules = gate_policy.config, gate_policy.document["model_review"]
-        system = config.instructions()
+        system = knowledge_instructions(config.instructions(), packet)
         body = canonical(request_payload(config, system, packet, review_schema()))
         _, estimate = spend_estimate(packet, system, body, config, policy_bound=True)
         self.report["request"] = {"bytes": len(body), "limit": rules["max_request_bytes"],

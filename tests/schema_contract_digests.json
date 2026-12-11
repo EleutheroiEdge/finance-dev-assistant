@@ -1,14 +1,16 @@
 {
-  "urn:finledgerpoli:schema:ci-policy:3": "219d01bea83eb07263e8d5506093972430287fcdea434ec21a26d118c9f25788",
-  "urn:finledgerpoli:schema:config:3": "c1f2103b161893705d07899d98feb61b5c4a8358a78904f9f31a0c5bbd7760d5",
+  "urn:finledgerpoli:schema:ci-policy:4": "0327a4b0bc54d2c7e0b2581c32bb6a0de07765a16ca7b33778be54795fb4ff5e",
+  "urn:finledgerpoli:schema:config:4": "b2b307010e08e5de1c9211f7a543c7c0d066af0ac53e0915fe6c829570e352a0",
   "urn:finledgerpoli:schema:evaluation-suite:1": "ab66f2828f7823e2f2e654ea0fbfea88e5975b5fee7cef1d2e3a2893cfbcee63",
   "urn:finledgerpoli:schema:gate-policy:17": "5c7ef1573ada0094d9a836ab69b5513fb3fa00a2469cb1e844ab61819c74601f",
   "urn:finledgerpoli:schema:gate-report-not-applicable:1": "2970ec8a688c423a26e1170168f559fceac6900e94b4dbe37b70e5f9a445d966",
   "urn:finledgerpoli:schema:gate-report:1": "0e8ec0b354e41a9aea1b8f6dfc281ff1e4ff7972edbda129ea3ecf607543ccf9",
   "urn:finledgerpoli:schema:gate-report:2": "d843d79bd42dec7aec736ae85b91379482f6fc4ca3b901bd42ccb2639c7fb4fd",
   "urn:finledgerpoli:schema:history-suite:1": "7dc511b4492822e4df36937c86a36900242f374730321c873b848681c67ff019",
-  "urn:finledgerpoli:schema:packet:2": "ea5914135d94b8cad12f8ff4da51f55d90ea477ca9e07df843014cac5f3814c7",
-  "urn:finledgerpoli:schema:review-report:1": "532e463a0ce2b33b5973b45ffdd500d1567d23ba6189aa924a6f63911a73339e",
+  "urn:finledgerpoli:schema:knowledge-entry:1": "7739e4f251cad9cf58548181e6712f18eae1acfce84bc4e742c31faefe812d80",
+  "urn:finledgerpoli:schema:knowledge-pack:1": "350fd6244d36ced5cf9ec68be1a2705565aeeab0b21b5552e41e3ef52f5248c0",
+  "urn:finledgerpoli:schema:packet:3": "cee4638580e1f373ed3dc602683cb74d207304eb482c58fe1434ca8034ac7669",
+  "urn:finledgerpoli:schema:review-report:2": "7142cfc3084a7c44b8b340f761ed1892da8c3c776b22eca54c8b807d2bfc8abf",
   "urn:finledgerpoli:schema:review-response:1": "df6f16e52664701c4bdc3a0c9b2607718447ede248405e138152aa3e84f6808c",
   "urn:finledgerpoli:schema:workflow-template:1": "f1f33304ce67170100505c1aaafabf136b139040374dc79b72238c71737f1e2f"
 }

@@ -1,0 +1,281 @@
+"""Choose the knowledge relevant to one change, within a character budget, with reasons.
+
+The interface is `Router.select(context) -> Selection`. Version 1, `KeywordRouter`, is
+deterministic: the same context and knowledge always give the same selection. A later model-based
+router implements the same interface and must give the same `Selection`, reasons included.
+
+Eligibility: only verified entries in effect at the as-of date; drafts only with
+`knowledge.include_drafts`; superseded entries never.
+
+Score: each distinct trigger an entry matches counts once, with the weight the format data gives
+its kind (path globs 3, identifiers 2, keywords 1).
+
+A triggered entry needs at least `knowledge.min_score` (default 2), so one stray keyword chooses
+nothing.
+
+Order: always-on entries (in `knowledge.always` order, then philosophy entries by id), then
+triggered entries by score (higher first), authority rank (stronger first) and id: how well an
+entry matches comes before its authority, so a broadly matched statute cannot push a closely
+matched rule out of the budget. Repository entries come after every built-in and organisation entry,
+so an untrusted pack cannot crowd them out. Packing is first-fit in that order; an entry that does
+not fit is recorded as over budget.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+import difflib
+from fnmatch import fnmatchcase
+import re
+from typing import Protocol
+
+from .errors import AssistantError
+from .knowledge import Entry, knowledge_format, limit
+from .knowledge_layers import KnowledgeBase
+
+RULE_VERSION = 1
+_IDENTIFIER = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
+
+
+@dataclass(frozen=True)
+class ChangedText:
+    path: str
+    text: str  # the changed lines and their context, from the diff
+
+
+@dataclass(frozen=True)
+class RouteContext:
+    """What a router may look at: changed paths and text, the profile and an optional request."""
+
+    changes: tuple[ChangedText, ...] = ()
+    paths: tuple[str, ...] = ()
+    profile: str = ""
+    request: str = ""
+
+
+@dataclass(frozen=True)
+class Chosen:
+    id: str
+    pack: str
+    layer: str
+    sha256: str
+    status: str
+    authority_rank: int
+    score: int
+    reasons: tuple[str, ...]
+    chars: int
+    always: bool = False
+
+    def record(self) -> dict:
+        return {"id": self.id, "pack": self.pack, "layer": self.layer, "sha256": self.sha256,
+                "status": self.status, "authority_rank": self.authority_rank, "score": self.score,
+                "reasons": list(self.reasons), "chars": self.chars, "always": self.always}
+
+
+@dataclass(frozen=True)
+class Selection:
+    router: str
+    as_of: str
+    budget_chars: int
+    include_drafts: bool
+    min_score: int
+    entries: tuple[Chosen, ...] = ()
+    skipped: tuple[dict, ...] = ()
+    packs: tuple[dict, ...] = ()
+    overrides: tuple[dict, ...] = ()
+    rendered: dict = field(default_factory=dict, repr=False, compare=False)  # id -> rendered text
+
+    @property
+    def total_chars(self) -> int:
+        return sum(item.chars for item in self.entries)
+
+    def record(self) -> dict:
+        """The trace: what was chosen and why. It holds no entry text."""
+        return {"rule_version": RULE_VERSION, "router": self.router, "as_of": self.as_of,
+                "budget_chars": self.budget_chars, "min_score": self.min_score, "total_chars": self.total_chars,
+                "include_drafts": self.include_drafts, "packs": list(self.packs),
+                "entries": [item.record() for item in self.entries], "skipped": list(self.skipped),
+                "overrides": list(self.overrides)}
+
+
+class Router(Protocol):
+    name: str
+
+    def select(self, context: RouteContext) -> Selection: ...
+
+
+def normalise(text: str) -> str:
+    """Words in one form: camelCase split, case folded, every run of other characters one space."""
+    spaced = re.sub(r"([a-z0-9])([A-Z])", r"\1 \2", text)
+    return " " + " ".join(re.sub(r"[^a-z0-9]+", " ", spaced.lower()).split()) + " "
+
+
+def changed_text(before: str | None, after: str | None, context_lines: int = 3) -> str:
+    """The lines a change touches with a few around them; all of an added or deleted file."""
+    if before is None or after is None:
+        return after if before is None else before or ""
+    lines = difflib.unified_diff(before.splitlines(), after.splitlines(), n=context_lines, lineterm="")
+    kept = [line[1:] for line in lines if not line.startswith(("---", "+++", "@@"))]
+    return "\n".join(kept)
+
+
+def context_from_packet_files(files: list[dict], changed_paths, profile: str, request: str = "") -> RouteContext:
+    changes = tuple(ChangedText(item["path"], changed_text(item["before"], item["after"])) for item in files)
+    return RouteContext(changes, tuple(changed_paths), profile, request)
+
+
+def context_from_diff(diff: str, profile: str = "", request: str = "") -> RouteContext:
+    """A unified diff's paths and changed lines, as `git diff` writes them."""
+    texts: dict[str, list[str]] = {}
+    current = None
+    for line in diff.splitlines():
+        if line.startswith("+++ ") or line.startswith("--- "):
+            name = line[4:].split("\t", 1)[0].strip()
+            if name != "/dev/null":
+                current = name[2:] if name[:2] in {"a/", "b/"} else name
+                texts.setdefault(current, [])
+        elif current is not None and line[:1] in {"+", "-", " "} and not line.startswith(("+++", "---")):
+            texts[current].append(line[1:])
+    return RouteContext(tuple(ChangedText(path, "\n".join(lines)) for path, lines in texts.items()),
+                        tuple(texts), profile, request)
+
+
+def eligibility(entry: Entry, as_of, include_drafts: bool) -> str | None:
+    """None when the entry may be used at `as_of`, otherwise why not."""
+    from .knowledge_settings import parse_date
+
+    if entry.status == "superseded":
+        return "superseded"
+    if entry.status == "draft" and not include_drafts:
+        return "draft"
+    effective = entry.meta.get("effective") or {}
+    start, end = parse_date(effective.get("from") or ""), parse_date(effective.get("until") or "")
+    if start is not None and as_of < start:
+        return "not_yet_in_effect"
+    if end is not None and as_of >= end:
+        return "no_longer_in_effect"
+    return None
+
+
+def render_entry(entry: Entry, pack_version: str) -> str:
+    """One entry as the reviewer reads it: a header line of metadata, the title, then the body."""
+    meta = entry.meta
+    status = "DRAFT, not verified" if entry.status == "draft" else entry.status
+    header = [f"entry {entry.id}", f"pack {entry.pack} {pack_version}", f"{entry.kind}",
+              f"authority rank {entry.rank}"]
+    header += [meta[key] for key in ("authority", "citation") if meta.get(key)]
+    header.append("status " + status)
+    sources = "; ".join(source["url"] for source in meta.get("sources", ()))
+    if sources:
+        header.append("sources " + sources)
+    return "[" + " | ".join(header) + "]\n" + meta["title"] + "\n" + entry.body
+
+
+def _matches(entry: Entry, context: RouteContext, words: dict, tokens: dict, request: str):
+    weights = knowledge_format()["weights"]
+    triggers, score, reasons = entry.meta["triggers"], 0, []
+    for pattern in triggers.get("paths", ()):
+        hit = next((path for path in context.paths if fnmatchcase(path, pattern)), None)
+        if hit is not None:
+            score += weights["path"]
+            reasons.append(f"path '{pattern}' matched {hit}")
+    for name in triggers.get("identifiers", ()):
+        hit = next((path for path in sorted(tokens) if name.lower() in tokens[path]), None)
+        if hit is not None:
+            score += weights["identifier"]
+            reasons.append(f"identifier '{name}' in {hit}")
+    for keyword in triggers.get("keywords", ()):
+        wanted = normalise(keyword)
+        if wanted.strip() and wanted in request:
+            score += weights["keyword"]
+            reasons.append(f"keyword '{keyword}' in the request text")
+            continue
+        hit = next((path for path in sorted(words) if wanted.strip() and wanted in words[path]), None)
+        if hit is not None:
+            score += weights["keyword"]
+            reasons.append(f"keyword '{keyword}' in {hit}")
+    return score, reasons
+
+
+class KeywordRouter:
+    """Router v1: trigger matches, authority and a character budget. No model call."""
+
+    name = "keywords"
+
+    def __init__(self, base: KnowledgeBase, *, budget_chars: int | None = None):
+        settings = base.settings
+        if settings.router != self.name:
+            raise AssistantError("knowledge_router_unavailable", {"router": settings.router})
+        base.require_valid()
+        self.base, self.settings = base, settings
+        self.budget = settings.budget_chars if budget_chars is None else min(budget_chars, settings.budget_chars)
+        self.rendered = {entry.id: render_entry(entry, base.pack(entry.pack, entry.layer).version)
+                         for entry in base.active()}
+        self.always = self._always()
+        needed = sum(len(self.rendered[entry.id]) for entry, _reason in self.always)
+        if needed > self.budget:
+            # At load, not a silent truncation: the operator asked for these on every review.
+            raise AssistantError("knowledge_always_over_budget", {"needed_chars": needed,
+                                                                 "budget_chars": self.budget})
+
+    def _always(self) -> list[tuple[Entry, str]]:
+        """Always-on entries in order. A listed id that cannot be used is a configuration error."""
+        settings, base = self.settings, self.base
+        chosen = []
+        for key in settings.always:
+            entry = base.entries.get(key)
+            if entry is None or entry.layer == "repository":
+                raise AssistantError("knowledge_always_unknown", {"entry": key})
+            if key in settings.disabled:
+                raise AssistantError("knowledge_always_disabled", {"entries": [key]})
+            reason = eligibility(entry, base.as_of, settings.include_drafts)
+            if reason is not None:
+                raise AssistantError("knowledge_always_not_eligible", {"entry": key, "reason": reason})
+            chosen.append((entry, "always on: knowledge.always"))
+        listed = set(settings.always)
+        for entry in base.active():
+            if (entry.kind in knowledge_format()["organisation_only_kinds"] and entry.id not in listed
+                    and entry.layer == "organisation"
+                    and eligibility(entry, base.as_of, settings.include_drafts) is None):
+                chosen.append((entry, "always on: philosophy"))
+        return chosen
+
+    def select(self, context: RouteContext) -> Selection:
+        base, settings = self.base, self.settings
+        reasons_limit = limit("reasons_per_entry")
+        words = {change.path: normalise(change.text) for change in context.changes}
+        tokens = {change.path: {token.lower() for token in _IDENTIFIER.findall(change.text)}
+                  for change in context.changes}
+        request = normalise(context.request)
+        ordered = [(entry, 0, [reason], True) for entry, reason in self.always]
+        taken = {entry.id for entry, *_ in ordered}
+        triggered = []
+        for entry in base.active():
+            if entry.id in taken or eligibility(entry, base.as_of, settings.include_drafts) is not None:
+                continue
+            score, reasons = _matches(entry, context, words, tokens, request)
+            if score >= settings.min_score:
+                triggered.append((entry, score, reasons, False))
+        # Two passes: repository entries, which the reviewed repository controls, only take the room the
+        # built-in and organisation entries leave, however well they match.
+        triggered.sort(key=lambda row: (row[0].layer == "repository", -row[1], row[0].rank, row[0].id))
+        chosen, skipped, room = [], [], self.budget
+        for entry, score, reasons, always in ordered + triggered:
+            text = self.rendered[entry.id]
+            if len(text) > room:
+                skipped.append({"id": entry.id, "reason": "over budget"})
+                continue
+            room -= len(text)
+            chosen.append(Chosen(entry.id, entry.pack, entry.layer, entry.sha256, entry.status, entry.rank, score,
+                                 tuple(reasons[:reasons_limit]), len(text), always))
+        used = {(item.pack, item.layer) for item in chosen}
+        packs = tuple(base.pack(pack_id, layer).summary() for pack_id, layer in sorted(used))
+        overrides = tuple(row for row in base.overrides if row["id"] in {item.id for item in chosen})
+        return Selection(self.name, base.as_of.isoformat(), self.budget, settings.include_drafts, settings.min_score,
+                         tuple(chosen),
+                         tuple(skipped), packs, overrides, {item.id: self.rendered[item.id] for item in chosen})
+
+
+def router_for(base: KnowledgeBase, *, budget_chars: int | None = None) -> Router:
+    """The router the settings name. "model" is reserved and refused until it exists."""
+    return KeywordRouter(base, budget_chars=budget_chars)

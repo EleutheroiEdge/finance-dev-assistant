@@ -19,6 +19,7 @@ from .error_hints import error_fields
 from .doctor_environment import key_diagnostic
 from .remedies import applied, attach_remedies
 from .errors import AssistantError
+from .knowledge_review import knowledge_instructions
 from .health import config_warnings
 from .onboarding import _shown_argument
 from .providers import request_payload
@@ -245,7 +246,7 @@ class _ConfigPreflight:
                        variable=key)
         if packet is None or not priced:
             return
-        system = config.instructions()
+        system = knowledge_instructions(config.instructions(), packet)
         body = canonical(request_payload(config, system, packet, review_schema()))
         _bound, estimate = spend_estimate(packet, system, body, config, policy_bound=False)
         self.report["request"] = {"bytes": len(body), "reserved_usd": str(estimate), "prior_spend_checked": False}

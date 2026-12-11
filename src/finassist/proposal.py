@@ -8,6 +8,7 @@ from .config import Config
 from .errors import AssistantError
 from .forbidden_tokens import screen_text
 from .hidden_text import Waiting
+from .knowledge_review import knowledge_instructions
 from .patching import patch_paths
 from .ledger import Ledger
 from .providers import reply_json
@@ -36,7 +37,7 @@ def propose(
     transport=None,
     token_guard=None,
 ) -> dict:
-    system = config.instructions() + (
+    system = knowledge_instructions(config.instructions(), packet) + (
         "\nPropose the smallest corrective unified Git patch for concrete defects. "
         "Do not change policy, credentials, deployment, permissions or protected paths. "
         "Do not execute commands. Use only supplied paths and the exact head. "
