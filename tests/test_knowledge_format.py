@@ -256,11 +256,13 @@ def test_an_id_both_always_on_and_disabled_is_refused():
 
 @pytest.mark.parametrize("section", [{"budget_chars": 4000}, {"enabled": True}, {"router": "keywords"},
                                      {"repository_path": "knowledge"}, {"paths": ["packs/house"]},
-                                     {"source_domains": ["state.example"]}, {"enabled": False}])
-def test_a_repository_policy_may_set_no_knowledge_key(section):
+                                     {"source_domains": ["state.example"]}, {"enabled": 0},
+                                     {"enabled": False, "budget_chars": 4000}])
+def test_a_repository_policy_may_only_turn_knowledge_off(section):
     with pytest.raises(AssistantError, match="knowledge_option_not_allowed_in_repository"):
         load_policy_config({"knowledge": section}, None)
     assert load_policy_config({}, None).knowledge == {}
+    assert load_policy_config({"knowledge": {"enabled": False}}, None).knowledge == {"enabled": False}
 
 
 def test_a_credential_in_a_knowledge_path_is_refused():

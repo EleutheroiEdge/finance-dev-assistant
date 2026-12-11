@@ -279,3 +279,37 @@ def test_a_repository_entry_cannot_crowd_out_a_trusted_one(repository, tmp_path)
     tight = router_for(loaded, budget_chars=wide.entries[0].chars + 5).select(context)
     assert [item.id for item in tight.entries] == ["acme.cash.rule"]
     assert tight.skipped == ({"id": "repo.cash.everything", "reason": "over budget"},)
+
+
+def test_a_gate_policy_can_turn_knowledge_off(repository, tmp_path, monkeypatch):
+    """Built-in knowledge reaches a gate packet unless the policy turns it off; nothing else is allowed."""
+    from finassist.policy_fixtures import load_policy_config
+
+    built_in = tmp_path / "built-in"
+    write_pack(built_in, "core", [cash_rule()])
+    monkeypatch.setattr("finassist.knowledge_layers.ResourceReader", lambda: DirectoryReader(built_in))
+    repo, base, head = repository
+    assert build_packet(repo, base, head, load_policy_config({}, None))["knowledge"]["entries"][0]["layer"] == "built-in"
+    off = load_policy_config({"knowledge": {"enabled": False}}, None)
+    assert "knowledge" not in build_packet(repo, base, head, off)
+    for refused in ({"enabled": True}, {"budget_chars": 100}):
+        with pytest.raises(AssistantError, match="knowledge_option_not_allowed_in_repository"):
+            load_policy_config({"knowledge": refused}, None)
+
+
+def test_path_triggers_use_the_allow_list_glob_rules(tmp_path):
+    """`*` crosses `/`, as in allow_paths: `src/*` matches nested files, and a root-level file needs its own pattern."""
+    from finassist.knowledge_layers import load_knowledge
+    from finassist.knowledge_router import ChangedText, RouteContext, router_for
+    from finassist.knowledge_settings import knowledge_settings
+
+    rules = [meta("acme.nested", triggers={"keywords": [], "paths": ["src/*"], "identifiers": []}),
+             meta("acme.anywhere", triggers={"keywords": [], "paths": ["*rmd*.py"], "identifiers": []}),
+             meta("acme.deep", triggers={"keywords": [], "paths": ["**/rmd*"], "identifiers": []})]
+    base = load_knowledge(knowledge_settings({"paths": [str(write_pack(tmp_path, "house", rules))]}))
+
+    def chosen(path):
+        return [item.id for item in router_for(base).select(RouteContext((ChangedText(path, ""),), (path,))).entries]
+
+    assert chosen("src/tax/deep/rmd.py") == ["acme.anywhere", "acme.deep", "acme.nested"]
+    assert chosen("rmd.py") == ["acme.anywhere"]

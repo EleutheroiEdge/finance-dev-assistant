@@ -205,3 +205,9 @@ def test_a_packet_with_less_room_than_the_budget_records_always_on_entries_it_ca
     base = load(tmp_path, built_in={"core": [meta("acme.a")]}, settings={"always": ["acme.a"]})
     selection = router_for(base, budget_chars=10).select(change("docs/readme.md"))
     assert selection.entries == () and selection.skipped == ({"id": "acme.a", "reason": "over budget"},)
+    # A smaller triggered entry that would fit is not added after the broken always-on prefix.
+    short = load(tmp_path / "s", built_in={"core": [meta("acme.a"), (meta("b.x", triggers=trig([], ["src/*"])), "x\n")]},
+                 settings={"always": ["acme.a"]})
+    room = len(router_for(short).select(change("src/a.py")).rendered["b.x"]) + 1
+    selection = router_for(short, budget_chars=room).select(change("src/a.py"))
+    assert selection.entries == () and [row["id"] for row in selection.skipped] == ["acme.a", "b.x"]

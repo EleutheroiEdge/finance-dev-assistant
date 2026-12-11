@@ -146,9 +146,10 @@ def settings_sources(raw) -> dict:
 
 def check_repository_settings(raw) -> None:
     """Refuse every knowledge key in a repository-level configuration (a policy read from the
-    reviewed repository). Which knowledge a review trusts, and how much of it, is chosen only by
-    the operator's own configuration and the command line."""
-    if raw is None or raw == {}:
+    reviewed repository), except `enabled: false`. Which knowledge a review trusts, and how much of
+    it, is chosen only by the operator's own configuration and the command line; turning knowledge
+    off only narrows what the reviewer sees, so a policy may do that, for a gate route among others."""
+    if raw is None or raw == {} or (isinstance(raw, dict) and list(raw) == ["enabled"] and raw["enabled"] is False):
         return
     option = sorted(raw)[0] if isinstance(raw, dict) else "(section)"
     if not isinstance(option, str) or option not in SETTINGS_SCHEMA["properties"]:
