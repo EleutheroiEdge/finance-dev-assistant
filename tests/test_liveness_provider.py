@@ -138,8 +138,9 @@ def test_the_total_limit_still_applies_and_keeps_its_own_code(packet, tmp_path, 
     monkeypatch.setattr(providers.time, "monotonic", lambda: clock[0])
     body = json.dumps(envelope(json.dumps(response(packet)))).encode()
     transport = httpx.MockTransport(lambda _: httpx.Response(200, stream=Slow(body, clock, gap=300)))
-    with pytest.raises(AssistantError, match="provider_deadline_exceeded"):
+    with pytest.raises(AssistantError, match="provider_deadline_exceeded") as raised:
         review(packet, tmp_path / "audit.sqlite", transport, timeout_seconds=600)
+    assert raised.value.public_details == {"timeout_seconds": 600}  # the limit that was in force
 
 
 @pytest.mark.parametrize("direction", ["recv", "send"])
