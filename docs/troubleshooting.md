@@ -66,6 +66,9 @@ The summaries and fixes below are the same text that `finassist explain` prints.
 | `unknown_error_code` | The code given to `explain` is not one this version raises or reports. | Check the spelling; any close codes are listed in `suggestions`. A code from a newer version may need an upgrade. Run `finassist explain --list` for every code. |
 <!-- hint-table:end -->
 
+## A model call that seems stuck
+A model call shows one status line on stderr; `finassist status --format text` shows the same from another terminal. "Waiting for the model" with 0 B received for minutes is normal for a thinking model: the provider sends nothing until its answer is ready, and the call is not stopped for that. Two things end a call early. `provider_stalled` means the connection itself went dead: keep-alive probes went unanswered for about `stall_seconds`. Check the network path, then reconcile and retry. `provider_timeout` means `timeout_seconds` passed; raise it for thinking models. If `finassist status` says the process stopped reporting, the process ended without recording an outcome. Either way, reconcile the open charge with `finassist reconcile-budget` before retrying. See [progress and stalled connections](providers.md#progress-and-stalled-connections).
+
 ## When an outcome is unknown
 Some codes mean an action may have happened even though the command failed. Examples are an upgrade that timed out or a workflow step that was interrupted. Don't retry straight away. Inspect first with `finassist audit`, `finassist workflow status` or your installer, and reconcile from what you find. See [auditing and readiness](readiness-and-auditing.md).
 

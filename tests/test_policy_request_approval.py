@@ -70,7 +70,8 @@ def test_policy_approval_event_precedes_request_and_has_no_source_or_key(reposit
     with Ledger(path) as ledger:
         events = [row["payload"] for row in ledger.events()]
         assert [e["event"] for e in events] == [
-            "reserved", "request_approved", "review_requested", "model_usage", "settled",
+            "reserved", "request_approved", "review_requested", "model_call_progress", "model_call_progress",
+            "model_call_progress", "model_usage", "settled", "model_call_finished",
         ]
         assert events[1]["approved_by"] == "policy"
         assert events[1]["request_sha256"] == identity

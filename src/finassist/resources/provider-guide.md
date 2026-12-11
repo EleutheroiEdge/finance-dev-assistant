@@ -63,6 +63,49 @@ mocked protocol contract tests. Use a synthetic, reviewed outgoing request for y
 
 Cached and reasoning token prices may differ from configured rates; reconcile with actual billing. No automatic fallback is selected. See the [threat model](threat-model.md).
 
+## Progress and stalled connections
+
+Every request this package sends is non-streaming: the provider returns nothing until
+its whole answer is ready. A model that thinks for minutes is silent for minutes, and
+silence alone cannot tell that from a lost connection. So a call is never stopped for
+being slow or silent. Instead:
+
+- **Progress.** A model call records its phase (`preparing`, `sending`, `waiting` for
+  the model, `receiving`, `validating`), the elapsed time, the bytes received and the
+  time of its last activity. Each phase change is an audit event
+  (`model_call_progress`); the outcome is one more (`model_call_finished`, with
+  `outcome`, `code`, `billing` and the call's `reservation`). The state folder's
+  `run-status.json` holds the current or last call and is rewritten every few seconds
+  while the call waits. `finassist status` prints it (`--format text` for a short
+  summary), and the dashboard's Run activity page shows it.
+- **On the terminal.** One line on stderr, rewritten in place, such as
+  `finassist: waiting for the model, 2m05s, 0 B received, last activity 2m05s ago`.
+  When stderr is not a terminal (a CI log or a pipe), one such line every
+  `progress_interval_seconds` (default 30), and none for a call shorter than that.
+  Standard output stays one JSON document. `finassist --quiet ...` shows no line.
+- **A stalled connection.** With `stall_seconds` (default 120) above 0, the operating
+  system probes a connection that has been idle for half that window (TCP keep-alive,
+  four probes over the other half). A live server answers the probes while its model
+  thinks; a connection whose peer or path is gone does not, and about `stall_seconds`
+  after its last traffic the system times the connection out and the call fails with
+  `provider_stalled`. With the probes off, a connection the system times out is
+  `provider_connection_failed`; the package's own `timeout_seconds` stays
+  `provider_timeout`. Set 0 to turn the
+  probes off. The probes can only act when `timeout_seconds` is longer than
+  `stall_seconds`; with both at their defaults the read timeout below comes first. A platform that does not name one of the probe settings uses its own
+  default for it.
+- **Ctrl-C.** The call is recorded as `interrupted` with billing unknown: the request
+  may have reached the provider. Its reservation stays open until
+  `finassist reconcile-budget` records the actual charge.
+
+`timeout_seconds` still bounds the whole call: it is the longest wait for any read
+and the longest time to receive the reply. Its default of 60 seconds can end a long
+thinking call that would have answered; raise it for thinking models (a gate policy
+allows up to 300). Provider streaming, which would send events during generation, is
+not used: it changes the exact request that a gate policy approves by hash.
+
+The status-file and terminal intervals are package data (`resources/liveness.json`).
+
 ## Installation and key diagnostics
 
 Run finassist --config finassist.json doctor for a local environment section.
@@ -122,6 +165,7 @@ is tested by doctor. Provider failures use this stable mapping:
 | HTTP 5xx | provider_http_server_error |
 | Other non-200 HTTP status | provider_http_error |
 | Connection or protocol failure | provider_connection_failed |
+| Keep-alive probes unanswered for about `stall_seconds` | provider_stalled |
 | Malformed response data or other HTTP transport error | provider_transport_failed |
 
 HTTP failures include http_status. Gate v2 reports preserve that safe numeric field

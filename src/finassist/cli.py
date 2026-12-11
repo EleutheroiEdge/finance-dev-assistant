@@ -481,13 +481,16 @@ def main(argv: list[str] | None = None) -> int:
 
 
 def _main(argv: list[str] | None) -> int:
-    command = None
+    from .liveness import configure, restore
+
+    command = token = None
     try:
         root, argv = parser(), sys.argv[1:] if argv is None else list(argv)
         if (rest := explain_arguments(root, argv)) is not None:  # Parsed without echoing input.
             return run_explain(explain_parser().parse_args(rest))
         args = root.parse_args(argv)
         command = args.command
+        token = configure(quiet=args.quiet, command=args.command)
         if args.command == "init" and args.detect and not args.write:
             from .detect import run_init  # A proposal only: no state is written.
 
@@ -531,6 +534,11 @@ def _main(argv: list[str] | None) -> int:
 
             _emit(enroll(regular_path(args.repo), args.revision, args.path, args.line))
             return 0
+        if args.command == "status":
+            # Reads the status file only: no configuration, update notice or command audit.
+            from .run_status import run_status
+
+            return run_status(args)
         if args.command == "state":
             # status and a clean dry run write nothing, so they stay ahead of configuration, the update
             # notice and the command audit. clean --apply records a removal only from run_state_clean.
@@ -665,3 +673,6 @@ def _main(argv: list[str] | None) -> int:
             file=sys.stderr,
         )
         return 2
+    finally:
+        if token is not None:  # An in-process caller keeps its own display context.
+            restore(token)

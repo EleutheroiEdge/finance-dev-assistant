@@ -1,0 +1,7 @@
+{
+  "status_write_seconds": 2,
+  "terminal_refresh_seconds": 1,
+  "terminal_delay_seconds": 2,
+  "keepalive_probes": 4,
+  "missed_writes_before_silent": 3
+}

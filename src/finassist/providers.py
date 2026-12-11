@@ -15,6 +15,7 @@ import httpx
 
 from .config import Config
 from .errors import AssistantError, network_not_approved
+from .liveness import SILENT, keepalive_options, lost_connection, trace
 from .security import canonical, digest
 
 
@@ -274,7 +275,11 @@ def invoke(
     network_approved: bool,
     transport: httpx.BaseTransport | None = None,
     approved_request_hash: str | None = None,
+    progress=None,
 ) -> ModelResult:
+    """Send one approved request and read its reply. `progress` (a liveness.Monitor) hears each phase and every
+    block received; nothing here stops a call for being slow or silent."""
+    progress = SILENT if progress is None else progress
     config.validate()
     if not config.allow_network or not network_approved:
         raise network_not_approved(config.allow_network, network_approved)
@@ -283,17 +288,24 @@ def invoke(
     if approved_request_hash is not None and approved_request_hash != request_hash:
         raise AssistantError("request_approval_mismatch")
     started = time.monotonic()
+    if transport is None and config.stall_seconds:
+        # The transport the client would build for itself, except that the system probes an idle connection, so
+        # a dead one fails instead of waiting out timeout_seconds. A live server answers probes while it thinks.
+        transport = httpx.HTTPTransport(trust_env=False, socket_options=keepalive_options(config.stall_seconds))
     try:
+        progress.phase("sending")
         with httpx.Client(
             timeout=config.timeout_seconds, trust_env=False, follow_redirects=False, transport=transport
         ) as client:
-            with client.stream("POST", url, headers=headers, content=body) as response:
+            with client.stream("POST", url, headers=headers, content=body,
+                               extensions={"trace": trace(progress)}) as response:
                 if response.status_code != 200:
                     # Never print a provider response body: it may echo credentials or input.
                     details = {"http_status": response.status_code}
                     status = response.status_code
                     key = status if status in HTTP_ERROR_CODES else 5 if 500 <= status <= 599 else 0
                     raise AssistantError(HTTP_ERROR_CODES[key], details)
+                progress.phase("receiving")
                 chunks, length = [], 0
                 for block in response.iter_bytes():
                     if time.monotonic() - started > config.timeout_seconds:
@@ -302,14 +314,24 @@ def invoke(
                     if length > 2_000_000:
                         raise AssistantError("provider_response_limit")
                     chunks.append(block)
+                    progress.received(len(block))
+        progress.phase("validating")
         data = reply_json(b"".join(chunks))
         result = parse_response(config.provider, data)
         if result.output_tokens is not None and result.output_tokens > config.max_output_tokens:
             raise AssistantError("provider_usage_exceeds_limit")
         if not isinstance(result.text, str) or not result.text.strip():
             raise AssistantError("provider_empty_output")
+        progress.usage(result.input_tokens, result.output_tokens)
         return result
     except httpx.TimeoutException as exc:
+        # The system timing out an established connection (keep-alive probes unanswered) arrives here too: since
+        # Python 3.10 an OSError with ETIMEDOUT is a TimeoutError, and httpcore maps that to ReadTimeout or
+        # WriteTimeout. httpx's own timeout carries no errno, so only the system's is a lost connection.
+        if isinstance(exc, (httpx.ReadTimeout, httpx.WriteTimeout)) and lost_connection(exc):
+            if config.stall_seconds:
+                raise AssistantError("provider_stalled", {"stall_seconds": config.stall_seconds}) from exc
+            raise AssistantError("provider_connection_failed") from exc
         raise AssistantError("provider_timeout") from exc
     except (httpx.NetworkError, httpx.ProtocolError, httpx.ProxyError) as exc:
         raise AssistantError("provider_connection_failed") from exc
