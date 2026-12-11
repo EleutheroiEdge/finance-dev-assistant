@@ -19,6 +19,7 @@ from .document_contracts import validate_document_shape
 from .forbidden_tokens import screen_review_output, token_file_audit
 from .hidden_text import Waiting
 from .ledger import Ledger
+from .liveness import watch
 from .providers import invoke, reply_json, request_identity, request_shape
 from .scope import WITHHELD_REASON, triage, verify_packet, review_omissions
 from .security import canonical, check_context_document, check_credentials, check_output_document, digest
@@ -225,29 +226,35 @@ def call_model(
                 "config_hash": config_hash(config),
             }
         )
-        result = invoke(config, system, packet, schema, network_approved=True, transport=transport,
-                        approved_request_hash=policy_approval.request_sha256 if policy_approval else None)
-        ledger.append(
-            {
-                "event": "model_usage",
-                "reservation": reservation,
-                "input_tokens": result.input_tokens,
-                "output_tokens": result.output_tokens,
-            }
-        )
-        # Settle usage before validating semantics, including refused/malformed output.
-        if price_in == price_out == 0 and (
-            policy_approval is None or (result.input_tokens is not None and result.output_tokens is not None)
-        ):
-            ledger.settle(reservation, Decimal(0))
-        elif result.input_tokens is not None and result.output_tokens is not None:
-            actual = (
-                Decimal(result.input_tokens) * price_in + Decimal(result.output_tokens) * price_out
-            ) / 1_000_000
-            if result.input_tokens > input_bound or actual > Decimal(str(config.max_run_usd)):
-                ledger.append({"event": "provider_usage_out_of_bounds", "reservation": reservation})
-                raise AssistantError("provider_usage_exceeds_limit")
-            ledger.settle(reservation, actual)
+        # The status file and the progress events cover the call and its settlement; billing stays unknown in
+        # them unless the reservation settles.
+        with watch(ledger_path.parent, config, audit=ledger.append, reservation=reservation) as progress:
+            result = invoke(config, system, packet, schema, network_approved=True, transport=transport,
+                            approved_request_hash=policy_approval.request_sha256 if policy_approval else None,
+                            progress=progress)
+            ledger.append(
+                {
+                    "event": "model_usage",
+                    "reservation": reservation,
+                    "input_tokens": result.input_tokens,
+                    "output_tokens": result.output_tokens,
+                }
+            )
+            # Settle usage before validating semantics, including refused/malformed output.
+            if price_in == price_out == 0 and (
+                policy_approval is None or (result.input_tokens is not None and result.output_tokens is not None)
+            ):
+                ledger.settle(reservation, Decimal(0))
+                progress.billing = "settled"
+            elif result.input_tokens is not None and result.output_tokens is not None:
+                actual = (
+                    Decimal(result.input_tokens) * price_in + Decimal(result.output_tokens) * price_out
+                ) / 1_000_000
+                if result.input_tokens > input_bound or actual > Decimal(str(config.max_run_usd)):
+                    ledger.append({"event": "provider_usage_out_of_bounds", "reservation": reservation})
+                    raise AssistantError("provider_usage_exceeds_limit")
+                ledger.settle(reservation, actual)
+                progress.billing = "settled"
         return result, reservation
 
 
