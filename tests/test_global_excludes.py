@@ -104,3 +104,36 @@ def test_a_relative_xdg_config_home_falls_back_to_home(repo, monkeypatch):
     (home / ".config" / "git").mkdir(parents=True)
     (home / ".config" / "git" / "ignore").write_text(".DS_Store\n", encoding="utf-8")
     assert worktree_changes(path) == ""
+
+
+def test_a_value_from_an_included_repository_file_keeps_precedence(repo, tmp_path):
+    path, home = repo
+    (home / ".config" / "git").mkdir(parents=True)
+    (home / ".config" / "git" / "ignore").write_text("other\n", encoding="utf-8")
+    local = tmp_path / "local-ignores"
+    local.write_text(".DS_Store\n", encoding="utf-8")
+    included = tmp_path / "included.config"
+    included.write_text(f"[core]\n\texcludesFile = {local.as_posix()}\n", encoding="utf-8")
+    command(path, "config", "--local", "include.path", str(included))
+    assert worktree_changes(path) == ""
+
+
+def test_a_per_worktree_value_keeps_precedence(repo, tmp_path):
+    path, home = repo
+    (home / ".config" / "git").mkdir(parents=True)
+    (home / ".config" / "git" / "ignore").write_text("other\n", encoding="utf-8")
+    local = tmp_path / "worktree-ignores"
+    local.write_text(".DS_Store\n", encoding="utf-8")
+    command(path, "config", "--local", "extensions.worktreeConfig", "true")
+    command(path, "config", "--worktree", "core.excludesFile", str(local))
+    assert worktree_changes(path) == ""
+
+
+def test_the_global_file_is_found_through_an_include(repo, tmp_path):
+    path, home = repo
+    ignores = tmp_path / "global-ignores"
+    ignores.write_text(".DS_Store\n", encoding="utf-8")
+    included = tmp_path / "global-included.config"
+    included.write_text(f"[core]\n\texcludesFile = {ignores.as_posix()}\n", encoding="utf-8")
+    _global_config(home, f"[include]\n\tpath = {included.as_posix()}\n")
+    assert worktree_changes(path) == ""
