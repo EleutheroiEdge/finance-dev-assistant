@@ -106,6 +106,7 @@ PASSED_ON = {
     ("config_preflight.py", "{code}", "code"): "block() and block_path() build records from their own parameter",
     ("config_preflight.py", "{code}", "exc.code"): "_classify records a caught AssistantError",
     ("dashboard.py", "{code}", "None"): "health reports no error for a valid configuration",
+    ("liveness.py", "{code}", "None"): "a running model call's status records no error yet",
     ("detect.py", "{code}", "code"): "the detector's warn() builds records from its own parameter",
     ("dashboard.py", "{code}", "exc.code"): "the API returns a caught AssistantError",
     ("error_hints.py", "{code}", "code"): "explain repeats a code it found in the hint table",

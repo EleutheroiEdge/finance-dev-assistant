@@ -1,6 +1,6 @@
 # Local dashboard
 
-Use the finledgerpoli dashboard to preview configuration changes, inspect audit statistics and check local health. Its command is `finassist`; the prebuilt app needs Python 3.11+ and no Node installation at runtime.
+Use the finledgerpoli dashboard to preview configuration changes, inspect audit statistics, follow model calls and check local health. Its command is `finassist`; the prebuilt app needs Python 3.11+ and no Node installation at runtime.
 
 ## Start and stop
 
@@ -81,6 +81,25 @@ a model, GitHub or a container daemon. Invalid configurations return a typed API
 error and a persistent banner on every tab; refresh clears stale data, and Health
 remains available.
 
+## Run activity
+
+Run activity shows the current or last model call from the state folder's
+`run-status.json`: its phase (preparing, sending, waiting for the model, receiving,
+checking the reply), elapsed time, bytes received, last activity (or, once it has
+finished, how long ago it ended), provider and model, and its outcome. While a call
+runs, the page asks again every two seconds; it stops once the call has finished. A
+running call whose process has not rewritten the file for several intervals is shown
+as no longer reporting: it ended without recording an outcome. Any finished call whose
+billing is still unknown is shown with a pointer to `finassist reconcile-budget`: a
+failed, stalled or interrupted call, and also a completed one whose provider did not
+report its token use.
+
+Below it, the latest finished calls come from the verified audit trail
+(`model_call_finished` events): outcome and code, duration, bytes received and
+whether billing was settled. The page reads metadata only, never prompts, source or
+replies, and it cannot start, stop or retry a call. See
+[progress and stalled connections](providers.md#progress-and-stalled-connections).
+
 ## Generated artifacts and repository checks
 
 `generated_paths` defaults to the packaged dashboard output directory. Entries are
@@ -108,7 +127,9 @@ outside a configured exclusion still fails the file limit.
 
 The server listens only on IPv4 loopback. It checks an exact Host header and,
 when present, an exact same Origin. Mutations require Origin and a random,
-per-process session token; all data APIs require that token. Cross-site fetches,
+per-process session token; all data APIs require that token. The data APIs are read-only GETs (`/api/config`,
+`/api/statistics`, `/api/health`, `/api/activity`); the two configuration POSTs are
+the only writes. Cross-site fetches,
 CORS preflights, oversized bodies and arbitrary static paths are rejected. A
 restrictive Content Security Policy, no-store responses and no request-body logs
 reduce accidental exposure. Assets are served from a packaged hash manifest.

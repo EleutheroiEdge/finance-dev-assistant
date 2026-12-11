@@ -24,6 +24,7 @@ import tempfile
 import time
 
 from .errors import AssistantError
+from .liveness import STATUS_FILE
 from .security import regular_path
 
 # Prefixes of directories and files this package creates with tempfile. Entries in the
@@ -50,6 +51,7 @@ _FOLDERS = {
 _AUDIT = "audit chain is evidence"
 _EVIDENCE = "evidence store"
 _UNKNOWN = "unknown name"
+_RUN_STATUS = "status of the current or last model call"
 _BACKUP_KEEP = "newest backup"
 _BACKUP_DROP = "beyond the newest backups"
 _BACKUP_DIR = "config backup directory"
@@ -157,6 +159,8 @@ def _store(name: str) -> tuple[str, str] | None:
         return "evidence", _EVIDENCE
     if name in _FOLDERS:
         return name, _FOLDERS[name]
+    if name == STATUS_FILE:
+        return "run-status", _RUN_STATUS
     return None
 
 

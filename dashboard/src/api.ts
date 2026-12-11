@@ -26,6 +26,21 @@ export type UpdateStatus = {
 };
 export type Health = {configuration: {valid: boolean; code: string | null}; doctor: Record<string, unknown> & {updates?: UpdateStatus}};
 
+export type RunCall = {
+  schema: string; run_id: string | null; command: string | null; provider: string; model: string;
+  state: "running" | "completed" | "failed" | "stalled" | "interrupted"; phase: string; code: string | null; billing: "unknown" | "settled";
+  started_at: string; updated_at: string | null; last_activity_at: string; elapsed_seconds: number; idle_seconds: number;
+  bytes_received: number; input_tokens: number | null; output_tokens: number | null; status_write_seconds: number;
+};
+export type Activity = {
+  status: {call: RunCall | null; responding: boolean | null; seconds_since_update: number | null};
+  recent: {run_id: string | null; outcome: string; code: string | null; elapsed_ms: number; bytes_received: number; billing: string;
+    recorded_at: string; profile: string | null; knowledge: KnowledgeTrace | null}[];
+};
+/** The selection a review recorded: which entries its packet carried and why. Only the fields shown are typed. */
+export type KnowledgeTrace = {rule_version: number; min_score?: number;
+  entries: {id: string; pack?: string; layer?: string; score?: number; reasons: string[]; always?: boolean}[]};
+
 export type ErrorKind = "configuration" | "request";
 export class ApiError extends Error {
   constructor(public code: string, public kind: ErrorKind = "request") {super(code);}
@@ -55,6 +70,7 @@ export function explain(error: unknown): string {
     model_required: "Choose a model for the selected provider.",
     configuration_saved_audit_unknown_reload: "Configuration may already be saved. Reload and reconcile the audit status before trying again.",
     session_token_required: "This session expired. Reload the page.",
+    run_status_invalid: "The run status file is damaged. Delete run-status.json in the state folder; the next model call writes a new one.",
   };
   return messages[code] || `Unable to complete the request: ${code.replaceAll("_", " ")}.`;
 }

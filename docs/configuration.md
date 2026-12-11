@@ -31,7 +31,7 @@ commands and the `doctor --check-updates` network gate.
 | `allow_network` | Enable potential network use. Each command still needs its own explicit network approval. |
 | `allow_partial_review` | Permit model calls with explicitly accounted-for omissions. Readiness still requires complete coverage. |
 | `related_context` | `none` (default): the packet holds only the changed files. `related`: it also holds signature-only skeletons of unchanged Python code the change calls, is called by or extends. See [related-code context](#related-code-context). |
-| `knowledge` | Knowledge packs given to the reviewer as reference data: `enabled`, `paths`, `disabled`, `always`, `budget_chars`, `min_score`, `router`, `repository_path`, `source_domains`, `include_drafts`, `as_of`. Absent means every default. A configuration read from the reviewed repository (a CI or gate policy) may set only `"knowledge": {"enabled": false}`. See [knowledge packs](knowledge.md). |
+| `knowledge` | Knowledge packs the reviewer reads as reference data. Absent means every default; a CI or gate policy may set only `"knowledge": {"enabled": false}`. See [knowledge packs](knowledge.md). |
 | `related_max_bytes` | Byte cap for the related-code block, 1 to 400,000; default 24,000. |
 | `private_paths` | `refuse` (default): a private path in the range, such as a data file or a path under a private directory, refuses the whole review. `skip-and-report`: such a path is never read or sent; the packet carries only how many were withheld, and names appear only in local output. Coverage is then incomplete. `check` leaves such a path out of its snapshot the same way and counts it. See [skipping private paths](#skipping-private-paths). |
 | `unreviewable_paths` | `refuse` (default): a changed file that cannot be reviewed refuses the whole review. `skip-and-report`: such a file is left out unread and the packet names it with the reason, so the rest of the range is reviewed. `check` leaves it out of its snapshot and counts it by reason. See [leaving out files that cannot be reviewed](#leaving-out-files-that-cannot-be-reviewed). |
@@ -46,6 +46,8 @@ commands and the `doctor --check-updates` network gate.
 | `max_packet_bytes` | Maximum serialized outgoing request bytes. |
 | `max_output_tokens` | Requested output token ceiling. Anomalous reported usage stays unreconciled. |
 | `timeout_seconds` | Bounded provider and recipe timeout; remote cancellation is separate. |
+| `stall_seconds` | A model call whose connection stops answering TCP keep-alive probes for about this long fails with `provider_stalled`: 120 by default (0 to 86,400; 0 turns the probes off). A slow or silent model is never stopped by it. At its default it leaves the configuration hash as it was. See [progress and stalled connections](providers.md#progress-and-stalled-connections). |
+| `progress_interval_seconds` | Seconds between the "still working" lines a model call prints on stderr when stderr is not a terminal: 30 by default (5 to 3,600). At its default it leaves the configuration hash as it was. |
 | `max_run_usd` | Local per-call spend admission limit in USD; not a provider-enforced cap. |
 | `monthly_budget_usd` | Local UTC booking-month admission budget (default USD 100); includes all unresolved reservations from earlier periods. Not a provider billing cap. |
 | `daily_budget_usd` | Local UTC daily admission budget, including unresolved reservations from prior days. |
