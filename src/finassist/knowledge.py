@@ -426,8 +426,8 @@ def read_pack(reader, folder: str, *, layer: str, domains, today: date, extra_pa
         waiting.check(text, file=True)
 
     prefix = folder + "/" if folder else ""
-    manifest_text = _decode(reader.read(prefix + "pack.json", limit("manifest_bytes")) or b"",
-                            limit("manifest_bytes"), entry=False)
+    manifest_raw = reader.read(prefix + "pack.json", limit("manifest_bytes")) or b""
+    manifest_text = _decode(manifest_raw, limit("manifest_bytes"), entry=False)
     screen(manifest_text)
     try:
         manifest = _json(manifest_text)
@@ -441,7 +441,7 @@ def read_pack(reader, folder: str, *, layer: str, domains, today: date, extra_pa
                             and isinstance(manifest.get("id"), str) else label)]
     pack_id = manifest["id"]
     issues, entries, hashes, seen = [], [], {}, set()
-    total = len(manifest_text)
+    total = len(manifest_raw)  # bytes, as the limit says
     listing = reader.listing(prefix + "entries")
     if len(listing) > limit("entries_per_pack"):
         raise AssistantError("knowledge_pack_too_large", {"limit": limit("entries_per_pack")})
@@ -449,9 +449,9 @@ def read_pack(reader, folder: str, *, layer: str, domains, today: date, extra_pa
         if kind != "file" or not name.endswith(".md") or name.startswith("."):
             issues.append(issue("entry_file_unexpected", pack_id, None))
             continue
-        text = _decode(reader.read(prefix + "entries/" + name, limit("entry_bytes")) or b"",
-                       limit("entry_bytes"), entry=True)
-        total += len(text)
+        raw = reader.read(prefix + "entries/" + name, limit("entry_bytes")) or b""
+        text = _decode(raw, limit("entry_bytes"), entry=True)
+        total += len(raw)
         if total > limit("pack_bytes"):
             raise AssistantError("knowledge_pack_too_large", {"limit": limit("pack_bytes")})
         screen(text)

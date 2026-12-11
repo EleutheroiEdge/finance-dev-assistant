@@ -90,14 +90,30 @@ def verify_knowledge(block: dict, config, waiting) -> None:
     text = block["text"]
     markers = knowledge_format()["markers"]
     inner = text[len(begin) + 1:len(text) - len(end) - 1]
-    if (re.fullmatch(_BOUNDARY_PATTERN, token) is None or not text.startswith(begin + "\n") or not text.endswith("\n" + end)
+    if (re.fullmatch(_BOUNDARY_PATTERN, token) is None or not block["entries"]
+            or len(text) < len(begin) + len(end) + 2
+            or not text.startswith(begin + "\n") or not text.endswith("\n" + end)
             or any(marker.lower() in inner.lower() for marker in markers.values())
             or digest(text.encode()) != block["text_sha256"] or block["notice"] != NOTICE
             or block["total_chars"] != sum(item["chars"] for item in block["entries"])
             or block["total_chars"] > block["budget_chars"] or block["budget_chars"] > settings.budget_chars
-            or block["rule_version"] != RULE_VERSION or len(inner) < block["total_chars"]):
+            or block["rule_version"] != RULE_VERSION or not _lengths_match(inner, block["entries"])):
         raise AssistantError("packet_knowledge_invalid")
     waiting.check(text)
+
+
+def _lengths_match(inner: str, entries: list[dict]) -> bool:
+    """The text between the boundary lines is exactly the entries, each `chars` long, joined by a blank line."""
+    position = 0
+    for number, item in enumerate(entries):
+        if number:
+            if inner[position:position + 2] != "\n\n":
+                return False
+            position += 2
+        if item["chars"] < 1:
+            return False
+        position += item["chars"]
+    return position == len(inner)
 
 
 def knowledge_block_schema() -> dict:

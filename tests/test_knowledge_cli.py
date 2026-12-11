@@ -129,3 +129,31 @@ def test_bad_command_line_dates_and_settings_are_refused(setup, capsys):
 def test_the_guide_is_registered():
     text = guide_text("knowledge")
     assert text.startswith("# Knowledge packs") and "<<<REFERENCE-DATA" in text
+
+
+def test_a_path_on_the_command_line_starts_at_the_current_folder(setup, capsys, tmp_path, monkeypatch):
+    root, options = setup
+    work = root / "work"
+    write_pack(work, "local", [meta("acme.local.rule")])
+    monkeypatch.chdir(work)
+    code, report, _ = run(capsys, *options, "knowledge", "validate", "local")
+    assert code == 0 and report["valid"] is True and report["entries"] == 1
+    # The configuration's folder holds a pack of the same name that is not the one meant.
+    write_pack(root / "config", "local", [meta("acme.config.rule", authority_rank=1)])
+    code, report, _ = run(capsys, *options, "knowledge", "validate", "local")
+    assert code == 0 and report["valid"] is True
+
+
+def test_a_missing_source_is_reported_for_its_own_pack_only(setup, capsys):
+    from finassist.knowledge_cli import stale_reasons
+    from finassist.knowledge_layers import load_knowledge
+    from finassist.knowledge_settings import knowledge_settings
+
+    root, _options = setup
+    unsourced = meta("acme.shared", sources=[{"title": "Blog", "url": "https://blog.example/rule"}])
+    first = write_pack(root / "a", "first", [unsourced])
+    second = write_pack(root / "b", "second", [meta("acme.shared")])
+    base = load_knowledge(knowledge_settings({"paths": [str(first), str(second)], "as_of": "2026-12-10"}))
+    by_pack = {pack.id: pack.entries[0] for pack in base.packs}
+    assert "official_source_missing" in stale_reasons(by_pack["first"], base)
+    assert "official_source_missing" not in stale_reasons(by_pack["second"], base)

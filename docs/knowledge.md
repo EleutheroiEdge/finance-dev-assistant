@@ -98,7 +98,8 @@ The rules `validate` enforces:
 - **Dates** are real `YYYY-MM-DD` dates, and `effective.from` comes before `effective.until`.
   Figures that change by year state their year and carry an `effective.until` or a `review_by` of
   that year's end.
-- **Cross-references** in `related`, `supersedes` and `superseded_by` name entries that exist.
+- **Cross-references** in `related`, `supersedes` and `superseded_by` name entries that exist
+  (`entry_cross_reference_unknown`), and never the entry itself (`entry_cross_reference_self`).
   An entry with `superseded_by` has the status `superseded`.
 - **Triggers** are path globs relative to the repository root (no `..`), identifiers that are
   plain names, and keywords.

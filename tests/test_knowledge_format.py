@@ -268,3 +268,21 @@ def test_a_repository_policy_may_only_turn_knowledge_off(section):
 def test_a_credential_in_a_knowledge_path_is_refused():
     with pytest.raises(AssistantError, match="sensitive_content"):
         replace(Config(), knowledge={"paths": ["/packs/ghp_" + "a1B2c3D4e5" * 4]}).validate()
+
+
+def test_an_entry_cannot_refer_to_itself(tmp_path):
+    for field_name, value in (("related", ["acme.rule.one"]), ("supersedes", ["acme.rule.one"])):
+        front = meta("acme.rule.one", **{field_name: value})
+        assert "entry_cross_reference_self" in codes(load(tmp_path / field_name, organisation={"house": [front]}))
+
+
+def test_a_pack_size_is_counted_in_bytes(tmp_path, monkeypatch):
+    import finassist.knowledge as knowledge
+
+    body = chr(0xE9) * 3000 + "\n"  # 3,000 characters, 6,000 bytes
+    folder = write_pack(tmp_path, "house", [(meta("acme.rule.one"), body)])
+    size = sum(len(path.read_bytes()) for path in folder.rglob("*") if path.is_file())
+    real = knowledge.limit
+    monkeypatch.setattr(knowledge, "limit", lambda name: size - 1000 if name == "pack_bytes" else real(name))
+    with pytest.raises(AssistantError, match="knowledge_pack_too_large"):
+        load(tmp_path / "x", settings={"paths": [str(folder)]})

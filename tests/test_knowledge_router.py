@@ -211,3 +211,33 @@ def test_a_packet_with_less_room_than_the_budget_records_always_on_entries_it_ca
     room = len(router_for(short).select(change("src/a.py")).rendered["b.x"]) + 1
     selection = router_for(short, budget_chars=room).select(change("src/a.py"))
     assert selection.entries == () and [row["id"] for row in selection.skipped] == ["acme.a", "b.x"]
+
+
+def test_changed_lines_that_look_like_headers_stay_content():
+    # difflib writes a deleted "-- wash sale" as "--- wash sale": it is a changed line, not a header.
+    assert changed_text("a\n-- wash sale\nb\n", "a\nb\n").splitlines() == ["a", "-- wash sale", "b"]
+    assert changed_text("a\n", "a\n++ counter\n").splitlines() == ["a", "++ counter"]
+    assert changed_text(None, None) == ""
+    assert changed_text("same\n", "same\n") == ""
+
+
+def test_a_diff_is_parsed_by_its_hunks_not_by_line_prefixes():
+    diff = ("diff --git a/x.sql b/x.sql\n--- a/x.sql\n+++ b/x.sql\n@@ -1,3 +1,2 @@\n select 1;\n"
+            "--- wash_sale_window\n+++ counter;\n-old\n"
+            "diff --git a/old.py b/new.py\nsimilarity index 100%\nrename from old.py\nrename to new.py\n"
+            "diff --git a/empty.txt b/empty.txt\nnew file mode 100644\nindex 0000000..e69de29\n"
+            "diff --git a/gone.py b/gone.py\ndeleted file mode 100644\n--- a/gone.py\n+++ /dev/null\n"
+            "@@ -1 +0,0 @@\n-rmd_amount = 1\n\\ No newline at end of file\n")
+    context = context_from_diff(diff)
+    assert context.paths == ("x.sql", "new.py", "empty.txt", "gone.py")
+    texts = {change.path: change.text for change in context.changes}
+    assert texts["x.sql"] == "select 1;\n-- wash_sale_window\n++ counter;\nold"
+    assert texts["gone.py"] == "rmd_amount = 1" and texts["new.py"] == ""
+
+
+def test_a_plain_multi_file_diff_without_git_lines_is_parsed_too():
+    diff = ("--- a/one.py\n+++ b/one.py\n@@ -1 +1 @@\n-x = 1\n+x = 2\n"
+            "--- a/two.py\n+++ b/two.py\n@@ -1,2 +1,2 @@\n keep\n-wash_sale_window()\n+other()\n")
+    context = context_from_diff(diff)
+    assert context.paths == ("one.py", "two.py")
+    assert context.changes[1].text == "keep\nwash_sale_window()\nother()"

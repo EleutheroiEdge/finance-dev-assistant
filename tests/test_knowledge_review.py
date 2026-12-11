@@ -313,3 +313,37 @@ def test_path_triggers_use_the_allow_list_glob_rules(tmp_path):
 
     assert chosen("src/tax/deep/rmd.py") == ["acme.anywhere", "acme.deep", "acme.nested"]
     assert chosen("rmd.py") == ["acme.anywhere"]
+
+
+def _forge(packet, inner, entries):
+    block = packet["knowledge"]
+    begin, end = boundaries(block["boundary"])
+    block["entries"] = entries
+    block["total_chars"] = sum(item["chars"] for item in entries)
+    block["text"] = begin + "\n" + inner + "\n" + end if entries else begin + "\n" + end
+    block["text_sha256"] = digest(block["text"].encode())
+    return rehash(packet)
+
+
+def test_the_text_length_is_bound_to_the_recorded_entries(repository, tmp_path):
+    """A block cannot carry more text than its entries record, nor no entry at all, even with every hash redone."""
+    repo, base, head = repository
+    config = configured(tmp_path, [cash_rule()])
+    packet = build_packet(repo, base, head, config)
+    entry = dict(packet["knowledge"]["entries"][0])
+    oversized = _forge(json.loads(json.dumps(packet)), "x" * 50_000, [{**entry, "chars": 10}])
+    empty = _forge(json.loads(json.dumps(packet)), "", [])
+    split = _forge(json.loads(json.dumps(packet)), "a" * 10 + "b" * 12, [{**entry, "chars": 10}, {**entry, "chars": 10}])
+    for forged in (oversized, split):
+        with pytest.raises(AssistantError, match="packet_knowledge_invalid"):
+            verify_packet(forged, config)
+    with pytest.raises(AssistantError, match="packet_schema_invalid"):  # the schema wants one entry or more
+        verify_packet(empty, config)
+    from finassist.hidden_text import Waiting
+    from finassist.knowledge_review import verify_knowledge
+
+    with pytest.raises(AssistantError, match="packet_knowledge_invalid"):  # and so does the check itself
+        verify_knowledge(empty["knowledge"], config, Waiting())
+    exact = _forge(json.loads(json.dumps(packet)), "a" * 10 + "\n\n" + "b" * 10,
+                   [{**entry, "chars": 10}, {**entry, "id": "acme.cash.other", "chars": 10}])
+    verify_packet(exact, config)  # the same rule accepts a block whose lengths add up

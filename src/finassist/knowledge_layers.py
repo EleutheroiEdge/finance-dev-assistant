@@ -115,6 +115,8 @@ def load_knowledge(settings: KnowledgeSettings, *, config_directory: Path | None
         references = [*entry.meta.get("related", ()), *entry.meta.get("supersedes", ())]
         if entry.meta.get("superseded_by"):
             references.append(entry.meta["superseded_by"])
+        if entry.id in references:
+            base.issues.append(issue("entry_cross_reference_self", entry.pack, entry.id))
         for reference in references:
             if reference not in base.entries:
                 base.issues.append(issue("entry_cross_reference_unknown", entry.pack, entry.id))
