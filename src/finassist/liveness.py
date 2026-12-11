@@ -20,6 +20,7 @@ from functools import cache
 from importlib.resources import files
 import json
 from pathlib import Path
+import shutil
 import socket
 import sys
 import threading
@@ -112,11 +113,9 @@ def duration(seconds: float) -> str:
 
 def size_text(count: int) -> str:
     """A short human byte count: 512 B, 1.5 KB."""
-    for unit in ("B", "KB", "MB"):
-        if count < 1024 or unit == "MB":
-            return f"{count} {unit}" if unit == "B" else f"{count:.1f} {unit}"
-        count /= 1024
-    return f"{count} B"  # unreachable
+    if count < 1024:
+        return f"{count} B"
+    return f"{count / 1024:.1f} KB" if count < 1024 * 1024 else f"{count / (1024 * 1024):.1f} MB"
 
 
 class Monitor:
@@ -134,6 +133,8 @@ class Monitor:
         self.stream = sys.stderr if stream is None else stream
         self.quiet = quiet
         self.tty = bool(getattr(self.stream, "isatty", lambda: False)())
+        # A rewritten line must fit, or the terminal wraps it and each rewrite leaves a line behind.
+        self.width = shutil.get_terminal_size((80, 24)).columns
         self.write_every = settings["status_write_seconds"]
         self.refresh = settings["terminal_refresh_seconds"]
         self.delay = settings["terminal_delay_seconds"]
@@ -146,6 +147,7 @@ class Monitor:
         self.next_line = self.started + line_seconds
         self.shown = 0
         self.writable = self.path is not None
+        self.auditable = True
         self.billing = "unknown"
         self.status = {
             "schema": STATUS_SCHEMA, "run_id": CURRENT_RUN.get(), "command": command,
@@ -203,7 +205,7 @@ class Monitor:
                      "bytes_received": self.status["bytes_received"], "billing": self.billing}
             if code is not None:
                 event["code"] = code
-            self._audit(event, strict=state == "completed")
+            self._audit(event)
 
     # Internals; the caller holds the lock.
     def _touch(self) -> None:
@@ -213,18 +215,18 @@ class Monitor:
     def _elapsed_ms(self) -> int:
         return int((self.clock() - self.started) * 1000)
 
-    def _audit(self, event: dict, *, strict: bool = True) -> None:
-        if self.audit is None:
+    def _audit(self, event: dict) -> None:
+        """Record a progress event. These describe the call; the spend records (review_requested, model_usage,
+        settled) remain the authority on it, so a progress event that cannot be written never ends a call that
+        may already have been paid for, and never replaces a failed call's own error."""
+        if self.audit is None or not self.auditable:
             return
         if self.reservation is not None:
             event["reservation"] = self.reservation
         try:
             self.audit(event)
         except Exception:
-            # A failed call keeps its own error: an audit failure here would replace it. A completed call cannot
-            # go unrecorded, so there the failure stands.
-            if strict:
-                raise
+            self.auditable = False
 
     def _write(self, *, force: bool) -> None:
         now = self.clock()
@@ -240,11 +242,12 @@ class Monitor:
 
     def _line(self) -> str:
         now = self.clock()
-        parts = ["finassist", LABELS[self.status["phase"]], duration(now - self.started),
+        parts = [LABELS[self.status["phase"]], duration(now - self.started),
                  size_text(self.status["bytes_received"]) + " received"]
         if now - self.last >= 1:
             parts.append("last activity " + duration(now - self.last) + " ago")
-        return " · ".join(parts)
+        line = "finassist: " + ", ".join(parts)
+        return line[: self.width - 1] if self.tty else line
 
     def _render(self) -> None:
         now = self.clock()

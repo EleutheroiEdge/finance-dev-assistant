@@ -129,22 +129,23 @@ def status_text(report: dict) -> str:
     if not call:
         return "No model call recorded in this state folder yet.\n"
     state = call["state"]
-    idle = call["idle_seconds"] + (report.get("seconds_since_update") or 0 if state == "running" else 0)
+    # Idle when the file was last written, plus the time since: how long ago the call last saw activity.
+    idle = call["idle_seconds"] + (report.get("seconds_since_update") or 0)
     heading = "Model call: " + state
     if state == "running":
         heading += " (" + LABELS[call["phase"]] + ")"
     elif call["code"]:
         heading += " (" + call["code"] + ")"
     lines = [heading,
-             "  " + " · ".join([duration(call["elapsed_seconds"]) + " elapsed",
+             "  " + ", ".join([duration(call["elapsed_seconds"]) + " elapsed",
                                 size_text(call["bytes_received"]) + " received",
                                 "last activity " + duration(idle) + " ago"]),
-             "  " + " · ".join(part for part in (
+             "  " + ", ".join(part for part in (
                  call["provider"] and "provider " + call["provider"], call["model"] and "model " + call["model"],
                  call["command"] and "command " + call["command"],
                  call["run_id"] and "run " + call["run_id"][:8]) if part)]
     if call["input_tokens"] is not None or call["output_tokens"] is not None:
-        lines.append(f"  tokens: {call['input_tokens']} in · {call['output_tokens']} out")
+        lines.append(f"  tokens: {call['input_tokens']} in, {call['output_tokens']} out")
     if state in {"failed", "stalled", "interrupted"} and call["billing"] == "unknown":
         lines.append("  Billing unknown: the provider may have charged. Record the actual charge with "
                      "finassist reconcile-budget before retrying.")

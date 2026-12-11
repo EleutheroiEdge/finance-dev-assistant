@@ -14,6 +14,7 @@ import stat
 import tempfile
 
 from .errors import AssistantError
+from .liveness import STATUS_FILE
 from .security import regular_path
 from .update_settings import user_directory
 
@@ -21,7 +22,7 @@ from .update_settings import user_directory
 _FOLDERS = ("patches", "workflow-runs", "workflow-locks", "history", "config-backups", "setup")
 _PLAIN_DATABASES = frozenset({"audit.sqlite", "evidence.sqlite"})
 # Small files finassist rewrites in place: the status of the current or last model call.
-_FILES = ("run-status.json",)
+_FILES = (STATUS_FILE,)
 _VERSIONED_EVIDENCE = re.compile(r"evidence\.v[1-9][0-9]*\.sqlite\Z")
 _SIDECARS = ("-wal", "-shm", "-journal")
 _UNKNOWN_LIMIT = 50

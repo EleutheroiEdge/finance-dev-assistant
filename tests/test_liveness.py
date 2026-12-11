@@ -112,14 +112,18 @@ def test_every_outcome_is_recorded_with_billing_unknown(tmp_path, raised, state,
     assert events[-1]["outcome"] == state and events[-1]["code"] == code and events[-1]["billing"] == "unknown"
 
 
-def test_an_audit_failure_never_replaces_the_calls_own_error(tmp_path):
-    def broken(_event):
+def test_a_progress_event_that_cannot_be_written_never_ends_the_call(tmp_path):
+    calls = []
+
+    def broken(event):
+        calls.append(event)
         raise OSError("synthetic audit failure")
 
     watched = monitor(tmp_path, audit=broken)
-    watched.finish("failed", "provider_timeout")  # swallowed: the provider error is what the caller sees
-    with pytest.raises(OSError):
-        monitor(tmp_path, audit=broken).finish("completed", None)
+    watched.phase("sending")
+    watched.phase("waiting")
+    watched.finish("completed", None)
+    assert len(calls) == 1 and status(tmp_path)["state"] == "completed"  # one failure stops further attempts
 
 
 def test_a_pipe_gets_a_sparse_line_and_a_quick_call_prints_nothing(tmp_path):
@@ -134,7 +138,7 @@ def test_a_pipe_gets_a_sparse_line_and_a_quick_call_prints_nothing(tmp_path):
         clock.now += 1
         watched._render()
     lines = stream.getvalue().splitlines()
-    assert len(lines) == 3 and lines[0].startswith("finassist · waiting for the model · 30s · 0 B received")
+    assert len(lines) == 3 and lines[0].startswith("finassist: waiting for the model, 30s, 0 B received")
     watched.finish("completed", None)
     assert stream.getvalue().count("\n") == 3 and "\r" not in stream.getvalue()
 

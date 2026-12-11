@@ -72,7 +72,7 @@ being slow or silent. Instead:
   while the call waits. `finassist status` prints it (`--format text` for a short
   summary), and the dashboard's Run activity page shows it.
 - **On the terminal.** One line on stderr, rewritten in place, such as
-  `finassist · waiting for the model · 2m05s · 0 B received · last activity 2m05s ago`.
+  `finassist: waiting for the model, 2m05s, 0 B received, last activity 2m05s ago`.
   When stderr is not a terminal (a CI log or a pipe), one such line every
   `progress_interval_seconds` (default 30), and none for a call shorter than that.
   Standard output stays one JSON document. `finassist --quiet ...` shows no line.
@@ -81,7 +81,8 @@ being slow or silent. Instead:
   four probes over the other half). A live server answers the probes while its model
   thinks; a connection whose peer or path is gone does not, and about `stall_seconds`
   after its last traffic the call fails with `provider_stalled`. Set 0 to turn the
-  probes off. A platform that does not name one of the probe settings uses its own
+  probes off. The probes can only act when `timeout_seconds` is longer than
+  `stall_seconds`; with both at their defaults the read timeout below comes first. A platform that does not name one of the probe settings uses its own
   default for it.
 - **Ctrl-C.** The call is recorded as `interrupted` with billing unknown: the request
   may have reached the provider. Its reservation stays open until
