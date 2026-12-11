@@ -18,7 +18,7 @@ from .errors import AssistantError
 from .guides import GUIDES
 from .security import canonical
 
-AREAS = ("setup", "review", "gates", "workflows", "evidence", "state")
+AREAS = ("setup", "review", "gates", "workflows", "evidence", "state", "knowledge")
 CODE = re.compile(r"[a-z][a-z0-9_]{0,79}")
 # Printable ASCII only, so hints render the same under any terminal locale.
 _TEXT = re.compile(r"[ -~]+")
