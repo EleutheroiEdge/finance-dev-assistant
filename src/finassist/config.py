@@ -61,6 +61,14 @@ class LoadedProfiles(dict):
 MAX_PACKET_BYTES = 8_000_000
 # A packet file is the packet plus its hash and a newline.
 PACKET_FILE_BYTES = MAX_PACKET_BYTES + 4096
+MODEL_MAX_LENGTH = 200
+
+
+def valid_model(model: str) -> bool:
+    """The model identifiers a configuration accepts; the status reader uses the same rule."""
+    import re
+
+    return len(model) <= MODEL_MAX_LENGTH and re.fullmatch(r"[A-Za-z0-9._:/-]+", model) is not None
 
 
 @dataclass(frozen=True)
@@ -152,6 +160,14 @@ class Config:
     max_packet_bytes: int = field(default=120_000, metadata={"json_schema": {"minimum": 1, "maximum": MAX_PACKET_BYTES}})
     max_output_tokens: int = field(default=4096, metadata={"json_schema": {"minimum": 1, "maximum": 2_000_000}})
     timeout_seconds: int = field(default=60, metadata={"json_schema": {"minimum": 1, "maximum": 2_000_000}})
+    # A model call's connection that stays dead this long (TCP keep-alive probes unanswered) is reported as
+    # provider_stalled. A slow model is never stopped by it: a live server answers the probes while it thinks.
+    # 0 turns the probes off.
+    stall_seconds: int = field(default=120, metadata={
+        "identity": "when-set", "json_schema": {"minimum": 0, "maximum": 86_400}})
+    # Seconds between the "still working" lines on stderr when it is not a terminal.
+    progress_interval_seconds: int = field(default=30, metadata={
+        "identity": "when-set", "json_schema": {"minimum": 5, "maximum": 3600}})
     max_run_usd: float = field(default=1.0, metadata={"json_schema": {"minimum": 0}})
     daily_budget_usd: float = field(default=5.0, metadata={"json_schema": {"minimum": 0}})
     monthly_budget_usd: float = field(default=100.0, metadata={"json_schema": {"minimum": 0}})
@@ -186,7 +202,7 @@ class Config:
                 raise AssistantError("invalid_config_string")
         if self.api_key_env and not re.fullmatch(r"[A-Z][A-Z0-9_]*", self.api_key_env):
             raise AssistantError("invalid_key_variable")
-        if self.model and (len(self.model) > 200 or not re.fullmatch(r"[A-Za-z0-9._:/-]+", self.model)):
+        if self.model and not valid_model(self.model):
             raise AssistantError("invalid_model_identifier")
         # A hidden character in a text of the configuration is its last refusal: whatever else is
         # wrong with the configuration is reported first, as it was before that screen existed.
@@ -295,7 +311,8 @@ class Config:
         if type(self.related_max_bytes) is not int or not 1 <= self.related_max_bytes <= 400_000:
             raise AssistantError("invalid_limit", {"option": "related_max_bytes", "minimum": 1, "maximum": 400_000})
         for option, low, high in (("runner_memory_mb", 64, 65_536), ("runner_cpus", 1, 64),
-                                  ("runner_pids", 16, 4096), ("runner_tmp_mb", 16, 16_384)):
+                                  ("runner_pids", 16, 4096), ("runner_tmp_mb", 16, 16_384),
+                                  ("stall_seconds", 0, 86_400), ("progress_interval_seconds", 5, 3600)):
             value = getattr(self, option)
             if type(value) is not int or not low <= value <= high:
                 raise AssistantError("invalid_limit", {"option": option, "minimum": low, "maximum": high})

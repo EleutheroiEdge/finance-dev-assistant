@@ -49,7 +49,14 @@ def parser() -> argparse.ArgumentParser:
         type=Path,
         help="Private command audit directory; default is the operation state directory",
     )
+    root.add_argument("--quiet", action="store_true",
+                      help="Show no progress line on stderr while a model call runs; errors are still reported")
     commands = root.add_subparsers(dest="command", required=True)
+    run_status = commands.add_parser(
+        "status", help="Show the current or last model call: phase, elapsed time, bytes received, outcome")
+    run_status.add_argument("--state-dir", type=Path, default=None, help="State folder to read")
+    run_status.add_argument("--format", choices=("json", "text"), default="json",
+                            help="json (default): one JSON document; text: a short readable summary")
     state = commands.add_parser(
         "state", help="Inspect the state folder, or remove old backups and temporary leftovers")
     state_actions = state.add_subparsers(dest="state_action", required=True)

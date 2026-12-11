@@ -1,6 +1,6 @@
 {
   "urn:finledgerpoli:schema:ci-policy:4": "0327a4b0bc54d2c7e0b2581c32bb6a0de07765a16ca7b33778be54795fb4ff5e",
-  "urn:finledgerpoli:schema:config:4": "fc4b3e18dc644d98df37f60ca201d36f4eb7093609cf89c46dfc33cf904a9004",
+  "urn:finledgerpoli:schema:config:4": "7255792cce51c4c58210f1f274c3ef397d865d8905d227ec0f691d4444873a69",
   "urn:finledgerpoli:schema:evaluation-suite:1": "ab66f2828f7823e2f2e654ea0fbfea88e5975b5fee7cef1d2e3a2893cfbcee63",
   "urn:finledgerpoli:schema:gate-policy:18": "7c7153b8120db5c476c84c294d74600eadc59e10b13b0a29e402f3f8ac1e793c",
   "urn:finledgerpoli:schema:gate-report-not-applicable:1": "2970ec8a688c423a26e1170168f559fceac6900e94b4dbe37b70e5f9a445d966",

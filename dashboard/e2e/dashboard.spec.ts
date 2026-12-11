@@ -29,6 +29,8 @@ with Ledger(Path(sys.argv[1])) as ledger:
     ledger.append({"event": "review_requested", "reservation": reservation})
     ledger.append({"event": "model_usage", "reservation": reservation, "input_tokens": 100, "output_tokens": 20})
     ledger.settle(reservation, Decimal("0.01"))
+    ledger.append({"event": "model_call_finished", "reservation": reservation, "outcome": "completed",
+                   "elapsed_ms": 95000, "bytes_received": 2048, "billing": "settled"})
     ledger.append({"event": "review_completed", "profile": "general", "findings_by_severity": {"low": 1}})
 `, path.join(root, "state", "audit.sqlite")], {env, shell: false, encoding: "utf8"});
     if (seed.status !== 0) throw new Error("Synthetic audit fixture failed");
@@ -55,6 +57,15 @@ test.describe("seeded audit trail", () => {
   let server: Server;
   test.beforeAll(async () => { server = await startServer(true); });
   test.afterAll(async () => { await stopServer(server); });
+
+  test("run activity reads finished model calls from the audit trail", async ({page}) => {
+    await page.goto(server.origin);
+    await page.getByRole("button", {name: /^Run activity/}).click();
+    await expect(page.getByRole("heading", {name: "Recent model calls"})).toBeVisible();
+    await expect(page.getByRole("cell", {name: "1m35s"})).toBeVisible();
+    await expect(page.getByRole("cell", {name: "Settled"})).toBeVisible();
+    await expect(page.getByText(/No model call recorded in this state folder yet/)).toBeVisible();
+  });
 
   test("offline configuration, confirmation, statistics and health work end to end", async ({page}) => {
     const external: string[] = [];
