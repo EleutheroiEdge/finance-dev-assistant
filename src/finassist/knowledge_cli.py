@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from dataclasses import replace
 from pathlib import Path
+from types import SimpleNamespace
 
 from .errors import AssistantError
 from .knowledge import knowledge_format
@@ -83,6 +84,12 @@ def _load(args, config, **kwargs) -> KnowledgeBase:
         revision = resolve(repo, revision)
     return load_knowledge(_settings(args, config), config_directory=getattr(config, "_config_directory", None),
                           repo=repo, revision=revision, extra_patterns=config.extra_sensitive_patterns, **kwargs)
+
+
+def configured_knowledge(config) -> KnowledgeBase:
+    """The packs `finassist knowledge list`, `search` and `show` read without options: the configuration's
+    layers, at its as-of date, without a repository layer. The dashboard reads the same."""
+    return _load(SimpleNamespace(), config)
 
 
 def stale_reasons(entry, base: KnowledgeBase) -> list[str]:

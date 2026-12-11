@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { explain, request, type Configuration, type Health, type Preview, type Statistics, type Values } from "./api";
 import { Activity } from "./Activity";
 import { Chart } from "./Chart";
+import { Knowledge } from "./Knowledge";
 import { Timestamp } from "./Timestamp";
 import { Updates } from "./Updates";
 import mark from "../../brand/mark.svg";
@@ -23,7 +24,7 @@ export function App() {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
-  const [activityRefresh, setActivityRefresh] = useState(0);
+  const [pageRefresh, setPageRefresh] = useState(0);
   const main = useRef<HTMLElement>(null);
 
   async function load(active: string) {
@@ -57,7 +58,7 @@ export function App() {
     } catch (error) {setError(explain(error)); setPreview(null);}
     finally {setBusy(false);}
   }
-  async function reload() {setBusy(true); setError(""); setPreview(null); try {const success = await load(token); setActivityRefresh(value => value + 1); setNotice(success ? "Local data refreshed." : "");} finally {setBusy(false);}}
+  async function reload() {setBusy(true); setError(""); setPreview(null); try {const success = await load(token); setPageRefresh(value => value + 1); setNotice(success ? "Local data refreshed." : "");} finally {setBusy(false);}}
 
   function list(key: "allow_paths" | "generated_paths" | "protected_paths" | "extra_sensitive_patterns" | "required_recipes", help: string) {
     return <label className="field" htmlFor={key}>{labels[key]}<textarea id={key} rows={4} aria-label={labels[key]} value={listDrafts[key] ?? values![key].join("\n")} aria-describedby={key+"-help"}
@@ -70,11 +71,11 @@ export function App() {
 
   return <div className="layout"><a className="skip" href="#main">Skip to content</a>
     <aside><div className="sidebar-content"><div className="brand"><img className="brand-icon" src={mark} width="40" height="40" alt="finledgerpoli logo" /><div>finledgerpoli<small>Local review console</small></div></div>
-      <nav aria-label="Dashboard sections">{["Configuration", "Statistics", "Run activity", "Health"].map(name => <button key={name} aria-current={page === name ? "page" : undefined}
+      <nav aria-label="Dashboard sections">{["Configuration", "Statistics", "Run activity", "Knowledge", "Health"].map(name => <button key={name} aria-current={page === name ? "page" : undefined}
         onClick={() => {setPage(name); setNotice(""); main.current?.focus({preventScroll: true}); window.scrollTo({top: 0});}}>{name}<span aria-hidden="true">→</span></button>)}</nav>
       <div className="local"><span aria-hidden="true" className="dot" />Local session<p>Offline dashboard · loopback only (127.0.0.1)</p><p>Reviews and deployments stay under your normal project controls.</p></div>
     </div></aside>
-    <main id="main" ref={main} tabIndex={-1}><header><div><p className="eyebrow">Local evidence · Human decisions</p><h1>{page}</h1><p className="subtitle">{page === "Configuration" ? "Review your settings. Every change is previewed, and saves only on explicit confirmation." : page === "Statistics" ? "Spend, tokens and review activity from your local audit trail." : page === "Run activity" ? "What the current or last model call is doing, from its local status file and audit trail." : "Local capabilities and configuration status. Nothing here calls a model."}</p></div><button className="secondary" disabled={busy || !token} onClick={reload}>Refresh local data</button></header>
+    <main id="main" ref={main} tabIndex={-1}><header><div><p className="eyebrow">Local evidence · Human decisions</p><h1>{page}</h1><p className="subtitle">{page === "Configuration" ? "Review your settings. Every change is previewed, and saves only on explicit confirmation." : page === "Statistics" ? "Spend, tokens and review activity from your local audit trail." : page === "Run activity" ? "What the current or last model call is doing, from its local status file and audit trail." : page === "Knowledge" ? "The knowledge packs a review can draw on, their entries and the settings that choose among them. Read-only." : "Local capabilities and configuration status. Nothing here calls a model."}</p></div><button className="secondary" disabled={busy || !token} onClick={reload}>Refresh local data</button></header>
       {error && <div role="alert" className="alert">{error}</div>}<p role="status" aria-live="polite" className="notice">{notice}</p>
       {page === "Configuration" && config && values && <form onSubmit={event => {event.preventDefault(); void prepare();}}>
         {noKeys && <div className="hint" role="note"><p><strong>No provider keys detected.</strong> The offline provider works without keys. To enable model reviews, set a provider key in your environment and refresh — keys themselves are never shown or accepted here.</p></div>}
@@ -118,7 +119,8 @@ export function App() {
         <section className="card"><h2>Pending charges</h2>{stats.open_reservations.length ? <table><thead><tr><th>Record</th><th className="num">Amount</th><th>Recorded date (UTC)</th></tr></thead><tbody>{stats.open_reservations.map(row => <tr key={row.id}><td>{row.id.slice(0, 8)}</td><td className="num">{money(row.reserved)}</td><td>{row.day}</td></tr>)}</tbody></table> : <p>No pending charges.</p>}</section>
         <section className="card"><h2>Recent runs</h2>{stats.recent_runs.length ? <table><thead><tr><th>Command</th><th>Started (UTC)</th><th>Outcome</th></tr></thead><tbody>{stats.recent_runs.map(run => <tr key={run.id}><td>{run.command}</td><td><Timestamp value={run.started_at} /></td><td>{run.status === "unknown" ? "Open / unknown" : run.status === "blocked-or-failed" ? `Blocked / failed (exit ${run.exit_code})` : run.status}</td></tr>)}</tbody></table> : <p>No audited runs yet.</p>}</section><p className="help">{stats.qualification}</p>
       </>}
-      {page === "Run activity" && token && <Activity key={activityRefresh} token={token} />}
+      {page === "Run activity" && token && <Activity key={pageRefresh} token={token} />}
+      {page === "Knowledge" && token && <Knowledge key={pageRefresh} token={token} />}
       {page === "Health" && health && <><section className="card"><h2>Configuration status</h2><p><span className={health.configuration.valid ? "badge ok" : "badge bad"}>{health.configuration.valid ? "Valid" : "Attention"}</span><span className={health.configuration.valid ? "healthy" : "unhealthy"}>{health.configuration.valid ? "Configuration is valid" : "Configuration needs attention"}</span></p></section>{health.doctor.updates && <Updates value={health.doctor.updates} />}<section className="card"><h2>Local capabilities</h2><dl className="health">{Object.entries(health.doctor).filter(([key]) => key !== "updates").map(([key, value]) => <div key={key}><dt>{key.replaceAll("_", " ")}</dt><dd>{capability(value)}</dd></div>)}</dl><p className="help">This page inspects local metadata. It does not call a model or test a container daemon.</p></section></>}
       {((page === "Configuration" && !config) || (page === "Statistics" && !stats) || (page === "Health" && !health)) && !error && <p>Loading local data…</p>}
       <footer><span>finledgerpoli — local dashboard</span><span>Local evidence. Human decisions.</span></footer>

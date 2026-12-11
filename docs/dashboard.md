@@ -1,6 +1,6 @@
 # Local dashboard
 
-Use the finledgerpoli dashboard to preview configuration changes, inspect audit statistics, follow model calls and check local health. Its command is `finassist`; the prebuilt app needs Python 3.11+ and no Node installation at runtime.
+Use the finledgerpoli dashboard to preview configuration changes, inspect audit statistics, follow model calls, browse knowledge packs and check local health. Its command is `finassist`; the prebuilt app needs Python 3.11+ and no Node installation at runtime.
 
 ## Start and stop
 
@@ -100,6 +100,30 @@ whether billing was settled. The page reads metadata only, never prompts, source
 replies, and it cannot start, stop or retry a call. See
 [progress and stalled connections](providers.md#progress-and-stalled-connections).
 
+## Knowledge
+
+Knowledge shows what `finassist knowledge list`, `search` and `show` report for the
+configuration the dashboard opened, read-only and offline:
+
+- **Packs** in every configured layer (built-in, organisation), with their version,
+  entry count and entries by status, and the number of format issues
+  (`finassist knowledge validate` lists them). A repository layer is read only by a
+  review or by `knowledge validate --repo`, so it is not shown here.
+- **Entries**, filtered by kind, pack, layer, status and "needs updating" (the entries
+  `finassist knowledge check` lists). Search sends its text to the same search as
+  `finassist knowledge search`, which also looks in each entry's citation, keywords and
+  text, and returns only the matching entries' metadata; the page takes up to 200
+  characters, the command any length.
+- **One entry**, exactly as `finassist knowledge show` prints it: its metadata, why it
+  would not be used (for example a draft), why it needs updating, its sources (links
+  open only for `https` addresses) and its text.
+- **Effective knowledge settings**: every `knowledge.*` value in force, and whether it
+  comes from the configuration file or is the default.
+
+Nothing on the page edits a pack or a setting; change packs in their folders and the
+settings in the configuration file, then use **Refresh local data**. See the
+[knowledge guide](knowledge.md).
+
 ## Generated artifacts and repository checks
 
 `generated_paths` defaults to the packaged dashboard output directory. Entries are
@@ -128,7 +152,9 @@ outside a configured exclusion still fails the file limit.
 The server listens only on IPv4 loopback. It checks an exact Host header and,
 when present, an exact same Origin. Mutations require Origin and a random,
 per-process session token; all data APIs require that token. The data APIs are read-only GETs (`/api/config`,
-`/api/statistics`, `/api/health`, `/api/activity`); the two configuration POSTs are
+`/api/statistics`, `/api/health`, `/api/activity`, and `/api/knowledge` with its
+`/search/<text>` and `/entries/<id>` paths, which take their text in the path because
+query strings are refused); the two configuration POSTs are
 the only writes. Cross-site fetches,
 CORS preflights, oversized bodies and arbitrary static paths are rejected. A
 restrictive Content Security Policy, no-store responses and no request-body logs

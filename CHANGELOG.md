@@ -13,6 +13,11 @@ All notable changes to finledgerpoli are documented here, following [Keep a Chan
 
 ### Added
 
+- **The dashboard has a Knowledge page.** It shows the packs in each configured layer, their entries
+  with search and filters by kind, pack, layer, status and whether an entry needs updating, one entry's
+  metadata, sources and text, and every effective `knowledge.*` setting with whether it comes from the
+  configuration file or the default. It reports what `finassist knowledge list`, `search` and `show`
+  report, through three read-only routes under the session token, and edits nothing.
 - **You can see that a model call is working, and a dead connection is reported.** A model call now
   records its phase (preparing, sending, waiting for the model, receiving, validating), elapsed time,
   bytes received and last activity in the state folder's `run-status.json` and, at each phase change
