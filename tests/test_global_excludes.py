@@ -70,3 +70,37 @@ def test_a_tracked_change_still_counts(repo):
     (home / ".config" / "git" / "ignore").write_text(".DS_Store\nmodule.py\n", encoding="utf-8")
     (path / "module.py").write_text("x = 2\n", encoding="utf-8")
     assert worktree_changes(path).splitlines() == ["M module.py"]  # git() strips the leading space
+
+
+def test_the_repositorys_own_excludes_file_keeps_precedence(repo, tmp_path):
+    path, home = repo
+    (home / ".config" / "git").mkdir(parents=True)
+    (home / ".config" / "git" / "ignore").write_text("other\n", encoding="utf-8")
+    local = tmp_path / "local-ignores"
+    local.write_text(".DS_Store\n", encoding="utf-8")
+    command(path, "config", "--local", "core.excludesFile", str(local))
+    assert worktree_changes(path) == ""
+
+
+def test_an_empty_local_value_turns_the_global_file_off(repo):
+    path, home = repo
+    (home / ".config" / "git").mkdir(parents=True)
+    (home / ".config" / "git" / "ignore").write_text(".DS_Store\n", encoding="utf-8")
+    command(path, "config", "--local", "core.excludesFile", "")
+    assert ".DS_Store" in worktree_changes(path)
+
+
+def test_a_relative_global_path_is_not_passed(repo, tmp_path, monkeypatch):
+    path, home = repo
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / "relative-ignores").write_text(".DS_Store\n", encoding="utf-8")
+    _global_config(home, "[core]\n\texcludesFile = relative-ignores\n")
+    assert ".DS_Store" in worktree_changes(path)
+
+
+def test_a_relative_xdg_config_home_falls_back_to_home(repo, monkeypatch):
+    path, home = repo
+    monkeypatch.setenv("XDG_CONFIG_HOME", "relative")
+    (home / ".config" / "git").mkdir(parents=True)
+    (home / ".config" / "git" / "ignore").write_text(".DS_Store\n", encoding="utf-8")
+    assert worktree_changes(path) == ""
