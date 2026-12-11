@@ -2,7 +2,7 @@
   "urn:finledgerpoli:schema:ci-policy:6": "b3252954fefa3f4985b9ad52ecd2619ab8abe0a277c65b24a45af5df0ce3b045",
   "urn:finledgerpoli:schema:config:6": "be366ea5b7869be46229c841e334bb9a7c79595ec335bfeafb5060491c35f6f1",
   "urn:finledgerpoli:schema:evaluation-suite:1": "ab66f2828f7823e2f2e654ea0fbfea88e5975b5fee7cef1d2e3a2893cfbcee63",
-  "urn:finledgerpoli:schema:gate-policy:19": "130d3883930b8fbb01e7aaa915068d9b0f907a77b8508b888c7d7fe19d578983",
+  "urn:finledgerpoli:schema:gate-policy:20": "b9d3d800523dc2e1bbe636e2e391623897e963a3e237b5a7389e88eb9e5c0ea4",
   "urn:finledgerpoli:schema:gate-report-not-applicable:1": "2970ec8a688c423a26e1170168f559fceac6900e94b4dbe37b70e5f9a445d966",
   "urn:finledgerpoli:schema:gate-report:1": "0e8ec0b354e41a9aea1b8f6dfc281ff1e4ff7972edbda129ea3ecf607543ccf9",
   "urn:finledgerpoli:schema:gate-report:2": "d843d79bd42dec7aec736ae85b91379482f6fc4ca3b901bd42ccb2639c7fb4fd",

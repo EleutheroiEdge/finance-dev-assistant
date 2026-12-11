@@ -250,7 +250,7 @@ def test_a_month_cannot_hold_less_than_a_day_of_the_drafted_budget(tmp_path, cap
     repo, _base, _head = _near_the_limit(tmp_path)
     costly = [*PROVIDER[:-4], "--input-usd-per-million", "400", "--output-usd-per-million", "2"]
     config = _proposal(capsys, ["init", "--detect", "--repo", str(repo), *costly])["config"]
-    assert config["max_run_usd"] > 48 and config["daily_budget_usd"] == 3 * config["max_run_usd"]
+    assert config["max_run_usd"] > 48 and config["daily_budget_usd"] == pytest.approx(3 * config["max_run_usd"])
     assert config["monthly_budget_usd"] == config["daily_budget_usd"] > 100
 
 

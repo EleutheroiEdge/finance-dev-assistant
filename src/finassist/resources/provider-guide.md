@@ -101,7 +101,16 @@ being slow or silent. Instead:
 `timeout_seconds` still bounds the whole call: it is the longest wait for any read
 and the longest time to receive the reply. Its default of 60 seconds can end a long
 thinking call that would have answered; raise it for thinking models (a gate policy
-allows up to 300). Provider streaming, which would send events during generation, is
+allows up to 1800). A timeout names the value that was in force.
+
+A packet limit above the default 120,000 bytes needs more than the defaults. `init --detect`
+proposes, and `doctor` and `doctor --policy` warn with `call_limits_below_packet_limit` when a
+limit is lower than this: `timeout_seconds` of one second for every 2,000 bytes of
+`max_packet_bytes` (`max_request_bytes` in a gate policy), at least 300 and at most 1800; and
+`max_output_tokens` of 32,768, because a model that thinks first bills its thinking as output.
+The longer ceiling does not keep a dead connection waiting: `stall_seconds` ends that. A model
+whose own output limit is lower refuses the request before it bills; set its limit instead.
+In CI, give the job a time limit longer than the gate policy's `timeout_seconds`. Provider streaming, which would send events during generation, is
 not used: it changes the exact request that a gate policy approves by hash.
 
 The status-file and terminal intervals are package data (`resources/liveness.json`).

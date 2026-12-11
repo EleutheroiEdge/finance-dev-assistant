@@ -22,7 +22,7 @@ import subprocess
 import tomllib
 from urllib.parse import urlsplit
 
-from .config import MAX_PACKET_BYTES, Config
+from .config import MAX_PACKET_BYTES, Config, call_limits
 from .errors import AssistantError, prices_required
 from .model_policy import missing_fields
 from .review import ENVELOPE_ALLOWANCE, reserved_usd
@@ -799,8 +799,9 @@ def detect(repo, *, revision: str = "HEAD", purpose: str | None = None, profile:
     # absent is listed in gate_policy_missing.
     policy = {"enabled": True, "allow_paths": allow, "deny_paths": data["deny_paths"],
               "fixture_roots": data["fixture_roots"], "max_file_bytes": limit, "max_request_bytes": request,
-              "max_files": files, "profile": profile, "max_output_tokens": 4096,
-              "timeout_seconds": 300 if request > 1_000_000 else 120, "blocking_severities": ["critical", "high"]}
+              "max_files": files, "profile": profile, "max_output_tokens": 4096, "timeout_seconds": 120,
+              "blocking_severities": ["critical", "high"]}
+    policy.update(call_limits(request))
     if detector.suffixes != frozenset(TEXT_SUFFIXES):  # only when the repository's languages need more
         config["text_suffixes"] = policy["text_suffixes"] = sorted(detector.suffixes)
     draft = {"schema_version": 2, "model_review": policy}

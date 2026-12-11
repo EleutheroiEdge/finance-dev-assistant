@@ -246,3 +246,11 @@ def test_ctrl_c_is_recorded_as_interrupted_with_billing_unknown(packet, tmp_path
     assert main(["--audit-dir", str(tmp_path / "state"), "status", "--format", "text"]) == 0
     text = capsys.readouterr().out
     assert text.startswith("Model call: interrupted") and "Billing unknown" in text
+
+
+def test_a_timeout_names_the_limit_that_was_in_force(packet, tmp_path):
+    def fail(_request):
+        raise httpx.ReadTimeout("synthetic")
+    with pytest.raises(AssistantError, match="provider_timeout") as raised:
+        review(packet, tmp_path / "audit.sqlite", httpx.MockTransport(fail), timeout_seconds=777)
+    assert raised.value.public_details == {"timeout_seconds": 777}

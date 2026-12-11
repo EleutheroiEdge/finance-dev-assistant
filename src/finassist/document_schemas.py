@@ -27,8 +27,8 @@ SCHEMA_FILES = {
 SCHEMA_IDS = {
     "config": SCHEMA_ID,
     # 3 to 15: rules 2 to 25 in development; 16: rules 26, 27; 17: rules 28, 29, a source's whole layout declared;
-    # 18: thinking_level; 19: control_character_paths
-    "gate-policy": "urn:finledgerpoli:schema:gate-policy:19",
+    # 18: thinking_level; 19: control_character_paths; 20: timeout_seconds up to 1800
+    "gate-policy": "urn:finledgerpoli:schema:gate-policy:20",
     "ci-policy": "urn:finledgerpoli:schema:ci-policy:6",  # 2: it refers to config:2; 3: to config:3; 4: to config:4;
     # 5: to config:5; 6: to config:6
     "workflow-template": "urn:finledgerpoli:schema:workflow-template:1",

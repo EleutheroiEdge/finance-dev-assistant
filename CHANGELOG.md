@@ -13,6 +13,16 @@ All notable changes to finledgerpoli are documented here, following [Keep a Chan
 
 ### Added
 
+- **A large packet limit comes with the time and output it needs.** `init --detect` raised
+  `max_packet_bytes` to megabytes but left `timeout_seconds` at 60 and `max_output_tokens` at 4096,
+  so the first large review could time out with its billing unknown. Above the default 120,000
+  bytes it now proposes `timeout_seconds` of one second per 2,000 bytes (300 to 1800) and
+  `max_output_tokens` of 32,768, with the new warning `call_limits_raised_for_packet_limit`, before
+  it works out the budgets; the gate policy draft follows the same rule for `max_request_bytes`.
+  `doctor` and `doctor --policy` warn with `call_limits_below_packet_limit` when a limit is lower.
+  `provider_timeout` and `provider_deadline_exceeded` now carry the `timeout_seconds` in force. A
+  gate policy's `timeout_seconds` may now be up to 1800 (it was 300), and the gate policy schema
+  identifier moves to `gate-policy:20`.
 - **The dashboard has a Knowledge page.** It shows the packs in each configured layer, their entries
   with search and filters by kind, pack, layer, status and whether an entry needs updating, one entry's
   metadata, sources and text, and every effective `knowledge.*` setting with whether it comes from the

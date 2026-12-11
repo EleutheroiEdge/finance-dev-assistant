@@ -99,9 +99,9 @@ finassist init --detect --purpose quant --write --output finassist.json
   - `max_run_usd`, `daily_budget_usd` and `monthly_budget_usd`, only when you pass a provider, a
     model and both prices and the budget you have is too small for one request at the proposed
     `max_packet_bytes`. The reserve is worked out as the configuration route works it out, and the
-    proposal warns with `budget_raised_for_packet_limit` and the amounts. Each of the three is
-    checked on its own, so a day or a month too small for one request is raised beside a run
-    budget that is enough. A budget is never lowered.
+    proposal warns with `budget_raised_for_packet_limit` and the amounts. Each is checked on its
+    own. None is lowered;
+  - `timeout_seconds` and `max_output_tokens`, above 120,000 bytes: [rule](providers.md#limits).
 
   Its gate policy draft is a whole version-2 policy, apart from the choices that are yours:
   - `max_request_bytes`, `max_files`, `max_output_tokens`, `timeout_seconds` and `blocking_severities`;
