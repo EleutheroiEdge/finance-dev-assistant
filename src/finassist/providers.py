@@ -325,11 +325,14 @@ def invoke(
         progress.usage(result.input_tokens, result.output_tokens)
         return result
     except httpx.TimeoutException as exc:
+        # The system timing out an established connection (keep-alive probes unanswered) arrives here too: since
+        # Python 3.10 an OSError with ETIMEDOUT is a TimeoutError, and httpcore maps that to ReadTimeout or
+        # WriteTimeout. httpx's own timeout carries no errno, so only the system's is a lost connection.
+        if isinstance(exc, (httpx.ReadTimeout, httpx.WriteTimeout)) and lost_connection(exc):
+            if config.stall_seconds:
+                raise AssistantError("provider_stalled", {"stall_seconds": config.stall_seconds}) from exc
+            raise AssistantError("provider_connection_failed") from exc
         raise AssistantError("provider_timeout") from exc
-    except (httpx.ReadError, httpx.WriteError) as exc:
-        if config.stall_seconds and lost_connection(exc):  # probes went unanswered: the connection, not the model, is gone
-            raise AssistantError("provider_stalled", {"stall_seconds": config.stall_seconds}) from exc
-        raise AssistantError("provider_connection_failed") from exc
     except (httpx.NetworkError, httpx.ProtocolError, httpx.ProxyError) as exc:
         raise AssistantError("provider_connection_failed") from exc
     except (httpx.HTTPError, ValueError) as exc:

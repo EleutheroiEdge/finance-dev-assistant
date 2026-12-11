@@ -57,8 +57,13 @@ def defaults() -> dict:
     return data
 
 
-def configure(*, quiet: bool, command: str | None) -> None:
-    _CONTEXT.set((bool(quiet), command))
+def configure(*, quiet: bool, command: str | None):
+    """Set the display context for one command; returns the token that `restore` takes back."""
+    return _CONTEXT.set((bool(quiet), command))
+
+
+def restore(token) -> None:
+    _CONTEXT.reset(token)
 
 
 def keepalive_options(stall_seconds: int) -> list[tuple[int, int, int]]:
@@ -84,15 +89,17 @@ def keepalive_options(stall_seconds: int) -> list[tuple[int, int, int]]:
 
 
 def lost_connection(exc: BaseException) -> bool:
-    """Whether a read or write failed because the connection timed out underneath it (keep-alive went unanswered).
+    """Whether a read or write failed because the system timed the connection out (keep-alive went unanswered).
 
-    httpx maps a socket error to ReadError or WriteError and keeps the socket error as a cause. A read timeout of
-    httpx itself is a different thing (no data within `timeout_seconds`) and is not matched here.
+    httpcore and httpx keep the socket error as the cause of their own. The socket's error carries ETIMEDOUT (on
+    Windows WSAETIMEDOUT); a timeout of httpx itself (no data within `timeout_seconds`) carries no errno and is
+    not matched.
     """
     seen, current = set(), exc
     while current is not None and id(current) not in seen:
         seen.add(id(current))
-        if isinstance(current, OSError) and current.errno in _TIMED_OUT:
+        if isinstance(current, OSError) and (current.errno in _TIMED_OUT
+                                             or getattr(current, "winerror", None) in _TIMED_OUT):
             return True
         current = current.__cause__ or current.__context__
     return False

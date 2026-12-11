@@ -477,16 +477,16 @@ def main(argv: list[str] | None = None) -> int:
 
 
 def _main(argv: list[str] | None) -> int:
-    command = None
+    from .liveness import configure, restore
+
+    command = token = None
     try:
         root, argv = parser(), sys.argv[1:] if argv is None else list(argv)
         if (rest := explain_arguments(root, argv)) is not None:  # Parsed without echoing input.
             return run_explain(explain_parser().parse_args(rest))
         args = root.parse_args(argv)
         command = args.command
-        from .liveness import configure
-
-        configure(quiet=args.quiet, command=args.command)
+        token = configure(quiet=args.quiet, command=args.command)
         if args.command == "init" and args.detect and not args.write:
             from .detect import run_init  # A proposal only: no state is written.
 
@@ -665,3 +665,6 @@ def _main(argv: list[str] | None) -> int:
             file=sys.stderr,
         )
         return 2
+    finally:
+        if token is not None:  # An in-process caller keeps its own display context.
+            restore(token)

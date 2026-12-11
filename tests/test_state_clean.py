@@ -32,6 +32,7 @@ REASONS = {
     "history": "journals reconcile the budget",
     "setup": "setup state",
     "evidence.sqlite": "evidence store",
+    "run-status.json": "status of the current or last model call",
     "notes.txt": "unknown name",
 }
 
@@ -150,6 +151,7 @@ def _build(monkeypatch, tmp_path) -> dict:
     (state / "setup").mkdir()
     (state / "setup" / "done").write_bytes(b"ok")
     (state / "evidence.sqlite").write_bytes(b"evidence-bytes")
+    (state / "run-status.json").write_bytes(b"{}\n")
     (state / "notes.txt").write_bytes(b"unknown-bytes")
     project = tmp_path / "project"
     project.mkdir()
@@ -443,6 +445,7 @@ def test_protected_stores_are_kept_with_reasons_and_their_bytes_stay(tmp_path, m
     (state / "evidence.sqlite").write_bytes(b"evidence-bytes")
     (state / "evidence.v2.sqlite").write_bytes(b"v2-bytes")
     (state / "evidence.v2.sqlite-wal").write_bytes(b"v2-wal")
+    (state / "run-status.json").write_bytes(b"{}\n")
     (state / "notes.txt").write_bytes(b"unknown-bytes")
     (state / "config-backups").mkdir()
     (state / "config-backups" / _hex(1)).write_bytes(b"one-backup")
@@ -464,6 +467,7 @@ def test_protected_stores_are_kept_with_reasons_and_their_bytes_stay(tmp_path, m
     assert (state / "patches" / "one.json").read_bytes() == b"patch-bytes"
     assert (state / "history" / "journal.json").read_bytes() == b"journal-bytes"
     assert (state / "workflow-locks" / "a.lock").read_bytes() == b"\0"
+    assert (state / "run-status.json").read_bytes() == b"{}\n"
 
 
 def _kind(name: str) -> str:
@@ -473,6 +477,8 @@ def _kind(name: str) -> str:
         return "evidence"
     if name == "notes.txt":
         return "unknown"
+    if name == "run-status.json":
+        return "run-status"
     return name
 
 

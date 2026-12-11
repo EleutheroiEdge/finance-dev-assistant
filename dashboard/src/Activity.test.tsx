@@ -55,6 +55,14 @@ it("says billing is unknown after an interruption and warns when a running call 
   expect(await screen.findByText("No update for 10m00s.")).toBeInTheDocument();
 });
 
+it("says when a finished call ended and keeps the billing hint for a completed call that never settled", async () => {
+  serve({status: {call: {...call, state: "completed", phase: "validating", elapsed_seconds: 95, idle_seconds: 1}, responding: null, seconds_since_update: 7200}, recent: []});
+  render(<Activity token="synthetic-session" />);
+  expect(await screen.findByText("Billing unknown.")).toBeInTheDocument();
+  expect(screen.getByText("1m35s")).toBeInTheDocument();
+  expect(screen.getByText("2h00m ago")).toBeInTheDocument();
+});
+
 it("explains an empty state folder", async () => {
   serve({status: {call: null, responding: null, seconds_since_update: null}, recent: []});
   render(<Activity token="synthetic-session" />);

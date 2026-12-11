@@ -87,7 +87,10 @@ being slow or silent. Instead:
   system probes a connection that has been idle for half that window (TCP keep-alive,
   four probes over the other half). A live server answers the probes while its model
   thinks; a connection whose peer or path is gone does not, and about `stall_seconds`
-  after its last traffic the call fails with `provider_stalled`. Set 0 to turn the
+  after its last traffic the system times the connection out and the call fails with
+  `provider_stalled`. With the probes off, a connection the system times out is
+  `provider_connection_failed`; the package's own `timeout_seconds` stays
+  `provider_timeout`. Set 0 to turn the
   probes off. The probes can only act when `timeout_seconds` is longer than
   `stall_seconds`; with both at their defaults the read timeout below comes first. A platform that does not name one of the probe settings uses its own
   default for it.

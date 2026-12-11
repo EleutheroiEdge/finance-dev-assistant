@@ -85,12 +85,14 @@ remains available.
 
 Run activity shows the current or last model call from the state folder's
 `run-status.json`: its phase (preparing, sending, waiting for the model, receiving,
-checking the reply), elapsed time, bytes received, last activity, provider and model,
-and its outcome. While a call runs, the page asks again every two seconds; it stops
-once the call has finished. A running call whose process has not rewritten the file
-for several intervals is shown as no longer reporting: it ended without recording an
-outcome. A failed, stalled or interrupted call is shown with billing unknown and a
-pointer to `finassist reconcile-budget`.
+checking the reply), elapsed time, bytes received, last activity (or, once it has
+finished, how long ago it ended), provider and model, and its outcome. While a call
+runs, the page asks again every two seconds; it stops once the call has finished. A
+running call whose process has not rewritten the file for several intervals is shown
+as no longer reporting: it ended without recording an outcome. Any finished call whose
+billing is still unknown is shown with a pointer to `finassist reconcile-budget`: a
+failed, stalled or interrupted call, and also a completed one whose provider did not
+report its token use.
 
 Below it, the latest finished calls come from the verified audit trail
 (`model_call_finished` events): outcome and code, duration, bytes received and

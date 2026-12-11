@@ -3,7 +3,10 @@
 from dataclasses import replace
 import errno
 import json
+import socket
 
+import httpcore
+from httpcore._backends.sync import SyncStream
 import httpx
 import pytest
 
@@ -36,11 +39,61 @@ class Interrupting(httpx.BaseTransport):
         raise KeyboardInterrupt
 
 
-def lost(_request):
-    try:
-        raise TimeoutError(errno.ETIMEDOUT, "synthetic: keep-alive probes unanswered")
-    except OSError as cause:
-        raise httpx.ReadError("synthetic") from cause
+class FailingSocket:
+    """A connected socket as httpcore's own SyncStream uses it: one direction fails with the given error."""
+
+    def __init__(self, failure: OSError, direction: str):
+        self.failure, self.direction = failure, direction
+
+    def settimeout(self, _timeout):
+        pass
+
+    def send(self, data):
+        if self.direction == "send":
+            raise self.failure
+        return len(data)
+
+    def recv(self, _size):
+        raise self.failure
+
+    def close(self):
+        pass
+
+
+class PlainStream(SyncStream):
+    """httpcore's socket stream, minus TLS, which is not what these tests are about."""
+
+    def start_tls(self, *_args, **_kwargs):
+        return self
+
+
+class FailingNetwork(httpcore.SyncBackend):
+    """The network under the real httpx and httpcore stack: records the socket options each connection gets."""
+
+    def __init__(self, failure: OSError, direction: str):
+        self.failure, self.direction, self.options = failure, direction, []
+
+    def connect_tcp(self, host, port, timeout=None, local_address=None, socket_options=None):
+        self.options.append(list(socket_options or []))
+        return PlainStream(FailingSocket(self.failure, self.direction))
+
+
+@pytest.fixture
+def network(monkeypatch):
+    """Route every connection pool httpx builds through a FailingNetwork, so httpcore maps the socket errors."""
+    real = httpcore.ConnectionPool
+
+    def install(failure: OSError, direction: str = "recv") -> FailingNetwork:
+        backend = FailingNetwork(failure, direction)
+        monkeypatch.setattr(httpcore, "ConnectionPool", lambda **options: real(network_backend=backend, **options))
+        return backend
+
+    return install
+
+
+def timed_out_by_the_system() -> OSError:
+    # What a socket raises when its keep-alive probes go unanswered; since Python 3.10 this is a TimeoutError.
+    return OSError(errno.ETIMEDOUT, "Connection timed out")
 
 
 def events(path):
@@ -89,19 +142,36 @@ def test_the_total_limit_still_applies_and_keeps_its_own_code(packet, tmp_path, 
         review(packet, tmp_path / "audit.sqlite", transport, timeout_seconds=600)
 
 
-def test_a_dead_connection_is_reported_as_stalled_with_billing_unknown(packet, tmp_path):
+@pytest.mark.parametrize("direction", ["recv", "send"])
+@pytest.mark.parametrize("stall", [120, 45])
+def test_a_connection_the_system_timed_out_is_stalled_with_billing_unknown(packet, tmp_path, network, direction, stall):
+    backend = network(timed_out_by_the_system(), direction)
     with pytest.raises(AssistantError) as raised:
-        review(packet, tmp_path / "audit.sqlite", httpx.MockTransport(lost))
-    assert raised.value.code == "provider_stalled" and raised.value.public_details == {"stall_seconds": 120}
+        review(packet, tmp_path / "audit.sqlite", None, stall_seconds=stall)
+    assert raised.value.code == "provider_stalled" and raised.value.public_details == {"stall_seconds": stall}
+    assert backend.options == [liveness.keepalive_options(stall)]  # the probes were on this connection
     written = json.loads((tmp_path / liveness.STATUS_FILE).read_text(encoding="utf-8"))
     assert (written["state"], written["code"], written["billing"]) == ("stalled", "provider_stalled", "unknown")
     with Ledger(tmp_path / "audit.sqlite") as ledger:
         assert len(ledger.open_reservations()) == 1
 
 
-def test_with_probes_off_a_timed_out_connection_is_an_ordinary_connection_failure(packet, tmp_path):
+def test_with_probes_off_a_timed_out_connection_is_an_ordinary_connection_failure(packet, tmp_path, network):
+    backend = network(timed_out_by_the_system())
     with pytest.raises(AssistantError, match="provider_connection_failed"):
-        review(packet, tmp_path / "audit.sqlite", httpx.MockTransport(lost), stall_seconds=0)
+        review(packet, tmp_path / "audit.sqlite", None, stall_seconds=0)
+    assert backend.options == [[]]
+
+
+@pytest.mark.parametrize("failure,code", [
+    (socket.timeout("timed out"), "provider_timeout"),  # httpx's own read timeout: no errno
+    (ConnectionResetError(errno.ECONNRESET, "Connection reset by peer"), "provider_connection_failed"),
+])
+def test_other_socket_failures_keep_their_codes(packet, tmp_path, network, failure, code):
+    network(failure)
+    with pytest.raises(AssistantError, match=code):
+        review(packet, tmp_path / "audit.sqlite", None)
+    assert json.loads((tmp_path / liveness.STATUS_FILE).read_text(encoding="utf-8"))["state"] == "failed"
 
 
 @pytest.mark.parametrize("failure,code", [
@@ -116,31 +186,6 @@ def test_other_failures_keep_their_codes(packet, tmp_path, failure, code):
     with pytest.raises(AssistantError, match=code):
         review(packet, tmp_path / "audit.sqlite", httpx.MockTransport(fail))
     assert json.loads((tmp_path / liveness.STATUS_FILE).read_text(encoding="utf-8"))["state"] == "failed"
-
-
-def test_the_default_transport_probes_idle_connections(packet, tmp_path, monkeypatch):
-    built, given = [], []
-    reply = envelope(json.dumps(response(packet)))
-    real_client = httpx.Client
-
-    def transport(**options):
-        built.append(options)
-        return httpx.MockTransport(lambda _: httpx.Response(200, json=reply))
-
-    def client(**options):
-        given.append(options["transport"])
-        if options["transport"] is None:  # probes off: the client would build its own; answer without a network
-            options["transport"] = httpx.MockTransport(lambda _: httpx.Response(200, json=reply))
-        return real_client(**options)
-
-    monkeypatch.setattr(httpx, "HTTPTransport", transport)
-    monkeypatch.setattr(httpx, "Client", client)
-    review(packet, tmp_path / "first.sqlite", None)
-    assert built == [{"trust_env": False, "socket_options": liveness.keepalive_options(120)}]
-    review(packet, tmp_path / "second.sqlite", None, stall_seconds=45)
-    assert built[-1]["socket_options"] == liveness.keepalive_options(45)
-    review(packet, tmp_path / "third.sqlite", None, stall_seconds=0)
-    assert len(built) == 2 and given[-1] is None
 
 
 def test_the_send_finishing_moves_the_call_to_waiting_for_the_model(packet, tmp_path, monkeypatch):

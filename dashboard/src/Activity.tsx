@@ -59,22 +59,24 @@ function KnowledgeUsed({trace}: {trace: KnowledgeTrace | null}) {
 }
 
 function CallStatus({call, responding, since}: {call: RunCall; responding: boolean | null; since: number}) {
+  // The rule of run_status.live_times: a running call has gone on since the file was written; a finished one's
+  // times are final, so idle never exceeds elapsed.
   const running = call.state === "running";
-  const elapsed = call.elapsed_seconds + (running ? since : 0);
-  const idle = call.idle_seconds + (running ? since : 0);
+  const grow = running ? since : 0;
+  const elapsed = call.elapsed_seconds + grow, idle = call.idle_seconds + grow;
   const badge = running ? (responding === false ? "badge bad" : "badge ok") : call.state === "completed" ? "badge ok" : "badge bad";
   return <>
     <p><span className={badge}>{outcomes[call.state]}</span> <strong>{running ? phases[call.phase] : call.code ? call.code.replaceAll("_", " ") : "Finished"}</strong></p>
     <dl className="health">
       <div><dt>Elapsed</dt><dd>{duration(elapsed)}</dd></div>
       <div><dt>Received</dt><dd>{bytes(call.bytes_received)}</dd></div>
-      <div><dt>Last activity</dt><dd>{duration(idle)} ago</dd></div>
+      {running ? <div><dt>Last activity</dt><dd>{duration(idle)} ago</dd></div> : <div><dt>Ended</dt><dd>{duration(since)} ago</dd></div>}
       <div><dt>Started</dt><dd><Timestamp value={call.started_at} /></dd></div>
       <div><dt>Provider and model</dt><dd>{call.provider}{call.model ? ` · ${call.model}` : ""}</dd></div>
       {call.command && <div><dt>Command</dt><dd>{call.command}</dd></div>}
       {(call.input_tokens !== null || call.output_tokens !== null) && <div><dt>Tokens</dt><dd>{call.input_tokens ?? "unknown"} in · {call.output_tokens ?? "unknown"} out</dd></div>}
     </dl>
     {running && responding === false && <div className="hint" role="note"><p><strong>No update for {duration(since)}.</strong> The process ended without recording an outcome. Reconcile the open charge with <code>finassist reconcile-budget</code> before retrying.</p></div>}
-    {!running && call.billing === "unknown" && call.state !== "completed" && <div className="hint" role="note"><p><strong>Billing unknown.</strong> The provider may have charged for this call. Record the actual charge with <code>finassist reconcile-budget</code> before retrying.</p></div>}
+    {!running && call.billing === "unknown" && <div className="hint" role="note"><p><strong>Billing unknown.</strong> The provider may have charged for this call. Record the actual charge with <code>finassist reconcile-budget</code> before retrying.</p></div>}
   </>;
 }

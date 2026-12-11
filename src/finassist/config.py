@@ -61,6 +61,14 @@ class LoadedProfiles(dict):
 MAX_PACKET_BYTES = 8_000_000
 # A packet file is the packet plus its hash and a newline.
 PACKET_FILE_BYTES = MAX_PACKET_BYTES + 4096
+MODEL_MAX_LENGTH = 200
+
+
+def valid_model(model: str) -> bool:
+    """The model identifiers a configuration accepts; the status reader uses the same rule."""
+    import re
+
+    return len(model) <= MODEL_MAX_LENGTH and re.fullmatch(r"[A-Za-z0-9._:/-]+", model) is not None
 
 
 @dataclass(frozen=True)
@@ -194,7 +202,7 @@ class Config:
                 raise AssistantError("invalid_config_string")
         if self.api_key_env and not re.fullmatch(r"[A-Z][A-Z0-9_]*", self.api_key_env):
             raise AssistantError("invalid_key_variable")
-        if self.model and (len(self.model) > 200 or not re.fullmatch(r"[A-Za-z0-9._:/-]+", self.model)):
+        if self.model and not valid_model(self.model):
             raise AssistantError("invalid_model_identifier")
         # A hidden character in a text of the configuration is its last refusal: whatever else is
         # wrong with the configuration is reported first, as it was before that screen existed.

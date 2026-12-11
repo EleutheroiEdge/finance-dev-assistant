@@ -7,18 +7,19 @@ import json
 from pathlib import Path
 import re
 
+from .config import valid_model
 from .errors import AssistantError
 from .liveness import LABELS, PHASES, STATES, STATUS_FILE, STATUS_MAX_BYTES, STATUS_SCHEMA, defaults, duration, size_text
 from .security import canonical, regular_path
 
 REPORT_SCHEMA = "finassist.run-status-report/1"
 RECENT_CALLS = 20
-_TEXT = (("provider", 40), ("model", 200), ("command", 40), ("code", 81))
+_TEXT = (("provider", 40), ("command", 40), ("code", 81))
 _STAMPS = ("started_at", "updated_at", "last_activity_at")
 _NUMBERS = ("elapsed_seconds", "idle_seconds", "status_write_seconds")
 _COUNTS = ("bytes_received", "input_tokens", "output_tokens")
-_KEYS = frozenset({"schema", "run_id", "state", "phase", "billing", *(key for key, _ in _TEXT), *_STAMPS, *_NUMBERS,
-                   *_COUNTS})
+_KEYS = frozenset({"schema", "run_id", "state", "phase", "billing", "model", *(key for key, _ in _TEXT), *_STAMPS,
+                   *_NUMBERS, *_COUNTS})
 
 
 def _stamp(value) -> datetime:
@@ -47,6 +48,9 @@ def _checked(document) -> dict:
             if value is not None and (not isinstance(value, str) or len(value) > limit
                                       or not re.fullmatch(r"[A-Za-z0-9._:/-]*", value)):
                 raise ValueError(key)
+        model = document["model"]
+        if model is not None and (not isinstance(model, str) or (model and not valid_model(model))):
+            raise ValueError("model")
         for key in _STAMPS:
             if document[key] is not None or key != "updated_at":
                 _stamp(document[key])
@@ -123,30 +127,37 @@ def recent_calls(ledger_path: Path, limit: int = RECENT_CALLS) -> list[dict]:
     return rows
 
 
+def live_times(report: dict) -> tuple[float, float, float]:
+    """Elapsed, idle and seconds since the last write. A running call has gone on since the file was written, so
+    both elapsed and idle grow by that time; a finished call's are final. Idle never exceeds elapsed."""
+    call, since = report["call"], report.get("seconds_since_update") or 0
+    grow = since if call["state"] == "running" else 0
+    return call["elapsed_seconds"] + grow, call["idle_seconds"] + grow, since
+
+
 def status_text(report: dict) -> str:
     """The human view of a status report: two or three short lines."""
     call = report.get("call")
     if not call:
         return "No model call recorded in this state folder yet.\n"
     state = call["state"]
-    # Idle when the file was last written, plus the time since: how long ago the call last saw activity.
-    idle = call["idle_seconds"] + (report.get("seconds_since_update") or 0)
+    elapsed, idle, since = live_times(report)
     heading = "Model call: " + state
     if state == "running":
         heading += " (" + LABELS[call["phase"]] + ")"
     elif call["code"]:
         heading += " (" + call["code"] + ")"
     lines = [heading,
-             "  " + ", ".join([duration(call["elapsed_seconds"]) + " elapsed",
-                                size_text(call["bytes_received"]) + " received",
-                                "last activity " + duration(idle) + " ago"]),
+             "  " + ", ".join([duration(elapsed) + " elapsed", size_text(call["bytes_received"]) + " received",
+                                "last activity " + duration(idle) + " ago" if state == "running"
+                                else "finished " + duration(since) + " ago"]),
              "  " + ", ".join(part for part in (
                  call["provider"] and "provider " + call["provider"], call["model"] and "model " + call["model"],
                  call["command"] and "command " + call["command"],
                  call["run_id"] and "run " + call["run_id"][:8]) if part)]
     if call["input_tokens"] is not None or call["output_tokens"] is not None:
         lines.append(f"  tokens: {call['input_tokens']} in, {call['output_tokens']} out")
-    if state in {"failed", "stalled", "interrupted"} and call["billing"] == "unknown":
+    if state != "running" and call["billing"] == "unknown":
         lines.append("  Billing unknown: the provider may have charged. Record the actual charge with "
                      "finassist reconcile-budget before retrying.")
     if report.get("responding") is False:

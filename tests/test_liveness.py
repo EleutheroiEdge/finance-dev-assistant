@@ -6,6 +6,8 @@ import io
 import json
 import socket
 
+import httpcore
+from httpcore._backends.sync import SyncStream
 import httpx
 import pytest
 
@@ -13,6 +15,7 @@ from finassist import liveness, run_status
 from finassist.cli import main
 from finassist.config import Config
 from finassist.errors import AssistantError
+from finassist.security import canonical
 from finassist.state_report import state_report
 
 
@@ -31,9 +34,9 @@ class Terminal(io.StringIO):
 
 @pytest.fixture(autouse=True)
 def loud():
-    liveness.configure(quiet=False, command="review")
+    token = liveness.configure(quiet=False, command="review")
     yield
-    liveness.configure(quiet=False, command=None)
+    liveness.restore(token)
 
 
 def monitor(tmp_path, *, clock=None, stream=None, audit=None, line_seconds=30):
@@ -176,17 +179,35 @@ def test_keepalive_probes_cover_the_stall_window():
     assert liveness.keepalive_options(0) == []
 
 
-def test_only_a_connection_timed_out_underneath_counts_as_lost():
+class WindowsTimedOut(OSError):
+    winerror = 10060  # WSAETIMEDOUT, as Windows reports it
+
+
+def read_through_httpcore(failure: OSError) -> Exception:
+    """The exception httpcore's own socket stream raises for a socket error: its mapping, not a hand-built one."""
+
+    class Failing:
+        def settimeout(self, _timeout):
+            pass
+
+        def recv(self, _size):
+            raise failure
+
     try:
-        try:
-            raise TimeoutError(errno.ETIMEDOUT, "synthetic")
-        except OSError as cause:
-            raise httpx.ReadError("synthetic") from cause
-    except httpx.ReadError as error:
-        assert liveness.lost_connection(error)
+        SyncStream(Failing()).read(1)
+    except (httpcore.ReadTimeout, httpcore.ReadError) as error:
+        return error
+    raise AssertionError("no error")
+
+
+def test_only_a_connection_the_system_timed_out_counts_as_lost():
+    timed_out = read_through_httpcore(OSError(errno.ETIMEDOUT, "Connection timed out"))
+    assert isinstance(timed_out, httpcore.ReadTimeout)  # a TimeoutError since Python 3.10: not a ReadError
+    assert liveness.lost_connection(timed_out)
+    assert liveness.lost_connection(read_through_httpcore(WindowsTimedOut("synthetic")))
+    assert not liveness.lost_connection(read_through_httpcore(socket.timeout("timed out")))
+    assert not liveness.lost_connection(read_through_httpcore(ConnectionResetError(errno.ECONNRESET, "reset")))
     assert not liveness.lost_connection(httpx.ReadTimeout("synthetic"))
-    assert not liveness.lost_connection(httpx.ReadError("synthetic"))
-    assert not liveness.lost_connection(ConnectionResetError(errno.ECONNRESET, "synthetic"))
 
 
 def test_an_unknown_phase_is_refused():
@@ -201,6 +222,7 @@ def _write_status(folder, **changes):
     with watched.lock:
         watched._write(force=True)
     watched.stopped.set()
+    watched.thread.join()
     return status(folder)
 
 
@@ -265,3 +287,50 @@ def test_the_stall_and_line_settings_are_validated_and_keep_old_hashes():
 
 def test_status_timestamps_are_utc():
     assert datetime.fromisoformat(liveness._now()).tzinfo == timezone.utc
+
+
+def _rewrite(folder, **changes):
+    """Set fields the monitor computes itself (elapsed, idle) directly in the written file."""
+    written = {**status(folder), **changes}
+    (folder / liveness.STATUS_FILE).write_bytes(canonical(written) + b"\n")
+    return written
+
+
+def test_a_finished_call_keeps_its_times_and_shows_billing_unknown_even_when_completed(tmp_path):
+    _write_status(tmp_path)
+    written = _rewrite(tmp_path, state="completed", elapsed_seconds=95, idle_seconds=2)
+    later = datetime.fromisoformat(written["updated_at"]) + timedelta(hours=2)
+    text = run_status.status_text(run_status.read_status(tmp_path, now=later))
+    assert "1m35s elapsed" in text and "finished 2h00m ago" in text and "Billing unknown" in text
+
+
+def test_a_running_call_that_stopped_reporting_never_shows_more_idle_than_elapsed(tmp_path):
+    _write_status(tmp_path)
+    written = _rewrite(tmp_path, elapsed_seconds=30, idle_seconds=29)
+    report = run_status.read_status(tmp_path, now=datetime.fromisoformat(written["updated_at"]) + timedelta(seconds=600))
+    elapsed, idle, _ = run_status.live_times(report)
+    assert (elapsed, idle) == (630, 629)
+    assert "10m30s elapsed" in run_status.status_text(report) and "last activity 10m29s ago" in run_status.status_text(report)
+
+
+@pytest.mark.parametrize("model", ["synthetic-model", "vendor/model:1.5", "m" * 201, "model@2025", "model name"])
+def test_the_reader_accepts_exactly_the_models_a_configuration_accepts(tmp_path, model):
+    try:
+        Config(model=model).validate()
+        accepted = True
+    except AssistantError as error:
+        assert error.code == "invalid_model_identifier"
+        accepted = False
+    _write_status(tmp_path, model=model)
+    if accepted:
+        assert run_status.read_status(tmp_path)["call"]["model"] == model
+    else:
+        with pytest.raises(AssistantError, match="run_status_invalid"):
+            run_status.read_status(tmp_path)
+
+
+def test_a_command_leaves_the_display_context_as_it_found_it(tmp_path, capsys):
+    before = liveness._CONTEXT.get()
+    assert main(["--quiet", "--audit-dir", str(tmp_path), "status"]) == 0
+    capsys.readouterr()
+    assert liveness._CONTEXT.get() == before
