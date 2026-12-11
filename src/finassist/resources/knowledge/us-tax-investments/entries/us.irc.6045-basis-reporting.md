@@ -74,8 +74,8 @@
 When a broker reports gross proceeds of a "covered security", it must also report the customer's adjusted basis and
 whether the gain or loss is short-term or long-term. Covered status depends on the acquisition date: corporate
 stock acquired on or after January 1, 2011; stock eligible for average basis (mutual fund and dividend reinvestment
-plan shares) on or after January 1, 2012; other specified securities (such as most debt instruments and options)
-on or after January 1, 2013 or later dates set by Treasury; digital assets on or after January 1, 2023. A security
+plan shares) on or after January 1, 2012; other specified securities on or after
+January 1, 2013 or later dates set by Treasury; digital assets on or after January 1, 2023. A security
 transferred into an account stays covered only if a transfer statement under section 6045A accompanies it. For
 basis, the broker uses first-in first-out unless the customer adequately identifies the lots (or, for
 average-basis stock, the account's average-basis method), and it applies the wash-sale rule only to identical

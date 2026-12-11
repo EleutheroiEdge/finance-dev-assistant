@@ -71,7 +71,8 @@ informed consent.
 
 ## What a reviewer checks
 - Trade allocation across accounts must follow a written, deterministic rule and record the result per account;
-  allocation must not favour accounts with performance fees, proprietary or employee accounts.
+  allocation must not systematically favour accounts that pay higher fees (such as performance fees)
+  or proprietary accounts, unless that is disclosed and consistent with the duty.
 - Code that picks brokers or venues should record the factors considered, not only the cheapest commission.
 - Disclosure text generated from templates must state actual conflicts plainly.
 - Rebalancing or monitoring schedules should match what the client agreement promises.
