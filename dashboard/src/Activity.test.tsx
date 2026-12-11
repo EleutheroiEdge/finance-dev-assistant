@@ -6,7 +6,7 @@ import type { Activity as ActivityData, RunCall } from "./api";
 const call: RunCall = {schema: "finassist.run-status/1", run_id: "0".repeat(32), command: "review", provider: "openai", model: "synthetic-model",
   state: "running", phase: "waiting", code: null, billing: "unknown", started_at: "2026-12-10T10:00:00+00:00", updated_at: "2026-12-10T10:02:00+00:00",
   last_activity_at: "2026-12-10T10:00:01+00:00", elapsed_seconds: 120, idle_seconds: 119, bytes_received: 0, input_tokens: null, output_tokens: null, status_write_seconds: 2};
-const trace = {rule_version: 1, entries: [{id: "synthetic.tax.wash-sale", pack: "synthetic-pack", score: 3, reasons: ["keyword 'wash sale' in src/lots.py"], always: false}]};
+const trace = {rule_version: 1, entries: [{id: "synthetic.tax.wash-sale", pack: "synthetic-pack", layer: "repository", score: 3, reasons: ["keyword 'wash sale' in src/lots.py"], always: false}]};
 const finished = {run_id: "1".repeat(32), outcome: "completed", code: null, elapsed_ms: 95_000, bytes_received: 2048, billing: "settled",
   recorded_at: "2026-12-10T09:00:00+00:00", profile: "general", knowledge: trace};
 let replies: ActivityData[];
@@ -38,6 +38,7 @@ it("shows a running call's phase and polls with the session token until it finis
   expect(await screen.findByText("Finished")).toBeInTheDocument();
   expect(screen.getByRole("cell", {name: "1m35s"})).toBeInTheDocument();
   expect(screen.getByText("1 entry")).toBeInTheDocument();
+  expect(screen.getByText(/\(synthetic-pack, repository\)/)).toBeInTheDocument();
   expect(screen.getByText(/keyword 'wash sale' in src\/lots.py/)).toBeInTheDocument();
   await act(async () => { await vi.advanceTimersByTimeAsync(6000); });
   expect(paths).toHaveLength(2);  // a finished call is not polled again

@@ -38,7 +38,8 @@ export type Activity = {
     recorded_at: string; profile: string | null; knowledge: KnowledgeTrace | null}[];
 };
 /** The selection a review recorded: which entries its packet carried and why. Only the fields shown are typed. */
-export type KnowledgeTrace = {rule_version: number; entries: {id: string; pack?: string; score?: number; reasons: string[]; always?: boolean}[]};
+export type KnowledgeTrace = {rule_version: number; min_score?: number;
+  entries: {id: string; pack?: string; layer?: string; score?: number; reasons: string[]; always?: boolean}[]};
 
 export type ErrorKind = "configuration" | "request";
 export class ApiError extends Error {

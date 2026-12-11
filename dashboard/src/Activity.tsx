@@ -55,7 +55,7 @@ function KnowledgeUsed({trace}: {trace: KnowledgeTrace | null}) {
   if (!trace) return <>None recorded</>;
   if (!trace.entries.length) return <>No entries selected</>;
   return <details><summary>{trace.entries.length} {trace.entries.length === 1 ? "entry" : "entries"}</summary><ul className="trace">
-    {trace.entries.map(entry => <li key={entry.id}><code>{entry.id}</code>{entry.pack ? ` (${entry.pack})` : ""}: {entry.always ? "always on" : entry.reasons.join("; ")}</li>)}</ul></details>;
+    {trace.entries.map(entry => <li key={entry.id}><code>{entry.id}</code>{entry.pack || entry.layer ? ` (${[entry.pack, entry.layer].filter(Boolean).join(", ")})` : ""}: {entry.always ? "always on" : entry.reasons.join("; ")}</li>)}</ul></details>;
 }
 
 function CallStatus({call, responding, since}: {call: RunCall; responding: boolean | null; since: number}) {
