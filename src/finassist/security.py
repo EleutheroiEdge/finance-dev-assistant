@@ -425,7 +425,7 @@ def placeholder_pattern_names_something(pattern: str) -> bool:
 
 
 def path_listed(path: str | None, entries) -> bool:
-    """True when a list of paths in the configuration, such as placeholder_credential_paths, names this file.
+    """True when a configured list of paths, such as placeholder_credential_paths, names this file.
 
     An entry is a directory prefix ending in a slash, an exact path, or a pattern in which a star
     stands for any characters, slashes included.
@@ -448,8 +448,7 @@ def check_text(text: str, *, extra_patterns: tuple[str, ...] = (), source_path: 
     Under a path listed in `placeholders` the credential label rules are not applied: the
     operator has said that the credential-named values there are made up. Known formats, account
     numbers, the project's own patterns and hidden characters are refused there as everywhere.
-    Under a path listed in `controls` the printed controls are not refused, and every other
-    hidden character is.
+    Under a path listed in `controls` the printed controls pass; other hidden characters do not.
 
     Hidden characters are refused in every text. They are looked for last, so that text which
     holds a credential is reported as that. Text read with its path is the content of a file,
@@ -630,6 +629,8 @@ def check_context_document(document: dict, *, extra_patterns: tuple[str, ...] = 
         for side in ("before", "after"):
             if item[side] is not None:
                 held.check(item[side], file=True, controls=path_listed(item["path"], controls))
+    if controls:
+        held.check_related(envelope, lambda path: path_listed(path, controls))
     held.check_document(envelope)
     if waiting is None:
         held.release()

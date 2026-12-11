@@ -332,8 +332,8 @@ what a model returns. It refuses, wherever they stand:
   lone surrogate. Rule `invisible_character`. A byte order mark anywhere but the start of a
   file is one too, under the rule `byte_order_mark`.
 - **Control characters** other than tab, line feed, form feed and carriage return,
-  including the escape that begins a terminal sequence. Rule `control_character`. Those below
-  U+0020 may stand in a file listed in `control_character_paths`: see
+  including the escape that begins a terminal sequence. Rule `control_character`. Those from
+  U+0001 to U+001F may stand in a file listed in `control_character_paths`: see
   [control characters in test files](#control-characters-in-test-files).
 
 Three kinds that ordinary text needs pass, each only where that text puts it:
@@ -382,14 +382,16 @@ List such files in `control_character_paths` to have them reviewed. The entries 
 as in [`placeholder_credential_paths`](configuration.md#placeholder-credentials-in-test-files), and the field works in a gate policy's `model_review`
 object too. What happens then:
 
-- **A control character below U+0020 in those files is not refused,** other than the tab,
-  line feed, form feed and carriage return that every file may hold.
+- **A control character from U+0001 to U+001F in those files is not refused,** other than the
+  tab, line feed, form feed and carriage return that every file may hold. NUL is refused as
+  binary input, as everywhere.
 - **A model reads each one as an escape.** A request is JSON, which writes such a character
   as an escape, such as `\u0007`, so a model reads text where a person's editor may show
   nothing. Delete (U+007F) and the controls from U+0080 are not covered: JSON may carry those
   as they are.
 - **Every other hidden character is refused there as everywhere:** direction controls,
-  invisible characters, tag characters and the controls the line above names.
+  invisible characters, tag characters and the controls the line above names. So is a line of
+  related context from such a file, other than these controls: it may hold what its file may.
 - **A reply that quotes one shows it as that escape.** When the setting lists any path, a
   control character in a review's or a gate's reply, or in a proposal's summary, is written as
   the six characters `\u0007` before the reply is screened, so a report never holds one.

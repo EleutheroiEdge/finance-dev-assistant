@@ -106,8 +106,8 @@ class Config:
         "identity": "when-set",
         "json_schema": {"maxItems": MAX_PLACEHOLDER_PATHS, "uniqueItems": True,
                         "items": {"type": "string", "minLength": 1, "maxLength": 512}}})
-    # Files that may hold control characters below U+0020 other than tab, line feed, form feed and
-    # carriage return, such as tests of input validation. Entries as in placeholder_credential_paths.
+    # Files that may hold the control characters U+0001 to U+001F other than tab, line feed, form feed
+    # and carriage return, such as tests of input validation. Entries as in placeholder_credential_paths.
     # Empty (the default): none. A model reads each such control as an escape, such as \u0007.
     control_character_paths: tuple[str, ...] = field(default=(), metadata={
         "identity": "when-set",

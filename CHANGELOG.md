@@ -35,8 +35,8 @@ All notable changes to finledgerpoli are documented here, following [Keep a Chan
   name with a bell (U+0007) is rejected has to hold one, and the hidden-character screen refused
   such a file, and with it every range that touched it. List such files in the new setting
   `control_character_paths`, in a configuration or a gate policy's `model_review` object: a
-  control character below U+0020, other than the tab, line feed, form feed and carriage return
-  allowed everywhere, then passes in those files. A model reads each as a JSON escape such as
+  control character from U+0001 to U+001F, other than the tab, line feed, form feed and carriage
+  return allowed everywhere, then passes in those files. NUL is still refused as binary input. A model reads each as a JSON escape such as
   `\u0007`, and a reply that quotes one has it written that way. Every other hidden character is
   refused there as before, and so is a proposed patch that holds one. `doctor` and the gate
   preflight list such files with `control_characters: allowed` and warn with

@@ -283,6 +283,18 @@ class Waiting:
                 refusal.local_details.update(details)
                 self.first = refusal
 
+    def check_related(self, envelope: dict, listed) -> None:
+        """Screen each related line of a file that `listed` names as a line of that file, then blank it.
+
+        A line of related context may hold what its file may. Its path and symbol are names, and stay
+        in `envelope` for `check_document` to read with the rest.
+        """
+        for snippet in envelope.get("related", {}).get("snippets", []):
+            if listed(snippet["path"]):
+                for entry in snippet["lines"]:
+                    self.check(entry[1], controls=True)
+                    entry[1] = ""
+
     def check_document(self, value) -> None:
         if self.first is None:
             try:

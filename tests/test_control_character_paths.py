@@ -97,6 +97,24 @@ def test_a_related_line_of_a_listed_file_may_hold_one():
         verify_related(block, ["src/app.py"], strict, lambda path: False)
 
 
+def test_a_request_with_a_related_line_of_a_listed_file_is_screened_as_that_file():
+    """What a review sends is read last by check_context_document: a related line may hold what its file may."""
+    def request(path, symbol="helper"):
+        return {"head": "0" * 40, "files": [{"path": "src/app.py", "before": None, "after": "x = 1\n"}],
+                "related": {"snippets": [{"path": path, "symbol": symbol,
+                                          "lines": [[1, "def helper(sample='ab" + BEL + "cd'):"]]}]}}
+
+    check_context_document(request("tests/helper.py"), controls=TESTS)
+    for document, controls in ((request("tests/helper.py"), ()), (request("src/helper.py"), TESTS),
+                               (request("tests/helper.py", "helper" + BEL), TESTS)):
+        with pytest.raises(AssistantError, match="^hidden_characters$"):
+            check_context_document(document, controls=controls)
+    other = request("tests/helper.py")
+    other["related"]["snippets"][0]["lines"][0][1] += chr(0x200B)
+    with pytest.raises(AssistantError, match="^hidden_characters$"):
+        check_context_document(other, controls=TESTS)
+
+
 def test_a_proposed_patch_that_holds_one_is_refused():
     """A patch is shown to people and handed to git: it may not hold one, even for a listed file."""
     config = replace(Config(), control_character_paths=TESTS).validate()
