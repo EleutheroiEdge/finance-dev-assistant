@@ -137,3 +137,16 @@ def test_the_global_file_is_found_through_an_include(repo, tmp_path):
     included.write_text(f"[core]\n\texcludesFile = {ignores.as_posix()}\n", encoding="utf-8")
     _global_config(home, f"[include]\n\tpath = {included.as_posix()}\n")
     assert worktree_changes(path) == ""
+
+
+def test_a_conditional_global_include_is_judged_by_the_repository(repo, tmp_path, monkeypatch):
+    path, home = repo
+    ignores = tmp_path / "work-ignores"
+    ignores.write_text(".DS_Store\n", encoding="utf-8")
+    included = tmp_path / "work.config"
+    included.write_text(f"[core]\n\texcludesFile = {ignores.as_posix()}\n", encoding="utf-8")
+    _global_config(home, f'[includeIf "gitdir:{path.resolve().as_posix()}/"]\n\tpath = {included.as_posix()}\n')
+    elsewhere = tmp_path / "elsewhere"
+    elsewhere.mkdir()
+    monkeypatch.chdir(elsewhere)
+    assert worktree_changes(path) == ""

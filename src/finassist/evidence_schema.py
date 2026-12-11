@@ -9,7 +9,7 @@ import sqlite3
 import tempfile
 
 from .errors import AssistantError
-from .security import digest, regular_path
+from .security import digest, publish_new, regular_path
 
 SUPPORTED_EVIDENCE_SCHEMA = 2
 
@@ -228,10 +228,7 @@ def migrate_evidence_store(path: Path, *, dry_run: bool = True) -> dict:
             _no_sidecars(source)
             if _file_hash(source) != before_hash:
                 raise AssistantError("evidence_source_changed_during_migration")
-            try:
-                os.link(temporary, destination)
-            except FileExistsError as exc:
-                raise AssistantError("evidence_migration_target_exists") from exc
+            publish_new(temporary, destination, "evidence_migration_target_exists")
             if os.name == "posix":
                 directory = os.open(destination.parent, os.O_RDONLY)
                 try:

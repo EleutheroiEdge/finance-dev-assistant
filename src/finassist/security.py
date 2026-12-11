@@ -13,6 +13,7 @@ import json
 import os
 from pathlib import Path, PurePosixPath
 import re
+import shutil
 import tempfile
 import stat
 import sys
@@ -993,10 +994,41 @@ def write_private(path: Path, data: bytes, *, replace: bool = False) -> None:
                 if readonly_mode is not None and path.exists():
                     path.chmod(readonly_mode)
         else:
-            # An exclusive hard-link prevents silently overwriting concurrent output.
-            try:
-                path.hardlink_to(Path(name))
-            except FileExistsError as exc:
-                raise AssistantError("output_exists") from exc
+            publish_new(Path(name), path, "output_exists")
     finally:
         Path(name).unlink(missing_ok=True)
+
+
+def publish_new(temporary: Path, destination: Path, exists_code: str) -> None:
+    """Make the finished file `temporary` appear at `destination`, never replacing a file already there.
+
+    A hard link does it whole and at once. A file system without hard links (exFAT, some shared and network
+    folders) gets the same guarantee another way: on Windows a rename, which refuses an existing name, and
+    elsewhere a copy into a file only this call can have created, removed again if the copy fails.
+    """
+    try:
+        destination.hardlink_to(temporary)
+        return
+    except FileExistsError as exc:
+        raise AssistantError(exists_code) from exc
+    except OSError:
+        pass  # No hard links here; an unwritable folder fails again below, with its own error.
+    if os.name == "nt":
+        try:
+            os.rename(temporary, destination)
+        except FileExistsError as exc:
+            raise AssistantError(exists_code) from exc
+        return
+    flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_NOFOLLOW", 0)
+    try:
+        descriptor = os.open(destination, flags, 0o600)
+    except FileExistsError as exc:
+        raise AssistantError(exists_code) from exc
+    try:
+        with open(temporary, "rb") as source, os.fdopen(descriptor, "wb") as stream:
+            shutil.copyfileobj(source, stream)
+            stream.flush()
+            os.fsync(stream.fileno())
+    except BaseException:
+        destination.unlink(missing_ok=True)
+        raise
