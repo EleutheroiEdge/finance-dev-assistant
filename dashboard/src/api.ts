@@ -41,6 +41,26 @@ export type Activity = {
 export type KnowledgeTrace = {rule_version: number; min_score?: number;
   entries: {id: string; pack?: string; layer?: string; score?: number; reasons: string[]; always?: boolean}[]};
 
+/** One entry as `finassist knowledge search` lists it: metadata only, never its text. */
+export type KnowledgeSummary = {
+  id: string; title: string; kind: string; authority_rank: number; authority: string | null; status: string;
+  pack: string; layer: string; topics: string[]; review_by: string; disabled: boolean; stale: boolean;
+};
+export type KnowledgePack = {id: string; title: string; version: string; layer: string; sha256: string; description: string; entries: number; by_status: Record<string, number>};
+/** GET /api/knowledge: `knowledge list`, every entry as `knowledge search` lists it, the effective settings and the format's choices. */
+export type KnowledgeOverview = {
+  listing: {as_of: string; enabled: boolean; packs: KnowledgePack[]; entries: number; overrides: unknown[]; disabled: string[];
+    always: string[]; unknown_disabled: string[]; issues: number};
+  entries: KnowledgeSummary[];
+  settings: Record<string, {value: unknown; source: "configuration" | "default"}>;
+  format: {kinds: string[]; statuses: string[]};
+};
+export type KnowledgeSearch = {as_of: string; count: number; entries: KnowledgeSummary[]};
+/** One entry as `finassist knowledge show` prints it. */
+export type KnowledgeEntry = KnowledgeSummary & {
+  pack_version: string; sha256: string; ineligible: string | null; stale_reasons: string[]; meta: Record<string, unknown>; body: string;
+};
+
 export type ErrorKind = "configuration" | "request";
 export class ApiError extends Error {
   constructor(public code: string, public kind: ErrorKind = "request") {super(code);}
@@ -71,6 +91,8 @@ export function explain(error: unknown): string {
     configuration_saved_audit_unknown_reload: "Configuration may already be saved. Reload and reconcile the audit status before trying again.",
     session_token_required: "This session expired. Reload the page.",
     run_status_invalid: "The run status file is damaged. Delete run-status.json in the state folder; the next model call writes a new one.",
+    knowledge_entry_unknown: "No knowledge entry has that id. Refresh local data: the packs may have changed.",
+    request_target_invalid: "That search text is too long for this page. Use finassist knowledge search for longer text.",
   };
   return messages[code] || `Unable to complete the request: ${code.replaceAll("_", " ")}.`;
 }

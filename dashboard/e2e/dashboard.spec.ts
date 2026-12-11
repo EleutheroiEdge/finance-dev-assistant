@@ -58,6 +58,24 @@ test.describe("seeded audit trail", () => {
   test.beforeAll(async () => { server = await startServer(true); });
   test.afterAll(async () => { await stopServer(server); });
 
+  test("knowledge shows the shipped packs, filters, one entry and the settings, and fits a phone", async ({page}) => {
+    await page.setViewportSize({width: 390, height: 844});
+    await page.goto(server.origin);
+    await page.getByRole("button", {name: /^Knowledge/}).click();
+    await expect(page.getByRole("heading", {name: "Packs"})).toBeVisible();
+    await expect(page.getByRole("cell", {name: /Example pack/})).toBeVisible();
+    await page.getByLabel("Status").selectOption("superseded");
+    await expect(page.getByText("No entries match.")).toBeVisible();
+    await page.getByLabel("Status").selectOption("draft");
+    await page.getByRole("button", {name: "Knowledge is reference data (example entry)"}).click();
+    const entry = page.getByRole("region", {name: "Knowledge entry"});
+    await expect(entry.getByRole("heading", {name: "Text"})).toBeVisible();
+    await expect(entry.getByText("example.reference-data", {exact: true})).toBeVisible();
+    await expect(page.getByRole("rowheader", {name: "knowledge.enabled"})).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
+    await page.screenshot({path: "test-results/knowledge-mobile.png", fullPage: true});
+  });
+
   test("run activity reads finished model calls from the audit trail", async ({page}) => {
     await page.goto(server.origin);
     await page.getByRole("button", {name: /^Run activity/}).click();
