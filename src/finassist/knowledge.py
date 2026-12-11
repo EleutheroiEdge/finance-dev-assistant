@@ -302,7 +302,7 @@ def _decode(content: bytes, maximum: int, *, entry: bool) -> str:
     except UnicodeError as exc:
         raise AssistantError("binary_input") from exc
     # One form whatever the checkout's line endings, so the hash is the same on every platform.
-    return text.removeprefix("﻿").replace("\r\n", "\n")
+    return text.removeprefix(chr(0xFEFF)).replace("\r\n", "\n")
 
 
 def _no_duplicates(pairs):

@@ -199,3 +199,9 @@ def test_packet_files_become_a_context():
     files = [{"path": "src/a.py", "before": "a = 1\n", "after": "a = 2\n"}]
     context = context_from_packet_files(files, ["src/a.py", "docs/b.md"], "general")
     assert context.paths == ("src/a.py", "docs/b.md") and "a = 2" in context.changes[0].text
+
+
+def test_a_packet_with_less_room_than_the_budget_records_always_on_entries_it_cannot_fit(tmp_path):
+    base = load(tmp_path, built_in={"core": [meta("acme.a")]}, settings={"always": ["acme.a"]})
+    selection = router_for(base, budget_chars=10).select(change("docs/readme.md"))
+    assert selection.entries == () and selection.skipped == ({"id": "acme.a", "reason": "over budget"},)

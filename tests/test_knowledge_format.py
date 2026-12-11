@@ -163,7 +163,7 @@ def test_a_linked_entry_is_refused(tmp_path):
     (b"---\n{}\n---\n\xff\xfe", "binary_input"),
     (b"---\n{}\n---\nwith a \0 byte", "binary_input"),
     (entry_text(meta("acme.secret"), "See ghp_" + "a1B2c3D4e5" * 4 + "\n").encode(), "sensitive_content"),
-    (entry_text(meta("acme.hidden"), "text with a hidden ‮ override\n").encode(), "hidden_characters"),
+    (entry_text(meta("acme.hidden"), "text with a hidden " + chr(0x202E) + " override\n").encode(), "hidden_characters"),
 ])
 def test_unsafe_entry_content_is_refused(tmp_path, content, code):
     folder = write_pack(tmp_path, "house", [])

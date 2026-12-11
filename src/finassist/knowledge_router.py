@@ -213,10 +213,11 @@ class KeywordRouter:
                          for entry in base.active()}
         self.always = self._always()
         needed = sum(len(self.rendered[entry.id]) for entry, _reason in self.always)
-        if needed > self.budget:
-            # At load, not a silent truncation: the operator asked for these on every review.
+        if needed > settings.budget_chars:
+            # At load, not a silent truncation: the operator asked for these on every review. A packet with
+            # less room than the configured budget records what does not fit as over budget instead.
             raise AssistantError("knowledge_always_over_budget", {"needed_chars": needed,
-                                                                 "budget_chars": self.budget})
+                                                                 "budget_chars": settings.budget_chars})
 
     def _always(self) -> list[tuple[Entry, str]]:
         """Always-on entries in order. A listed id that cannot be used is a configuration error."""
