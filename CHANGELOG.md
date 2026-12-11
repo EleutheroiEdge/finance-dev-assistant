@@ -95,7 +95,8 @@ All notable changes to finledgerpoli are documented here, following [Keep a Chan
   byte-order mark at the start of the configuration file, as Windows editors write it, was refused
   as `invalid_config`. It is now taken off. A file in another encoding, such as the UTF-16 that
   Windows PowerShell 5.1's `>` writes, or Latin-1, is refused with the new code `config_not_utf8`,
-  whose hint says how to save it as UTF-8. Malformed JSON stays `invalid_config`.
+  whose hint says how to save it as UTF-8. Files named in `profile_files` are read the same way.
+  Malformed JSON stays `invalid_config`.
 - **A file you ignore everywhere no longer makes the worktree count as changed.** Git runs with its
   global configuration off, so an untracked `.DS_Store` or editor folder listed only in your global
   ignore file stopped `apply`, `verify-gate` and `ci gate` with `clean_worktree_required`. Their

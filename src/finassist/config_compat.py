@@ -125,17 +125,21 @@ def _unique(pairs):
     return result
 
 
-def decode_config(content: bytes) -> dict:
-    """The configuration document: UTF-8, less one byte-order mark at the very start, as Windows editors write it.
+def config_text(content: bytes) -> str:
+    """A configuration or profile file's text: UTF-8, less one byte-order mark at the very start, as Windows editors write it.
 
     Any other encoding, such as the UTF-16 that Windows PowerShell 5.1 redirects write, is named on its own.
     """
     if content.startswith(codecs.BOM_UTF8):
         content = content[len(codecs.BOM_UTF8):]
     try:
-        text = content.decode("utf-8")
+        return content.decode("utf-8")
     except UnicodeError as exc:
         raise AssistantError("config_not_utf8") from exc
+
+
+def decode_config(content: bytes) -> dict:
+    text = config_text(content)
     try:
         raw = json.loads(text, object_pairs_hook=_unique)
     except (ValueError, RecursionError) as exc:
