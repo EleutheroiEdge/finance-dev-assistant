@@ -63,6 +63,28 @@ MAX_PACKET_BYTES = 8_000_000
 # A packet file is the packet plus its hash and a newline.
 PACKET_FILE_BYTES = MAX_PACKET_BYTES + 4096
 MODEL_MAX_LENGTH = 200
+DEFAULT_PACKET_BYTES = 120_000
+# The longest a model call may be given. It is a ceiling, not the way a stuck call is found: a dead
+# connection fails after stall_seconds, so a live model that is still thinking is never cut off at 60.
+LONGEST_CALL_SECONDS = 1800
+
+
+def call_limits(packet_bytes: int) -> dict:
+    """The time and output limits one request of `packet_bytes` needs, when it is above the default.
+
+    A larger packet takes a model longer to read, and a model that thinks first bills its thinking as
+    output. One second for every 2,000 bytes, at least 300 and at most LONGEST_CALL_SECONDS; and
+    32,768 output tokens. A packet within the default needs nothing more than the defaults.
+    """
+    if packet_bytes <= DEFAULT_PACKET_BYTES:
+        return {}
+    return {"timeout_seconds": min(LONGEST_CALL_SECONDS, max(300, -(-packet_bytes // 2000))),
+            "max_output_tokens": 32_768}
+
+
+def short_call_limits(stated: dict, packet_bytes: int) -> dict:
+    """Each limit of call_limits that `stated` sets lower, with the value it needs. None is lowered."""
+    return {name: value for name, value in call_limits(packet_bytes).items() if stated[name] < value}
 
 
 def valid_model(model: str) -> bool:
@@ -165,7 +187,7 @@ class Config:
     # Figure sources are not available in this release: sources are refused even with this set to true.
     forbidden_token_sources_experimental: bool = field(default=False, metadata={"identity": "when-set"})
     max_file_bytes: int = field(default=48_000, metadata={"json_schema": {"minimum": 1, "maximum": 2_000_000}})
-    max_packet_bytes: int = field(default=120_000, metadata={"json_schema": {"minimum": 1, "maximum": MAX_PACKET_BYTES}})
+    max_packet_bytes: int = field(default=DEFAULT_PACKET_BYTES, metadata={"json_schema": {"minimum": 1, "maximum": MAX_PACKET_BYTES}})
     max_output_tokens: int = field(default=4096, metadata={"json_schema": {"minimum": 1, "maximum": 2_000_000}})
     timeout_seconds: int = field(default=60, metadata={"json_schema": {"minimum": 1, "maximum": 2_000_000}})
     # A model call's connection that stays dead this long (TCP keep-alive probes unanswered) is reported as

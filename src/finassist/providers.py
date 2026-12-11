@@ -309,7 +309,7 @@ def invoke(
                 chunks, length = [], 0
                 for block in response.iter_bytes():
                     if time.monotonic() - started > config.timeout_seconds:
-                        raise AssistantError("provider_deadline_exceeded")
+                        raise AssistantError("provider_deadline_exceeded", {"timeout_seconds": config.timeout_seconds})
                     length += len(block)
                     if length > 2_000_000:
                         raise AssistantError("provider_response_limit")
@@ -332,7 +332,7 @@ def invoke(
             if config.stall_seconds:
                 raise AssistantError("provider_stalled", {"stall_seconds": config.stall_seconds}) from exc
             raise AssistantError("provider_connection_failed") from exc
-        raise AssistantError("provider_timeout") from exc
+        raise AssistantError("provider_timeout", {"timeout_seconds": config.timeout_seconds}) from exc
     except (httpx.NetworkError, httpx.ProtocolError, httpx.ProxyError) as exc:
         raise AssistantError("provider_connection_failed") from exc
     except (httpx.HTTPError, ValueError) as exc:

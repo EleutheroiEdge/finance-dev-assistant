@@ -153,7 +153,7 @@ def test_every_schema_error_is_reported_with_its_range_and_no_value(policy_case,
         {"field": "/model_review/max_file_bytes", "rule": "maximum",
          "allowed": {"type": "integer", "minimum": 1, "maximum": 2_000_000}},
         {"field": "/model_review/timeout_seconds", "rule": "minimum",
-         "allowed": {"type": "integer", "minimum": 1, "maximum": 300}},
+         "allowed": {"type": "integer", "minimum": 1, "maximum": 1800}},
     ]
     assert report["status"] == "blocked" and not holds_number(canonical(report).decode(), "3000123")
 
@@ -589,3 +589,14 @@ def test_an_ignored_changed_file_is_named_without_stopping_other_checks(gate_cas
     rows = {row["path"]: row for row in report["paths"]}
     assert rows["src/cash.py"] == {"path": "src/cash.py", "status": "included"} and "src/cash.py" in seen
     assert rows["src/run.log"]["status"] == "refused"
+
+
+@pytest.mark.parametrize("limits,needed", [
+    ({"timeout_seconds": 120, "max_output_tokens": 4096}, {"timeout_seconds": 1200, "max_output_tokens": 32_768}),
+    ({"timeout_seconds": 1800, "max_output_tokens": 4096}, {"max_output_tokens": 32_768}),
+    ({"timeout_seconds": 1800, "max_output_tokens": 32_768}, None),
+])
+def test_a_request_limit_above_the_default_with_short_call_limits_is_warned(gate_case, limits, needed):
+    change_policy(gate_case, max_request_bytes=2_400_000, **limits)
+    warnings = {warning["code"]: warning for warning in preflight(gate_case)["warnings"]}
+    assert warnings.get("call_limits_below_packet_limit", {}).get("needed") == needed

@@ -1,10 +1,10 @@
 """First-run orchestration; detection reads only committed repository content."""
 
-from dataclasses import replace
+from dataclasses import asdict, replace
 from pathlib import Path
 import subprocess
 
-from .config import Config, config_document, save_config
+from .config import Config, config_document, save_config, short_call_limits
 from .errors import AssistantError
 from .model_policy import check_draft, missing_fields
 from .scope import git, git_command, git_environment, resolve
@@ -81,6 +81,8 @@ def _detect_proposal(args, configured):
                        protected_paths=tuple(detected["protected_paths"]),
                        max_file_bytes=detected["max_file_bytes"], max_packet_bytes=packet, profile=detected["profile"],
                        **extra)
+    limits = short_call_limits(asdict(proposed), proposed.max_packet_bytes)
+    proposed = replace(proposed, **limits)
     budgets = budgets_for_the_packet_limit(proposed)
     proposed = replace(proposed, **budgets)
     proposed.validate()
@@ -89,7 +91,12 @@ def _detect_proposal(args, configured):
     document = config_document(proposed)
     proposal["config"] = {key: document[key] for key in (
         "provider", "model", "profile", "allow_paths", "generated_paths", "protected_paths", "max_file_bytes",
-        "max_packet_bytes", "input_usd_per_million", "output_usd_per_million", *budgets, *extra)}
+        "max_packet_bytes", "input_usd_per_million", "output_usd_per_million", *limits, *budgets, *extra)}
+    for name, value in limits.items():
+        proposal["evidence"].setdefault(name, []).append(
+            {"value": value, "rule": "one_packet_at_the_limit", "document": "config"})
+    if limits:
+        proposal["warnings"].append({"code": "call_limits_raised_for_packet_limit", **limits})
     for name, value in budgets.items():
         proposal["evidence"].setdefault(name, []).append(
             {"value": value, "rule": "one_packet_at_the_limit", "document": "config"})

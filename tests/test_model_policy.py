@@ -83,7 +83,7 @@ def test_every_authorization_field_is_required(policy_case, field):
     ({"max_request_bytes": 8_000_001}, "gate_policy_invalid"),
     ({"max_file_bytes": 2_000_001}, "gate_policy_invalid"),
     ({"max_output_tokens": 0}, "gate_policy_invalid"),
-    ({"timeout_seconds": 301}, "gate_policy_invalid"),
+    ({"timeout_seconds": 1801}, "gate_policy_invalid"),
     ({"profile": "not-registered"}, "unknown_profile"),
     ({"allow_paths": []}, "gate_policy_invalid"),
     ({"allow_paths": ["../src/"]}, "unsafe_path"),

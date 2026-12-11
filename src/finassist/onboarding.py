@@ -20,7 +20,7 @@ from urllib.parse import urlsplit
 import jsonschema
 
 from .ci_policy import decode_document
-from .config import Config
+from .config import Config, short_call_limits
 from .doctor_environment import key_diagnostic
 from .errors import AssistantError
 from .knowledge_review import knowledge_instructions
@@ -107,6 +107,7 @@ WARNINGS = {
     "prefix_outside_allow_paths": "This prefix is outside every allow_paths prefix, so it has no effect.",
     "file_limit_above_request_limit": "max_file_bytes is above max_request_bytes, so the request limit applies first.",
     "daily_budget_below_run_budget": "daily_budget_usd is below max_run_usd, so a full run can never fit in one day.",
+    "call_limits_below_packet_limit": "A request at max_request_bytes needs at least the limits listed in needed.",
     "fixture_limit_without_roots": "fixture_max_file_bytes has no effect without fixture_roots.",
     "private_paths_withheld": "These private paths will be withheld unread; the review's coverage will be incomplete.",
     "unreviewable_paths_left_out": "These files cannot be reviewed and will be left out; the review's coverage will be "
@@ -469,6 +470,8 @@ class _Preflight:
             self.warn("file_limit_above_request_limit")
         if model["daily_budget_usd"] < model["max_run_usd"]:
             self.warn("daily_budget_below_run_budget")
+        if short := short_call_limits(model, model["max_request_bytes"]):
+            self.warn("call_limits_below_packet_limit", needed=short)
         if "fixture_max_file_bytes" in model and not roots:
             self.warn("fixture_limit_without_roots")
         if not usable or (self.pin is not None and self.report["policy"]["pin"] != "matches"):

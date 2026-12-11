@@ -1,10 +1,11 @@
 """Non-mutating local capability metadata shared by CLI and dashboard."""
 
+from dataclasses import asdict
 from pathlib import Path
 import platform
 
 from . import installed_version
-from .config import Config, config_hash
+from .config import Config, config_hash, short_call_limits
 from .platform_support import tool_present, private_state_protection
 
 
@@ -35,6 +36,10 @@ def config_warnings(config: Config, config_path: Path | None = None, *, file_sel
         warnings.append({"code": "provider_prices_missing",
                          "missing": sorted(name for name, value in prices.items() if value <= 0),
                          "hint": "Reviews are refused until both prices are set, in US dollars per million tokens."})
+    if config.provider != "offline" and (short := short_call_limits(asdict(config), config.max_packet_bytes)):
+        warnings.append({"code": "call_limits_below_packet_limit", "needed": short,
+                         "hint": "A request at max_packet_bytes can run out of time or output before it answers. "
+                                 "Raise each limit listed to at least the value shown."})
     return warnings
 
 

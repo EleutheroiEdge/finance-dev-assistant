@@ -10,7 +10,7 @@ from urllib.parse import urlsplit
 import jsonschema
 
 from .ci_policy import decode_document, revision
-from .config import MAX_PACKET_BYTES, Config
+from .config import LONGEST_CALL_SECONDS, MAX_PACKET_BYTES, Config
 from .errors import AssistantError, prices_required
 from .policy_fixtures import FIXTURE_PROPERTIES, fixture_settings, load_policy_config
 from .profiles import PROFILES
@@ -39,7 +39,7 @@ _PROPERTIES = {
     "max_files": {"type": "integer", "minimum": 1, "maximum": 2000},
     "profile": {"type": "string", "minLength": 1, "maxLength": 64},
     "max_output_tokens": _INT,
-    "timeout_seconds": {"type": "integer", "minimum": 1, "maximum": 300},
+    "timeout_seconds": {"type": "integer", "minimum": 1, "maximum": LONGEST_CALL_SECONDS},
     "max_run_usd": _MONEY, "daily_budget_usd": _MONEY,
     "input_usd_per_million": _MONEY, "output_usd_per_million": _MONEY,
     "blocking_severities": {"type": "array", "uniqueItems": True, "maxItems": 5,
