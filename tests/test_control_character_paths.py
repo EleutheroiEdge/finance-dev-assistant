@@ -2,6 +2,7 @@
 
 Every control character is built at run time, so this file holds none of its own.
 """
+from copy import deepcopy
 from dataclasses import replace
 import json
 
@@ -104,7 +105,10 @@ def test_a_request_with_a_related_line_of_a_listed_file_is_screened_as_that_file
                 "related": {"snippets": [{"path": path, "symbol": symbol,
                                           "lines": [[1, "def helper(sample='ab" + BEL + "cd'):"]]}]}}
 
-    check_context_document(request("tests/helper.py"), controls=TESTS)
+    sent = request("tests/helper.py")
+    kept = deepcopy(sent)
+    check_context_document(sent, controls=TESTS)
+    assert sent == kept  # what is screened is a copy: the request goes out as it came in
     for document, controls in ((request("tests/helper.py"), ()), (request("src/helper.py"), TESTS),
                                (request("tests/helper.py", "helper" + BEL), TESTS)):
         with pytest.raises(AssistantError, match="^hidden_characters$"):
@@ -113,6 +117,16 @@ def test_a_request_with_a_related_line_of_a_listed_file_is_screened_as_that_file
     other["related"]["snippets"][0]["lines"][0][1] += chr(0x200B)
     with pytest.raises(AssistantError, match="^hidden_characters$"):
         check_context_document(other, controls=TESTS)
+
+
+@pytest.mark.parametrize("related", [None, "none", {"snippets": None}, {"snippets": [{}]}, {"snippets": ["x"]},
+                                     {"snippets": [{"path": "tests/helper.py", "lines": None}]},
+                                     {"snippets": [{"path": "tests/helper.py", "lines": [[1, 2], ["x"], "x"]}]}])
+def test_a_context_document_of_another_shape_is_read_strictly_and_never_raises_another_error(related):
+    document = {"files": [], "related": related}
+    check_context_document(document, controls=TESTS)
+    with pytest.raises(AssistantError, match="^hidden_characters$"):
+        check_context_document({"files": [], "related": [related, BEL]}, controls=TESTS)
 
 
 def test_a_proposed_patch_that_holds_one_is_refused():

@@ -287,11 +287,18 @@ class Waiting:
         """Screen each related line of a file that `listed` names as a line of that file, then blank it.
 
         A line of related context may hold what its file may. Its path and symbol are names, and stay
-        in `envelope` for `check_document` to read with the rest.
+        in `envelope` for `check_document` to read with the rest. `envelope` is the caller's own deep
+        copy of what it screens, and is changed here. Anything not shaped as related context is left
+        as it is, for `check_document` to read strictly.
         """
-        for snippet in envelope.get("related", {}).get("snippets", []):
-            if listed(snippet["path"]):
-                for entry in snippet["lines"]:
+        related = envelope.get("related")
+        snippets = related.get("snippets") if isinstance(related, dict) else None
+        for snippet in snippets if isinstance(snippets, list) else ():
+            if not (isinstance(snippet, dict) and isinstance(snippet.get("path"), str) and listed(snippet["path"])):
+                continue
+            lines = snippet.get("lines")
+            for entry in lines if isinstance(lines, list) else ():
+                if isinstance(entry, list) and len(entry) == 2 and isinstance(entry[1], str):
                     self.check(entry[1], controls=True)
                     entry[1] = ""
 
