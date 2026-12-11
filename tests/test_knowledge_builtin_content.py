@@ -5,6 +5,7 @@ any day. When the packs are reviewed for a new year, move AS_OF and the expectat
 """
 
 import json
+import re
 from pathlib import Path
 from urllib.parse import urlparse
 
@@ -14,7 +15,7 @@ from finassist.knowledge_layers import load_knowledge
 from finassist.knowledge_router import ChangedText, RouteContext, router_for
 from finassist.knowledge_settings import knowledge_settings
 
-AS_OF = "2026-12-10"
+AS_OF = "2026-12-11"
 RESOURCES = Path(__file__).resolve().parent.parent / "src" / "finassist" / "resources"
 PACKS = ("us-securities-regulation", "us-investment-advisers", "us-investment-companies", "us-sro-trading",
          "us-tax-investments", "us-estate-planning")
@@ -60,6 +61,10 @@ def test_no_entry_is_past_review_by_and_year_figures_expire(base):
     for entry in _content_entries(base).values():
         assert entry.meta["review_by"] >= AS_OF, entry.id
         until = (entry.meta.get("effective") or {}).get("until")
+        year = re.search(r"\.(\d{4})$", entry.id)
+        if year:
+            # A figure for one year must stop applying when that year ends.
+            assert until == f"{int(year.group(1)) + 1}-01-01", entry.id
         if until:
             assert entry.meta["review_by"] < until, entry.id
 
@@ -84,6 +89,10 @@ THEMES = [
      "us.irc.401a9-required-minimum-distributions"),
     ("src/estate/basis.py", "lot.basis = stepped_up_basis(lot, dod_value)\n", "us.irc.1014-basis-step-up"),
     ("src/estate/gifting.py", "limit = annual_exclusion(year) * per_donee\n", "us.irs.gift-estate-amounts.2026"),
+    ("src/retirement/contributions.py", "cap = deferral_limit(year) + catch_up_limit(age)\n",
+     "us.irs.retirement-contribution-limits.2026"),
+    ("src/crypto/form_1099da.py", "row = form_1099da(sale)\nrow.covered_security = custodial and acquired >= cutoff\n",
+     "us.irc.6045-basis-reporting"),
     # advisers
     ("src/advice/recommend.py", "if retail_customer:\n    check_reg_bi(best_interest(rec))\n", "us.reg-bi.15l-1"),
     ("src/filings/adv.py", "form_adv.annual_updating_amendment(fiscal_year_end)\n",
@@ -113,20 +122,28 @@ def test_each_theme_selects_its_entry(base, path, text, expected):
     assert expected in _select(base, path, text)
 
 
-def test_year_figures_follow_the_as_of_date(base):
-    chosen = _select(base, "src/estate/gifting.py", "limit = annual_exclusion(year) * per_donee\n")
-    assert "us.irs.gift-estate-amounts.2026" in chosen
-    assert "us.irs.gift-estate-amounts.2027" not in chosen
+YEAR_THEMES = [
+    ("src/estate/gifting.py", "limit = annual_exclusion(year) * per_donee\n", "us.irs.gift-estate-amounts"),
+    ("src/retirement/contributions.py", "cap = deferral_limit(year) + catch_up_limit(age)\n",
+     "us.irs.retirement-contribution-limits"),
+]
+
+
+@pytest.mark.parametrize("path,text,stem", YEAR_THEMES, ids=[theme[2] for theme in YEAR_THEMES])
+def test_year_figures_follow_the_as_of_date(base, path, text, stem):
+    chosen = _select(base, path, text)
+    assert f"{stem}.2026" in chosen and f"{stem}.2027" not in chosen
     later = load_knowledge(knowledge_settings({"as_of": "2027-03-01"}))
-    context = RouteContext(changes=(ChangedText("src/estate/gifting.py", "annual_exclusion(per_donee)\n"),),
-                           paths=("src/estate/gifting.py",), profile="general", request="")
+    context = RouteContext(changes=(ChangedText(path, text),), paths=(path,), profile="general", request="")
     ids = [chosen.id for chosen in router_for(later).select(context).entries]
-    assert "us.irs.gift-estate-amounts.2027" in ids and "us.irs.gift-estate-amounts.2026" not in ids
+    assert f"{stem}.2027" in ids and f"{stem}.2026" not in ids
 
 
-@pytest.mark.parametrize("path", ["src/ui/theme.py", "src/warmdata/loader.py", "src/forms/layout.py"])
+@pytest.mark.parametrize("path", ["src/ui/theme.py", "src/warmdata/loader.py", "src/forms/layout.py",
+                                  "src/payments/beneficiary.py"])
 def test_an_unrelated_change_selects_no_content_entry(base, path):
-    # A path glob weighs 3 on its own, so it must not match inside unrelated names ("warmdata" holds "rmd").
+    # A path glob weighs 3 on its own, so it must not match inside unrelated names ("warmdata" holds "rmd",
+    # and a payment beneficiary is not an inherited account).
     chosen = _select(base, path, "def set_colour(button):\n    button.colour = 'blue'\n")
     assert [key for key in chosen if base.entries[key].pack in PACKS] == []
 

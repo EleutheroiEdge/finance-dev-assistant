@@ -1,6 +1,7 @@
 """The knowledge pack format: the validator, file safety, layers and the configuration section."""
 
 from dataclasses import replace
+from datetime import date
 import json
 import os
 
@@ -16,8 +17,13 @@ from finassist.policy_fixtures import load_policy_config
 from knowledge_cases import TODAY, codes, entry_text, load, meta, write_pack
 
 
+# The shipped packs are checked on a fixed date no earlier than their latest verified.on; move it
+# forward when an entry is re-verified.
+SHIPPED_CHECKED = date(2026, 12, 11)
+
+
 def test_the_shipped_packs_are_valid():
-    base = load_knowledge(KnowledgeSettings(), today=TODAY)
+    base = load_knowledge(KnowledgeSettings(), today=SHIPPED_CHECKED)
     assert base.issues == []
     assert "example" in {pack.id for pack in base.packs}
     example = next(pack for pack in base.packs if pack.id == "example")

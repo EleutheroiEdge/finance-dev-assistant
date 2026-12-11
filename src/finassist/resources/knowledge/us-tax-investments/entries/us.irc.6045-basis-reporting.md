@@ -13,6 +13,16 @@
    "retrieved": "2026-12-10"
   },
   {
+   "title": "eCFR 26 CFR 1.6045-1",
+   "url": "https://www.ecfr.gov/current/title-26/section-1.6045-1",
+   "retrieved": "2026-12-11"
+  },
+  {
+   "title": "IRS, Instructions for Form 1099-DA (2026)",
+   "url": "https://www.irs.gov/instructions/i1099da",
+   "retrieved": "2026-12-11"
+  },
+  {
    "title": "eCFR 26 CFR 1.6045A-1",
    "url": "https://www.ecfr.gov/current/title-26/section-1.6045A-1",
    "retrieved": "2026-12-10"
@@ -29,6 +39,7 @@
   "keywords": [
    "1099-b",
    "1099b",
+   "1099-da",
    "covered security",
    "noncovered",
    "cost basis reporting",
@@ -42,6 +53,7 @@
   ],
   "identifiers": [
    "form_1099b",
+   "form_1099da",
    "covered_security",
    "is_covered",
    "noncovered",
@@ -57,8 +69,8 @@
  "review_by": "2027-12-10",
  "status": "verified",
  "verified": {
-  "against": "US Code text via the LII mirror as of 2026-12-10",
-  "on": "2026-12-10"
+  "against": "US Code text via the LII mirror as of 2026-12-10; eCFR as of 2026-12-11 for 26 CFR 1.6045-1 (not an official legal edition); IRS Instructions for Form 1099-DA (2026) as of 2026-12-11",
+  "on": "2026-12-11"
  },
  "related": [
   "us.treas-reg.1-1012-1-lot-identification",
@@ -75,12 +87,22 @@ When a broker reports gross proceeds of a "covered security", it must also repor
 whether the gain or loss is short-term or long-term. Covered status depends on the acquisition date: corporate
 stock acquired on or after January 1, 2011; stock eligible for average basis (mutual fund and dividend reinvestment
 plan shares) on or after January 1, 2012; other specified securities on or after
-January 1, 2013 or later dates set by Treasury; digital assets on or after January 1, 2023. A security
+January 1, 2013 or later dates set by Treasury. The statute names digital assets acquired on or after January 1,
+2023 as specified securities, but under the regulations digital assets become covered securities from 2026: 26 CFR
+1.6045-1(a)(15)(i)(J) covers a digital asset that a broker providing custodial services acquires in the customer's
+account on or after January 1, 2026 (for cash, stored-value cards, other digital assets or other property or
+services), and paragraphs (H) and (K) use the same date for digital asset options and other digital asset
+contracts. A security
 transferred into an account stays covered only if a transfer statement under section 6045A accompanies it. For
 basis, the broker uses first-in first-out unless the customer adequately identifies the lots (or, for
 average-basis stock, the account's average-basis method), and it applies the wash-sale rule only to identical
 securities bought and sold in the same account. Options granted or acquired on or after January 1, 2013 have
 their own reporting rules (section 6045(h)).
+
+Sales of digital assets are reported on Form 1099-DA. The IRS instructions for Form 1099-DA (2026) have
+brokers file it for digital asset sales they effect for customers, and say that a digital asset that is also a
+security should generally go on Form 1099-DA and not Form 1099-B, with listed exceptions (certain section 1256
+contracts, assets cleared on a limited-access regulated network, and money market fund shares).
 
 ## What a reviewer checks
 - Each lot needs an acquisition date and a covered/noncovered flag derived from those dates and from transfer
@@ -90,6 +112,9 @@ their own reporting rules (section 6045(h)).
 - The default lot method is FIFO unless an identification was made in time; a missing identification must not be
   silently replaced by a tax-optimal choice.
 - Short-term versus long-term must follow the holding-period rules, with wash-sale tacking.
+- Digital assets need their own covered-status rule (acquisition in a custodial broker account on or after
+  2026-01-01, not the statute's 2023 date) and their own form: code that routes them through 1099-B logic is wrong outside the
+  listed exceptions.
 
 ## Cases
 - See the worked case on a transfer without a transfer statement.
