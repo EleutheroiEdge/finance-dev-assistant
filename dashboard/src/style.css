@@ -294,3 +294,8 @@ button.link{background:none;border:0;padding:0;color:var(--accent);text-decorati
 button.link:hover:not(:disabled){background:none;color:var(--accent-strong)}
 .entry-text{max-width:100%;white-space:pre-wrap;overflow-wrap:anywhere;background:var(--surface-2);padding:12px;border-radius:8px}
 .filters{align-items:end}
+.search{display:flex;flex-wrap:wrap;gap:12px;align-items:end;margin-bottom:12px}
+.search .field{flex:1 1 240px}
+.search .actions{margin:0}
+.sources li{overflow-wrap:anywhere}
+th.wide{width:62%}

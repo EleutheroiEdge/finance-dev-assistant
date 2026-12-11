@@ -41,6 +41,10 @@ EDITABLE = frozenset(
 )
 
 
+# The longest text the Knowledge page sends to search; the command line takes longer text.
+KNOWLEDGE_SEARCH_MAX = 200
+
+
 class DashboardState:
     def __init__(self, config_path: Path, state_dir: Path):
         self.config_path = regular_path(config_path)
@@ -171,6 +175,30 @@ class DashboardState:
         from .run_status import read_status, recent_calls
 
         return {"status": read_status(self.ledger_path.parent), "recent": recent_calls(self.ledger_path)}
+
+    def knowledge(self, target: str):
+        """What `finassist knowledge list`, `search` and `show` report, read-only: "" is the overview (packs, every
+        entry's summary, the effective settings and where each came from), "/search/<text>" the summaries that
+        match, "/entries/<id>" one entry as `show` prints it. None for any other target."""
+        from .knowledge import knowledge_format
+        from .knowledge_cli import configured_knowledge, entry_detail, pack_listing, search_entries
+        from .knowledge_settings import settings_sources
+
+        kind, _, rest = target.removeprefix("/").partition("/")
+        if (kind, rest) != ("", "") and kind not in {"search", "entries"}:
+            return None
+        if kind == "search" and len(rest) > KNOWLEDGE_SEARCH_MAX:
+            raise AssistantError("request_target_invalid")
+        config, _ = self.configuration()
+        base = configured_knowledge(config)
+        if kind == "search":
+            return search_entries(base, rest)
+        if kind == "entries":
+            return entry_detail(base, rest)
+        form = knowledge_format()
+        return {"listing": pack_listing(base), "entries": search_entries(base)["entries"],
+                "settings": settings_sources(config.knowledge),
+                "format": {"kinds": sorted(form["kinds"]), "statuses": list(form["statuses"])}}
 
     def health(self):
         try:
@@ -351,6 +379,10 @@ class DashboardHandler(BaseHTTPRequestHandler):
                 result = self.server.state.health()
             elif path == "/api/activity":
                 result = self.server.state.activity()
+            elif path == "/api/knowledge" or path.startswith("/api/knowledge/"):
+                result = self.server.state.knowledge(path[len("/api/knowledge"):])
+                if result is None:
+                    return self.respond(404, {"code": "not_found"})
             elif path == "/api/statistics":
                 config, _ = self.server.state.configuration()
                 result = statistics(self.server.state.ledger_path, config)
