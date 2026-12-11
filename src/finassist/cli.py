@@ -459,6 +459,10 @@ def execute(args, config: Config | None = None) -> int:
             )
         _emit(report, args.output)
         return 1 if report["blocking_reasons"] else 0
+    elif args.command == "knowledge":
+        from .knowledge_cli import run_propose
+
+        return run_propose(args, config, audit_directory(args) / "audit.sqlite")
     elif args.command == "github-audit":
         report = inspect_github(args.repository, args.branch, config, network_approved=args.allow_network)
         _emit(report, args.output)
@@ -597,6 +601,10 @@ def _main(argv: list[str] | None) -> int:
                 else:
                     stream.write(text.encode("utf-8"))
             return 0
+        if args.command == "knowledge" and args.knowledge_action != "propose":
+            from .knowledge_cli import run_knowledge  # read-only: no update notice or command audit
+
+            return run_knowledge(args, load_config(args.config))
         if args.command == "dashboard":
             from .dashboard import serve_dashboard
 

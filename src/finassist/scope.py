@@ -702,6 +702,16 @@ def build_packet(
     }
     if withheld:
         packet["withheld"] = {"count": withheld, "reason": WITHHELD_REASON}
+    from .knowledge_review import packet_knowledge
+
+    # Repository packs are read at the base, never at the reviewed head. Knowledge comes before related
+    # code, so the related block's room accounts for it.
+    knowledge = packet_knowledge(repo, base_sha, files, changed, config,
+                                 config.max_packet_bytes - len(canonical(packet)) - 16_384)
+    if knowledge is not None:
+        packet["knowledge"] = knowledge
+        if guard is not None:
+            screen_text(knowledge["text"], guard.snapshot)
     if config.related_context == "related":
         # 16 KiB is kept for the block's own fields and the names of skipped candidates.
         room = config.max_packet_bytes - len(canonical(packet)) - 16_384
@@ -764,6 +774,10 @@ def verify_packet(packet: dict, config: Config | None = None, *, waiting: Waitin
         verify_related(packet["related"], changed, config, lambda path: not _screened_name(config, path), held)
     elif active_config and config.related_context == "related":
         raise AssistantError("packet_related_missing")
+    if "knowledge" in packet:
+        from .knowledge_review import verify_knowledge
+
+        verify_knowledge(packet["knowledge"], config, held)
     if packet["generated_paths"] != list(config.generated_paths):
         raise AssistantError("packet_generated_paths_mismatch")
     if "allow_paths" not in packet:

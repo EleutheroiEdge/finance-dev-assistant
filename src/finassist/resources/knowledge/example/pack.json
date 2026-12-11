@@ -1,0 +1,5 @@
+{"schema": "finassist.knowledge-pack/1", "id": "example", "title": "Example pack (synthetic, for tests and the guide)",
+ "version": "0.1.0", "jurisdiction": "none", "maintainer": "finledgerpoli maintainers",
+ "description": "A tiny example of the knowledge pack format. Its entries are drafts and its triggers are synthetic words, so it is never chosen for a real review unless drafts are included and the example words appear.",
+ "license_note": "Written for this project; no third-party text.",
+ "default_review_interval_days": 365}

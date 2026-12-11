@@ -1,0 +1,120 @@
+{
+  "invalid_knowledge_settings": {
+    "docs": "knowledge.md",
+    "fix": "Fix the named key, or remove it to take its default. Run `finassist guide knowledge` for every key and its default.",
+    "see": [
+      "invalid_config"
+    ],
+    "summary": "A key of the configuration's knowledge section has the wrong type or shape; `option` names it."
+  },
+  "knowledge_always_disabled": {
+    "docs": "knowledge.md",
+    "fix": "Remove the entries named in `entries` from one of the two lists.",
+    "see": [
+      "knowledge_always_unknown"
+    ],
+    "summary": "An entry is listed in both knowledge.always and knowledge.disabled."
+  },
+  "knowledge_always_not_eligible": {
+    "docs": "knowledge.md",
+    "fix": "Verify the entry, correct its effective dates, set include_drafts deliberately, or remove the id. `reason` says why.",
+    "see": [
+      "knowledge_always_unknown"
+    ],
+    "summary": "An id in knowledge.always names an entry that cannot be used now: a draft, superseded, or out of effect."
+  },
+  "knowledge_always_over_budget": {
+    "docs": "knowledge.md",
+    "fix": "Raise knowledge.budget_chars, or list fewer or shorter always-on and philosophy entries. `needed_chars` and `budget_chars` give the sizes.",
+    "summary": "The always-on knowledge entries alone need more characters than the budget allows."
+  },
+  "knowledge_always_unknown": {
+    "docs": "knowledge.md",
+    "fix": "Check the id with `finassist knowledge search`, or remove it. Repository packs cannot be always on.",
+    "see": [
+      "knowledge_always_not_eligible"
+    ],
+    "summary": "An id in knowledge.always names no built-in or organisation entry."
+  },
+  "knowledge_option_not_allowed_in_repository": {
+    "docs": "knowledge.md",
+    "fix": "Remove the key from the policy. A repository policy may only turn knowledge off with \"knowledge\": {\"enabled\": false}; set every other knowledge key in your own configuration.",
+    "summary": "A policy read from the reviewed repository sets a knowledge key other than enabled: false."
+  },
+  "knowledge_router_unavailable": {
+    "docs": "knowledge.md",
+    "fix": "Set knowledge.router to \"keywords\". The \"model\" router is reserved for a later release.",
+    "summary": "The configuration names a knowledge router this release does not have."
+  },
+  "knowledge_entry_too_large": {
+    "docs": "knowledge.md",
+    "fix": "Shorten the entry or split it into several entries that cross-reference each other with related.",
+    "see": [
+      "knowledge_pack_too_large"
+    ],
+    "summary": "A knowledge entry file is over the 32,000-byte limit."
+  },
+  "knowledge_entry_unknown": {
+    "docs": "knowledge.md",
+    "fix": "Find the id with `finassist knowledge search` or `finassist knowledge list`.",
+    "summary": "No knowledge entry has that id."
+  },
+  "knowledge_pack_invalid": {
+    "docs": "knowledge.md",
+    "fix": "Run `finassist knowledge validate` to list every issue with its pack, entry and field, fix them, and run it again.",
+    "see": [
+      "knowledge_pack_unavailable"
+    ],
+    "summary": "A knowledge pack has format issues, so no knowledge is sent until they are fixed."
+  },
+  "knowledge_pack_special_file": {
+    "docs": "knowledge.md",
+    "fix": "Replace the device, socket or pipe in the pack with an ordinary file, or remove it.",
+    "see": [
+      "linked_path"
+    ],
+    "summary": "A knowledge pack holds something other than ordinary files and folders."
+  },
+  "knowledge_pack_too_large": {
+    "docs": "knowledge.md",
+    "fix": "Split the pack. Limits: manifest 16,000 bytes, 1,000 entries and 4,000,000 bytes a pack, 64 packs a layer. `limit` gives the one exceeded.",
+    "see": [
+      "knowledge_entry_too_large"
+    ],
+    "summary": "A knowledge pack, its manifest or its layer is over the size limits."
+  },
+  "knowledge_pack_unavailable": {
+    "docs": "knowledge.md",
+    "fix": "Check knowledge.paths; relative paths start at the configuration file's folder. `finassist knowledge validate PATH` checks one folder.",
+    "see": [
+      "knowledge_pack_invalid"
+    ],
+    "summary": "A knowledge pack folder could not be read: it is missing or not a folder."
+  },
+  "knowledge_repository_revision_required": {
+    "docs": "knowledge.md",
+    "fix": "Pass both --repo DIR and --base REVISION, or neither.",
+    "summary": "--repo and --base go together: repository packs are read only at a named trusted revision."
+  },
+  "knowledge_route_input_required": {
+    "docs": "knowledge.md",
+    "fix": "Pass --diff FILE, --paths PATH ..., or --text TEXT.",
+    "summary": "knowledge route needs something to route: a diff, changed paths or request text."
+  },
+  "packet_knowledge_invalid": {
+    "docs": "knowledge.md",
+    "fix": "Plan the packet again; do not edit a planned packet by hand.",
+    "see": [
+      "packet_integrity_failed"
+    ],
+    "summary": "The packet's knowledge block is damaged: its boundary lines, token, text hash, sizes or budget do not agree."
+  },
+  "packet_knowledge_not_allowed": {
+    "docs": "knowledge.md",
+    "fix": "Plan the packet again with this configuration, or review it with the configuration that planned it.",
+    "see": [
+      "packet_knowledge_invalid"
+    ],
+    "summary": "The packet carries knowledge, but this configuration has knowledge turned off."
+  }
+}

@@ -17,11 +17,14 @@ def review_report_schema() -> dict:
         "coverage_complete": {"type": "boolean"}, "changes_present": {"type": "boolean"},
         "next_action": text,
     })
+    from .knowledge_review import knowledge_block_schema
+
     common = {
         "head": revision, "packet_hash": sha, "triage": triage,
         "qualification": text, "merge_authority": {"const": False},
         "withheld": object_schema({"count": {"type": "integer", "minimum": 1, "maximum": MAX_CHANGED_PATHS},
                                    "reason": {"const": WITHHELD_REASON}}),
+        "knowledge": knowledge_block_schema()["trace"],
     }
     offline = {**common, "status": {"const": OFFLINE_STATUS}, "provider": {"const": "offline"},
                "findings": {"type": "array", "maxItems": 0}}
@@ -30,5 +33,5 @@ def review_report_schema() -> dict:
              "model": text, "config_hash": sha, "review": response,
              "reservation": {"type": "string", "minLength": 1},
              "omitted": array_schema(object_schema({"path": text, "reason": text})), "receipt": sha}
-    return {"oneOf": [object_schema(offline, offline.keys() - {"withheld"}),
-                       object_schema(model, model.keys() - {"withheld"})]}
+    return {"oneOf": [object_schema(offline, offline.keys() - {"withheld", "knowledge"}),
+                       object_schema(model, model.keys() - {"withheld", "knowledge"})]}

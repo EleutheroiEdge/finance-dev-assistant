@@ -36,6 +36,22 @@ All notable changes to finledgerpoli are documented here, following [Keep a Chan
   `urn:finledgerpoli:schema:config:4`, the gate policy schema `urn:finledgerpoli:schema:gate-policy:18`
   and the CI policy schema, which refers to the configuration schema, `urn:finledgerpoli:schema:ci-policy:4`.
   Documents keep their `schema_version`. Update a pin on a schema identifier or digest.
+- **Knowledge packs.** A reviewer can now be given short summaries of the rules a change must respect, as
+  reference data. A pack is a folder of Markdown entries with JSON front matter (`pack.json`,
+  `entries/<id>.md`); the format, its validator and editor schemas (`config schema --kind knowledge-pack`,
+  `--kind knowledge-entry`) are new. Packs come from three layers: built-in, your own folders
+  (`knowledge.paths`), and an optional repository folder read only at the base revision, which may only add
+  entries and only into the room the others leave. A deterministic router chooses entries by path,
+  identifier and keyword triggers, within a character budget, and records why. The chosen entries travel
+  in the packet's new optional `knowledge` block between two boundary lines with a random token, so the
+  packet hash, request hash, spend estimate and every screen cover them; the review report and the
+  `review_requested` audit event record the selection. New `finassist knowledge` commands (`list`, `show`,
+  `search`, `validate`, `check`, `route`, `propose`) and the guide `finassist guide knowledge`. A
+  configuration without a `knowledge` section keeps its hash, and a packet with no matching entry is
+  unchanged. Only a synthetic example pack ships so far.
+- For knowledge packs, schema identifiers move again: the configuration schema to `config:5`, the CI policy
+  schema to `ci-policy:5`, and the packet and review report schemas to `packet:3` and `review-report:2`.
+  The documents themselves keep their `schema_version`.
 
 ### Changed
 

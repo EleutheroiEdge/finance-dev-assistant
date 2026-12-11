@@ -1,0 +1,60 @@
+{
+  "schema_version": 1,
+  "description": "Data behind the knowledge pack format: kinds and their authority ranks, statuses, the official source domains, the reference-data markers, limits, router weights and the checks a staleness proposal suggests.",
+  "kinds": {
+    "statute": 1,
+    "regulation": 2,
+    "sro_rule": 3,
+    "guidance": 4,
+    "philosophy": 5,
+    "concept": 6,
+    "case": 6,
+    "glossary": 6
+  },
+  "unsourced_kinds": ["philosophy", "concept"],
+  "organisation_only_kinds": ["philosophy"],
+  "statuses": ["draft", "verified", "superseded"],
+  "official_domains": [
+    "ecfr.gov",
+    "law.cornell.edu",
+    "uscode.house.gov",
+    "sec.gov",
+    "finra.org",
+    "msrb.org",
+    "irs.gov",
+    "cboe.com",
+    "theocc.com",
+    "federalregister.gov",
+    "govinfo.gov",
+    "treasury.gov",
+    "cftc.gov",
+    "nfa.futures.org"
+  ],
+  "markers": {
+    "begin": "<<<REFERENCE-DATA",
+    "end": "<<<END-REFERENCE-DATA"
+  },
+  "limits": {
+    "manifest_bytes": 16000,
+    "entry_bytes": 32000,
+    "entries_per_pack": 1000,
+    "pack_bytes": 4000000,
+    "packs_per_layer": 64,
+    "sources_per_entry": 16,
+    "triggers_per_kind": 64,
+    "trigger_chars": 200,
+    "reasons_per_entry": 8,
+    "listed_ids": 64
+  },
+  "weights": {
+    "path": 3,
+    "identifier": 2,
+    "keyword": 1
+  },
+  "suggested_checks": {
+    "review_by_passed": "Reread the primary sources and confirm the summary still holds; then set a new review_by date.",
+    "effective_expired": "The entry's effective period has ended: mark it superseded and point superseded_by at its successor, or correct effective.until.",
+    "official_source_missing": "Add a source on an official domain for the rule this entry summarises.",
+    "draft": "Check the entry against its primary source; set status to verified with the verified record, or keep it draft."
+  }
+}

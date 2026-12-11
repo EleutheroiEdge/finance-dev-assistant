@@ -18,6 +18,7 @@ from .errors import AssistantError, network_not_approved, prices_required
 from .document_contracts import validate_document_shape
 from .forbidden_tokens import screen_review_output, token_file_audit
 from .hidden_text import Waiting
+from .knowledge_review import knowledge_instructions, knowledge_trace
 from .ledger import Ledger
 from .liveness import watch
 from .providers import invoke, reply_json, request_identity, request_shape
@@ -224,6 +225,7 @@ def call_model(
                 "model": config.model,
                 "profile": config.profile,
                 "config_hash": config_hash(config),
+                **({"knowledge": knowledge_trace(packet)} if "knowledge" in packet else {}),
             }
         )
         # The status file and the progress events cover the call and its settlement; billing stays unknown in
@@ -274,6 +276,7 @@ def review_packet(
     check_context_document(packet, extra_patterns=config.extra_sensitive_patterns, waiting=waiting,
                            placeholders=config.placeholder_credential_paths)
     triaged = triage(packet, config)
+    knowledge = {"knowledge": knowledge_trace(packet)} if "knowledge" in packet else {}  # which knowledge, and why
     if not packet["changed_paths"] and packet.get("withheld"):
         raise AssistantError("review_scope_entirely_withheld")
     if not packet["changed_paths"]:
@@ -288,6 +291,7 @@ def review_packet(
             "triage": triaged,
             "findings": [],
             **({"withheld": packet["withheld"]} if "withheld" in packet else {}),
+            **knowledge,
             "qualification": "No model review or test execution performed.",
             "merge_authority": False,
         }
@@ -298,7 +302,7 @@ def review_packet(
         config,
         ledger_path,
         review_schema(),
-        config.instructions(),
+        knowledge_instructions(config.instructions(), packet),
         network_approved=network_approved,
         approved_packet_hash=approved_packet_hash,
         transport=transport,
@@ -329,6 +333,7 @@ def review_packet(
         "merge_authority": False,
         "omitted": packet["omitted"],
         **({"withheld": packet["withheld"]} if "withheld" in packet else {}),
+        **knowledge,
         "qualification": "Source-bound advisory findings. Reproductions have not been executed.",
     }
     # The receipt hash is added by the ledger only after the report shape passes.

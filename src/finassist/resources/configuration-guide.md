@@ -31,6 +31,7 @@ commands and the `doctor --check-updates` network gate.
 | `allow_network` | Enable potential network use. Each command still needs its own explicit network approval. |
 | `allow_partial_review` | Permit model calls with explicitly accounted-for omissions. Readiness still requires complete coverage. |
 | `related_context` | `none` (default): the packet holds only the changed files. `related`: it also holds signature-only skeletons of unchanged Python code the change calls, is called by or extends. See [related-code context](#related-code-context). |
+| `knowledge` | Knowledge packs the reviewer reads as reference data. Absent means every default; a CI or gate policy may set only `"knowledge": {"enabled": false}`. See [knowledge packs](knowledge.md). |
 | `related_max_bytes` | Byte cap for the related-code block, 1 to 400,000; default 24,000. |
 | `private_paths` | `refuse` (default): a private path in the range, such as a data file or a path under a private directory, refuses the whole review. `skip-and-report`: such a path is never read or sent; the packet carries only how many were withheld, and names appear only in local output. Coverage is then incomplete. `check` leaves such a path out of its snapshot the same way and counts it. See [skipping private paths](#skipping-private-paths). |
 | `unreviewable_paths` | `refuse` (default): a changed file that cannot be reviewed refuses the whole review. `skip-and-report`: such a file is left out unread and the packet names it with the reason, so the rest of the range is reviewed. `check` leaves it out of its snapshot and counts it by reason. See [leaving out files that cannot be reviewed](#leaving-out-files-that-cannot-be-reviewed). |
@@ -577,7 +578,7 @@ finassist config schema --kind workflow-template
 ```
 
 The default kind is `config`. Schema IDs identify the document contract and its
-revision, for example `urn:finledgerpoli:schema:packet:2`, independently of package
+revision, for example `urn:finledgerpoli:schema:packet:3`, independently of package
 releases. The packet contract also accepts legacy version-1 packets. Unversioned
 review documents have their own schema revision. URNs are identifiers, not
 download locations: save the CLI output or use the files in `schemas/` for your
