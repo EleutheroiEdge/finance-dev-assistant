@@ -7,7 +7,7 @@ import jsonschema
 from .config import Config
 from .errors import AssistantError
 from .forbidden_tokens import screen_text
-from .hidden_text import Waiting
+from .hidden_text import Waiting, render_controls
 from .knowledge_review import knowledge_instructions
 from .patching import patch_paths
 from .ledger import Ledger
@@ -59,6 +59,8 @@ def propose(
         jsonschema.validate(artifact, SCHEMA)
     except (ValueError, jsonschema.ValidationError) as exc:
         raise AssistantError("proposal_schema_invalid") from exc
+    if config.control_character_paths:  # Prose only: a patch that holds a control is refused, never rewritten.
+        artifact["summary"] = render_controls(artifact["summary"])
     if token_guard is not None:
         for name in ("summary", "patch"):
             screen_text(artifact[name], token_guard.snapshot)

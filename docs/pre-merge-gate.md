@@ -494,6 +494,11 @@ numbers, listed figures and `extra_sensitive_patterns` still refuse there, and t
 are sent as they are. The preflight lists each such file with
 `credential_labels: not_screened` and warns with `credential_labels_not_screened`.
 
+In the same way, `"control_character_paths"` under `model_review` lists test files that hold a
+control character below U+0020 on purpose, such as a test that a bell in a name is rejected.
+The preflight lists each with `control_characters: allowed` and warns with
+`control_characters_allowed`. Every other hidden character still blocks the run.
+
 See [placeholder credentials](configuration.md#placeholder-credentials-in-test-files), including single YAML values.
 
 ## Example policies

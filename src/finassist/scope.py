@@ -459,7 +459,7 @@ def read_sides(repo: Path, revisions: tuple[str, str], path: str, config: Config
         sides.append((data, mode, text))
     held = waiting if waiting is not None else Waiting()
     for version, text in readable:
-        held.check(text, file=True, version=version)
+        held.check(text, file=True, controls=config.controls(path), version=version)
     if waiting is None:
         held.release()
     if unreadable is not None:
@@ -572,7 +572,8 @@ def _related(repo: Path, head: str, files: list[dict], config: Config, room: int
             text = data.decode("utf-8")
         except UnicodeError as exc:
             raise AssistantError("non_text_blob") from exc
-        check_text(text, extra_patterns=config.extra_sensitive_patterns, source_path=path, placeholders=config.placeholder_credential_paths)
+        check_text(text, extra_patterns=config.extra_sensitive_patterns, source_path=path,
+                   placeholders=config.placeholder_credential_paths, controls=config.control_character_paths)
         if screen is not None:  # Forbidden figures: the whole file, as for a changed file.
             screen(text, path)
         return text
@@ -821,7 +822,7 @@ def verify_packet(packet: dict, config: Config | None = None, *, waiting: Waitin
     for file in packet["files"]:
         for side in ("before", "after"):
             if file[side] is not None:
-                held.check(file[side], file=True)
+                held.check(file[side], file=True, controls=config.controls(file["path"]))
     if waiting is None:
         held.release()
 

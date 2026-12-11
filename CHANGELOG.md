@@ -31,6 +31,19 @@ All notable changes to finledgerpoli are documented here, following [Keep a Chan
   `provider_stalled`. Ctrl-C is recorded as `interrupted` with billing unknown. Both new settings
   leave the configuration hash unchanged at their defaults.
 
+- **A test that holds a control character on purpose can be reviewed.** A test that checks that a
+  name with a bell (U+0007) is rejected has to hold one, and the hidden-character screen refused
+  such a file, and with it every range that touched it. List such files in the new setting
+  `control_character_paths`, in a configuration or a gate policy's `model_review` object: a
+  control character below U+0020, other than the tab, line feed, form feed and carriage return
+  allowed everywhere, then passes in those files. A model reads each as a JSON escape such as
+  `\u0007`, and a reply that quotes one has it written that way. Every other hidden character is
+  refused there as before, and so is a proposed patch that holds one. `doctor` and the gate
+  preflight list such files with `control_characters: allowed` and warn with
+  `control_characters_allowed`. An empty list leaves the configuration hash as it was. The schema
+  identifiers move for it: the configuration schema to `config:6`, the gate policy schema to
+  `gate-policy:19` and the CI policy schema to `ci-policy:6`.
+
 - **`thinking_level` for the `google` provider.** Gemini thinking models count their thinking
   inside `max_output_tokens`, so on a large packet a review could spend the whole limit thinking
   and return no answer: `provider_incomplete`, with the input billed in full. Set `thinking_level`

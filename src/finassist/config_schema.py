@@ -11,8 +11,8 @@ from typing import get_origin, get_type_hints
 from .config import Config
 
 # 2: forbidden_token_round_figures; 3: recipe_python, and a figure source declares its whole layout;
-# 4: thinking_level; 5: knowledge
-SCHEMA_ID = "urn:finledgerpoli:schema:config:5"
+# 4: thinking_level; 5: knowledge; 6: control_character_paths
+SCHEMA_ID = "urn:finledgerpoli:schema:config:6"
 
 
 def configuration_schema() -> dict:

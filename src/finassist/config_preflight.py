@@ -173,6 +173,10 @@ class _ConfigPreflight:
         if placeholders:
             self.report["warnings"].append({"code": "credential_labels_not_screened", "count": placeholders,
                                             "hint": _hint("credential_labels_not_screened")})
+        controls = sum("control_characters" in row for row in rows)
+        if controls:
+            self.report["warnings"].append({"code": "control_characters_allowed", "count": controls,
+                                            "hint": _hint("control_characters_allowed")})
         left = sum(row["status"] == "omitted" and row["reason"] in _LEFT_OUT for row in rows)
         if left:
             self.report["warnings"].append({"code": "unreviewable_paths_left_out", "count": left,
@@ -219,7 +223,8 @@ class _ConfigPreflight:
             outcome = {**row, "status": "omitted", "reason": reason}
         else:
             outcome = {**row, "status": "included",
-                       **({"credential_labels": "not_screened"} if config.placeholder(path) else {})}
+                       **({"credential_labels": "not_screened"} if config.placeholder(path) else {}),
+                       **({"control_characters": "allowed"} if config.controls(path) else {})}
         if waiting.first is None:
             return outcome
         # Never left out, and never sent.

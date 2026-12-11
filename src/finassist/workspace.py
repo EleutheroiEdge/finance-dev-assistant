@@ -62,7 +62,7 @@ def export_snapshot(repo: Path, ref: str, destination: Path, config: Config) -> 
             continue
         check_credentials(text, extra_patterns=config.extra_sensitive_patterns, source_path=path,
                           placeholders=config.placeholder_credential_paths)
-        unseen.check(text, file=True)
+        unseen.check(text, file=True, controls=config.controls(path))
         if unseen.first is not None:
             continue  # The export will be refused. No file is written from here on; the rest are still screened.
         target = destination / path

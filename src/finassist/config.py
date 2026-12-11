@@ -26,7 +26,7 @@ from .security import (
     check_credentials,
     check_path,
     check_text,
-    holds_placeholders,
+    path_listed,
     placeholder_pattern_names_something,
     pinned_image,
     regular_path,
@@ -103,6 +103,13 @@ class Config:
     # prefix ending in /, an exact path, or a pattern with *. Empty (the default): none. Under
     # these paths the credential label rules are not applied; known formats still refuse.
     placeholder_credential_paths: tuple[str, ...] = field(default=(), metadata={
+        "identity": "when-set",
+        "json_schema": {"maxItems": MAX_PLACEHOLDER_PATHS, "uniqueItems": True,
+                        "items": {"type": "string", "minLength": 1, "maxLength": 512}}})
+    # Files that may hold control characters below U+0020 other than tab, line feed, form feed and
+    # carriage return, such as tests of input validation. Entries as in placeholder_credential_paths.
+    # Empty (the default): none. A model reads each such control as an escape, such as \u0007.
+    control_character_paths: tuple[str, ...] = field(default=(), metadata={
         "identity": "when-set",
         "json_schema": {"maxItems": MAX_PLACEHOLDER_PATHS, "uniqueItems": True,
                         "items": {"type": "string", "minLength": 1, "maxLength": 512}}})
@@ -365,6 +372,7 @@ class Config:
             "blocking_severities",
             "forbidden_token_hashes",
             "placeholder_credential_paths",
+            "control_character_paths",
         ):
             if not isinstance(getattr(self, key), (tuple, list)) or any(
                 not isinstance(x, str) for x in getattr(self, key)
@@ -396,21 +404,10 @@ class Config:
             if any(character in prefix for character in "*?[]"):
                 raise AssistantError("invalid_generated_paths")
             self.check_path(prefix.rstrip("/"), source_only=False)
-        entries = self.placeholder_credential_paths
-        if len(entries) > MAX_PLACEHOLDER_PATHS or len(set(entries)) != len(entries):
+        if not self._safe_path_list(self.placeholder_credential_paths):
             raise AssistantError("invalid_placeholder_credential_paths")
-        for entry in entries:
-            # Only a star is a pattern character, and no path has an empty part, so "tests//" would match nothing.
-            if any(character in entry for character in "?[]") or "//" in entry:
-                raise AssistantError("invalid_placeholder_credential_paths")
-            if "*" in entry:
-                if PLACEHOLDER_PATTERN.fullmatch(entry) is None or not placeholder_pattern_names_something(entry):
-                    raise AssistantError("invalid_placeholder_credential_paths")
-                entry = PLACEHOLDER_STARS.sub("x", entry)  # a path the pattern fits, for the checks every entry gets
-            try:
-                self.check_path(entry.rstrip("/"), source_only=False)
-            except AssistantError as exc:
-                raise AssistantError("invalid_placeholder_credential_paths") from exc
+        if not self._safe_path_list(self.control_character_paths):
+            raise AssistantError("invalid_control_character_paths")
         for prefix in self.allow_paths:
             self.check_path(prefix.rstrip("/"), source_only=False)
         for prefix in self.protected_paths:
@@ -503,9 +500,31 @@ class Config:
     def allows(self, path: str) -> bool:
         return any(path.startswith(p) if p.endswith("/") else path == p for p in self.allow_paths)
 
+    def _safe_path_list(self, entries: tuple[str, ...]) -> bool:
+        """Whether a list of files is safe prefixes, paths and patterns, each once."""
+        if len(entries) > MAX_PLACEHOLDER_PATHS or len(set(entries)) != len(entries):
+            return False
+        for entry in entries:
+            # Only a star is a pattern character, and no path has an empty part, so "tests//" would match nothing.
+            if any(character in entry for character in "?[]") or "//" in entry:
+                return False
+            if "*" in entry:
+                if PLACEHOLDER_PATTERN.fullmatch(entry) is None or not placeholder_pattern_names_something(entry):
+                    return False
+                entry = PLACEHOLDER_STARS.sub("x", entry)  # a path the pattern fits, for the checks every entry gets
+            try:
+                self.check_path(entry.rstrip("/"), source_only=False)
+            except AssistantError:
+                return False
+        return True
+
     def placeholder(self, path: str) -> bool:
         """True when the credential-named values in this file are placeholders by configuration."""
-        return holds_placeholders(path, self.placeholder_credential_paths)
+        return path_listed(path, self.placeholder_credential_paths)
+
+    def controls(self, path: str) -> bool:
+        """True when this file may hold the printed control characters by configuration."""
+        return path_listed(path, self.control_character_paths)
 
     def generated(self, path: str) -> bool:
         return any(
@@ -579,6 +598,7 @@ def load_config(path: Path | None = None, *, content: bytes | None = None,
             "forbidden_token_hashes",
             "forbidden_token_sources",
             "placeholder_credential_paths",
+            "control_character_paths",
         ):
             if key in raw and isinstance(raw[key], list):
                 raw[key] = tuple(raw[key])

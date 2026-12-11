@@ -36,6 +36,7 @@ commands and the `doctor --check-updates` network gate.
 | `private_paths` | `refuse` (default): a private path in the range, such as a data file or a path under a private directory, refuses the whole review. `skip-and-report`: such a path is never read or sent; the packet carries only how many were withheld, and names appear only in local output. Coverage is then incomplete. `check` leaves such a path out of its snapshot the same way and counts it. See [skipping private paths](#skipping-private-paths). |
 | `unreviewable_paths` | `refuse` (default): a changed file that cannot be reviewed refuses the whole review. `skip-and-report`: such a file is left out unread and the packet names it with the reason, so the rest of the range is reviewed. `check` leaves it out of its snapshot and counts it by reason. See [leaving out files that cannot be reviewed](#leaving-out-files-that-cannot-be-reviewed). |
 | `placeholder_credential_paths` | Files whose credential-named values are placeholders, such as test fixtures: directory prefixes ending in /, exact paths, or patterns with `*`. Empty by default. Under them the credential label rule is not applied; known formats still refuse. See [placeholder credentials in test files](#placeholder-credentials-in-test-files). |
+| `control_character_paths` | Files that may hold control characters on purpose, such as tests of input validation: entries as in `placeholder_credential_paths`. Empty by default. Under them a control character below U+0020 is not refused; every other hidden character still is. See [control characters in test files](#control-characters-in-test-files). |
 | `allowed_hosts` | Additional approved MODEL endpoint hostnames; distinct from github_host. |
 | `generated_paths` | Exact relative files or directory prefixes excluded from review and snapshot source. Defaults to src/finassist/resources/dashboard/. No globs; rebuild/integrity CI must verify these artifacts. |
 | `allow_paths` | Exact source paths or prefixes ending in /. Denied components still apply. |
@@ -400,6 +401,38 @@ a workflow binds.
 
 Like the other settings added since 0.10.0, an empty list leaves the configuration hash as
 it was.
+
+## Control characters in test files
+
+A test that checks that input with a control character is rejected has to hold one, such as a
+bell (U+0007) inside a string literal. The screen for characters a reviewer cannot see refuses
+such a file with `hidden_characters` and the rule `control_character`, and with it the whole
+range: the file is never left out instead.
+
+List such files in `control_character_paths` to have them reviewed. The entries are written
+as in `placeholder_credential_paths`, and the field works in a gate policy's `model_review`
+object too. What happens then:
+
+- **A control character below U+0020 in those files is not refused,** other than the tab,
+  line feed, form feed and carriage return that every file may hold.
+- **A model reads each one as an escape.** A request is JSON, which writes such a character
+  as an escape, such as `\u0007`, so a model reads text where a person's editor may show
+  nothing. Delete (U+007F) and the controls from U+0080 are not covered: JSON may carry those
+  as they are.
+- **Every other hidden character is refused there as everywhere:** direction controls,
+  invisible characters, tag characters and the controls the line above names.
+- **A reply that quotes one shows it as that escape.** When the setting lists any path, a
+  control character in a review's or a gate's reply, or in a proposal's summary, is written as
+  the six characters `\u0007` before the reply is screened, so a report never holds one.
+- **A proposed patch may not hold one,** in a changed line or as context: a patch is shown
+  to people and handed to Git. A patch that changes other lines of a listed file can be
+  proposed.
+- **`doctor` says which files this covered.** Each is listed as `included` with
+  `control_characters: allowed`, and the report warns with `control_characters_allowed` and
+  the count.
+
+Like the other settings added since 0.10.0, an empty list leaves the configuration hash as it
+was.
 
 ### Single reviewed values in YAML files
 

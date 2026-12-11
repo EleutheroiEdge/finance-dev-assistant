@@ -424,8 +424,8 @@ def placeholder_pattern_names_something(pattern: str) -> bool:
     return not pattern.endswith("/") and len(_NAMED.findall(_FILE_SUFFIX.sub("", pattern))) >= 3
 
 
-def holds_placeholders(path: str | None, entries) -> bool:
-    """True when the configuration says the credential-named values in this file are placeholders.
+def path_listed(path: str | None, entries) -> bool:
+    """True when a list of paths in the configuration, such as placeholder_credential_paths, names this file.
 
     An entry is a directory prefix ending in a slash, an exact path, or a pattern in which a star
     stands for any characters, slashes included.
@@ -438,7 +438,7 @@ def holds_placeholders(path: str | None, entries) -> bool:
 
 def check_text(text: str, *, extra_patterns: tuple[str, ...] = (), source_path: str | None = None,
                starts_file: bool = True, waiting: Waiting | None = None,
-               placeholders: tuple[str, ...] = ()) -> None:
+               placeholders: tuple[str, ...] = (), controls: tuple[str, ...] = ()) -> None:
     """Refuse credentials, listed patterns and hidden characters in text.
 
     File content read with its path is also asked what its own syntax says: a credential-named
@@ -448,6 +448,8 @@ def check_text(text: str, *, extra_patterns: tuple[str, ...] = (), source_path: 
     Under a path listed in `placeholders` the credential label rules are not applied: the
     operator has said that the credential-named values there are made up. Known formats, account
     numbers, the project's own patterns and hidden characters are refused there as everywhere.
+    Under a path listed in `controls` the printed controls are not refused, and every other
+    hidden character is.
 
     Hidden characters are refused in every text. They are looked for last, so that text which
     holds a credential is reported as that. Text read with its path is the content of a file,
@@ -460,10 +462,11 @@ def check_text(text: str, *, extra_patterns: tuple[str, ...] = (), source_path: 
     for a hidden character is then left there, for the caller to release last.
     """
     check_credentials(text, extra_patterns=extra_patterns, source_path=source_path, placeholders=placeholders)
+    file, printed = source_path is not None and starts_file, path_listed(source_path, controls)
     if waiting is None:
-        check_hidden(text, file=source_path is not None and starts_file)
+        check_hidden(text, file=file, controls=printed)
     else:
-        waiting.check(text, file=source_path is not None and starts_file)
+        waiting.check(text, file=file, controls=printed)
 
 
 def check_name(name: str, *, extra_patterns: tuple[str, ...] = ()) -> None:
@@ -559,7 +562,7 @@ def _screen_credentials(text: str, extra_patterns: tuple[str, ...], source_path:
     request, runs this on all of them before the hidden-character screen reads any. A test lists
     every caller. Under a path listed in `placeholders` the credential label rules are not applied.
     """
-    labels = not holds_placeholders(source_path, placeholders)
+    labels = not path_listed(source_path, placeholders)
     if is_python_path(source_path) and "\0" not in text:
         screen = python_screen(text)
         if screen is not None:
@@ -594,7 +597,8 @@ def check_texts(texts, *, extra_patterns: tuple[str, ...] = ()) -> None:
 
 
 def check_context_document(document: dict, *, extra_patterns: tuple[str, ...] = (), records_key="files",
-                           placeholders: tuple[str, ...] = (), waiting: Waiting | None = None) -> None:
+                           placeholders: tuple[str, ...] = (), controls: tuple[str, ...] = (),
+                           waiting: Waiting | None = None) -> None:
     """Screen each record with its path, then the remaining typed envelope.
 
     The hidden-character screen reads all of it last. With `waiting`, its refusal is left there
@@ -625,7 +629,7 @@ def check_context_document(document: dict, *, extra_patterns: tuple[str, ...] = 
     for item in document[records_key]:
         for side in ("before", "after"):
             if item[side] is not None:
-                held.check(item[side], file=True)
+                held.check(item[side], file=True, controls=path_listed(item["path"], controls))
     held.check_document(envelope)
     if waiting is None:
         held.release()
@@ -664,7 +668,7 @@ def check_output_document(
             # The source was screened in full on its way into the request. Here it is read for what
             # a reply may quote, and the reply is what the hidden-character screen reads, last.
             check_credentials(text, source_path=item["path"], extra_patterns=extra_patterns, placeholders=placeholders)
-            listed = holds_placeholders(item["path"], placeholders)
+            listed = path_listed(item["path"], placeholders)
             # What the model's own patch wrote into a listed file was never read by a label rule,
             # so it lends nothing to repeat: neither a placeholder nor a reference.
             if side in supplied or not listed:

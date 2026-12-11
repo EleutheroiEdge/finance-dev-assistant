@@ -132,7 +132,7 @@ def patch_paths(patch: str, config: Config, *, source_files: list[dict] | None =
             before = source[name]
             if before is not None:
                 check_text(before, source_path=name, extra_patterns=config.extra_sensitive_patterns, waiting=waiting,
-                           placeholders=config.placeholder_credential_paths)
+                           placeholders=config.placeholder_credential_paths, controls=config.control_character_paths)
                 target = root / name
                 target.parent.mkdir(parents=True, exist_ok=True)
                 target.write_bytes(before.encode("utf-8"))
@@ -247,7 +247,7 @@ def apply_patch_artifact(repo: Path, artifact: dict, approved_hash: str, config:
             raise AssistantError("binary_input") from exc
         if before is not None:
             check_text(before, source_path=name, extra_patterns=config.extra_sensitive_patterns, waiting=unseen,
-                       placeholders=config.placeholder_credential_paths)
+                       placeholders=config.placeholder_credential_paths, controls=config.control_character_paths)
             # Patches describe committed blobs; the worktree can use CRLF under
             # Git's newline policy. Keep backup bytes exact for actual rollback.
             try:
@@ -352,12 +352,13 @@ def rollback_patch(repo: Path, patch_hash: str, config: Config | None = None) ->
                     check_text(
                         base64.b64decode(encoded, validate=True).decode("utf-8"),
                         extra_patterns=config.extra_sensitive_patterns, source_path=name, waiting=unseen,
-                        placeholders=config.placeholder_credential_paths,
+                        placeholders=config.placeholder_credential_paths, controls=config.control_character_paths,
                     )
             target = regular_path(repo / name)
             if target.is_file():
                 check_text(read_utf8(target), extra_patterns=config.extra_sensitive_patterns, source_path=name,
-                           waiting=unseen, placeholders=config.placeholder_credential_paths)
+                           waiting=unseen, placeholders=config.placeholder_credential_paths,
+                           controls=config.control_character_paths)
     for name, expected in receipt["after"].items():
         target = regular_path(repo / policy.check_path(name))
         actual = digest(target.read_bytes()) if target.exists() else None

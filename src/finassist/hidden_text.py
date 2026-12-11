@@ -24,6 +24,11 @@ _PLACED = (*_SELECTORS, *_JOINERS, *_MARKS)
 # Controls other than tab, line feed, form feed and carriage return. NUL is not here: text that
 # holds one is refused as binary input.
 _CONTROLS = ((0x01, 0x08), (0x0B, 0x0B), (0x0E, 0x1F), (0x7F, 0x9F))
+# The controls among those that JSON always writes as an escape, such as \u0007, so a model reads
+# each one as text. A file listed in control_character_paths may hold them, and a reply that
+# quotes one has it written the same way. Delete and the controls from U+0080 are not here: JSON
+# may carry those as they are.
+PRINTED_CONTROLS = ((0x01, 0x08), (0x0B, 0x0B), (0x0E, 0x1F))
 # Format characters that are not default-ignorable and are not shown either: the Syriac
 # abbreviation mark, interlinear annotation marks and Egyptian hieroglyph format controls. The
 # format characters that print, such as the Arabic number signs, are left alone.
@@ -82,29 +87,39 @@ HIDDEN_RANGES = _without((*DEFAULT_IGNORABLE_RANGES, *_CONTROLS, *_NOT_SHOWN, *_
 # Allowed in their place only.
 PLACED_RANGES = _without(_PLACED, ())
 
-_HIDDEN = "[" + _members(HIDDEN_RANGES) + "]"
 _SELECTOR = "[" + _members(_SELECTORS) + "]"
 _JOINER = "[" + _members(_JOINERS) + "]"
 _A_MARK = "[" + _members(_MARKS) + "]"
 # A character a reader sees that is not plain ASCII: what a selector varies and a joiner joins.
 _SEEN = "[^\\x00-\\x7f" + _members((*HIDDEN_RANGES, *PLACED_RANGES)) + "]"
 _SEEN_OR_SELECTOR = "[^\\x00-\\x7f" + _members((*HIDDEN_RANGES, *_JOINERS, *_MARKS)) + "]"
-# One pass finds every character that breaks a rule except a direction mark on a line with no
-# right-to-left text, which is judged by its line. The pattern begins with one character class,
-# so text that holds none is passed over at the speed of a search.
-_BROKEN = re.compile(
-    "[" + _members((*HIDDEN_RANGES, *PLACED_RANGES)) + "](?:"
-    "(?<=" + _HIDDEN + ")"
-    # A selector changes how the character before it is drawn. After a letter of plain ASCII it
-    # draws nothing and makes a different word; a digit, # or * takes one only in a keycap.
-    "|(?<=" + _SELECTOR + ")(?<!" + _SEEN + _SELECTOR + ")(?:(?<![0-9#*]" + _SELECTOR + ")|(?!\\U%08x))" % _KEYCAP +
-    # Joined scripts and emoji sequences put a joiner after one of their own characters, or after
-    # its selector. Inside a word of plain ASCII it makes a different word.
-    "|(?<=" + _JOINER + ")(?<!" + _SEEN_OR_SELECTOR + _JOINER + ")"
-    # A direction mark orders the punctuation around right-to-left text. Against a letter or a
-    # digit of plain ASCII it changes nothing that is shown, and makes a different word.
-    "|(?<=" + _A_MARK + ")(?:(?<=[" + _PLAIN_WORD + "]" + _A_MARK + ")|(?=[" + _PLAIN_WORD + "]))"
-    ")")
+
+
+def _broken(hidden_ranges) -> re.Pattern:
+    """One pass that finds every character that breaks a rule, `hidden_ranges` being those never allowed.
+
+    It finds all but a direction mark on a line with no right-to-left text, which is judged by its
+    line. The pattern begins with one character class, so text that holds none is passed over at
+    the speed of a search.
+    """
+    return re.compile(
+        "[" + _members((*hidden_ranges, *PLACED_RANGES)) + "](?:"
+        "(?<=[" + _members(hidden_ranges) + "])"
+        # A selector changes how the character before it is drawn. After a letter of plain ASCII it
+        # draws nothing and makes a different word; a digit, # or * takes one only in a keycap.
+        "|(?<=" + _SELECTOR + ")(?<!" + _SEEN + _SELECTOR + ")(?:(?<![0-9#*]" + _SELECTOR + ")|(?!\\U%08x))" % _KEYCAP +
+        # Joined scripts and emoji sequences put a joiner after one of their own characters, or after
+        # its selector. Inside a word of plain ASCII it makes a different word.
+        "|(?<=" + _JOINER + ")(?<!" + _SEEN_OR_SELECTOR + _JOINER + ")"
+        # A direction mark orders the punctuation around right-to-left text. Against a letter or a
+        # digit of plain ASCII it changes nothing that is shown, and makes a different word.
+        "|(?<=" + _A_MARK + ")(?:(?<=[" + _PLAIN_WORD + "]" + _A_MARK + ")|(?=[" + _PLAIN_WORD + "]))"
+        ")")
+
+
+_BROKEN = _broken(HIDDEN_RANGES)
+_BROKEN_BUT_PRINTED = _broken(_without(HIDDEN_RANGES, PRINTED_CONTROLS))
+_PRINTED = re.compile("[" + _members(PRINTED_CONTROLS) + "]")
 _MARK = re.compile(_A_MARK)
 _RIGHT_TO_LEFT_LETTER = re.compile("[" + _members(_RIGHT_TO_LEFT) + "]")
 # Where an editor starts a new line: line feed, carriage return, form feed, line and paragraph separator.
@@ -133,17 +148,20 @@ def _line_end(text: str, position: int) -> int:
     return len(text) if end < 0 else end
 
 
-def hidden(text: str, *, file: bool = False) -> tuple[str, list[int]] | None:
+def hidden(text: str, *, file: bool = False, controls: bool = False) -> tuple[str, list[int]] | None:
     """The first rule broken and the lines that break one: at most one more line than a refusal names.
 
     `file` is for the whole content of a file, which some editors begin with a byte order mark.
-    Anywhere else that mark is a zero-width space. The work is linear in the text: a line that
-    breaks a rule is not read again, and a line of direction marks is judged once.
+    Anywhere else that mark is a zero-width space. `controls` is for a file the configuration
+    lists in control_character_paths, which may hold the printed controls. The work is linear in
+    the text: a line that breaks a rule is not read again, and a line of direction marks is
+    judged once.
     """
+    pattern = _BROKEN_BUT_PRINTED if controls else _BROKEN
     broken: list[tuple[int, str]] = []  # where a line first breaks a rule, and the rule
     position = 0
     while len(broken) <= NAMED_LINES:
-        found = _BROKEN.search(text, position)
+        found = pattern.search(text, position)
         if found is None:
             break
         position = found.start()
@@ -185,12 +203,12 @@ def hidden(text: str, *, file: bool = False) -> tuple[str, list[int]] | None:
     return broken[0][1], lines[:NAMED_LINES + 1]
 
 
-def check_hidden(text: str, *, file: bool = False) -> None:
+def check_hidden(text: str, *, file: bool = False, controls: bool = False) -> None:
     """Refuse text that holds a hidden or reordering character.
 
     The refusal names the rule and the lines for local output. It never holds the characters.
     """
-    found = hidden(text, file=file)
+    found = hidden(text, file=file, controls=controls)
     if found is None:
         return
     rule, lines = found
@@ -226,6 +244,23 @@ def check_hidden_document(value) -> None:
                 stack.extend(item)
 
 
+def render_controls(value):
+    """A copy of a JSON-shaped value with each printed control in its strings written as an escape.
+
+    A model that reads a file listed in control_character_paths reads each such control as an
+    escape, such as \\u0007, and a reply that quotes the file gives the control back. Written the
+    same way, as six characters of plain ASCII, it is text a person sees and a terminal does not
+    act on. Keys are rewritten too. Every other hidden character is left for the screen to refuse.
+    """
+    if isinstance(value, str):
+        return _PRINTED.sub(lambda found: "\\u%04x" % ord(found.group()), value)
+    if isinstance(value, list):
+        return [render_controls(item) for item in value]
+    if isinstance(value, dict):
+        return {render_controls(key): render_controls(item) for key, item in value.items()}
+    return value
+
+
 class Waiting:
     """Hidden-character refusals that wait until an operation's other checks have had their say.
 
@@ -239,11 +274,11 @@ class Waiting:
     def __init__(self) -> None:
         self.first: AssistantError | None = None
 
-    def check(self, text: str, *, file: bool = False, **details) -> None:
+    def check(self, text: str, *, file: bool = False, controls: bool = False, **details) -> None:
         """Screen one text now. `details` go into the refusal's local details, for local output."""
         if self.first is None:
             try:
-                check_hidden(text, file=file)
+                check_hidden(text, file=file, controls=controls)
             except AssistantError as refusal:
                 refusal.local_details.update(details)
                 self.first = refusal

@@ -1,5 +1,5 @@
 {
-  "$id": "urn:finledgerpoli:schema:ci-policy:5",
+  "$id": "urn:finledgerpoli:schema:ci-policy:6",
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "additionalProperties": false,
   "properties": {
@@ -25,7 +25,7 @@
       "uniqueItems": true
     },
     "config": {
-      "$ref": "urn:finledgerpoli:schema:config:5"
+      "$ref": "urn:finledgerpoli:schema:config:6"
     },
     "events": {
       "const": [

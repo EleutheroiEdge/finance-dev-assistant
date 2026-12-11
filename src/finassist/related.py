@@ -428,7 +428,7 @@ def verify_related(block, changed: list[str], config: Config, private, waiting: 
         check_credentials(item["symbol"], extra_patterns=extras, source_path=path)  # a name, never placeholder text
         held.check(item["symbol"])
         check_credentials(lines, extra_patterns=extras, source_path=path, placeholders=config.placeholder_credential_paths)
-        held.check(lines)
+        held.check(lines, controls=config.controls(path))
         size = len(canonical(item))
         if size > MAX_SNIPPET_BYTES:
             refuse()

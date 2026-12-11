@@ -332,7 +332,11 @@ what a model returns. It refuses, wherever they stand:
   lone surrogate. Rule `invisible_character`. A byte order mark anywhere but the start of a
   file is one too, under the rule `byte_order_mark`.
 - **Control characters** other than tab, line feed, form feed and carriage return,
-  including the escape that begins a terminal sequence. Rule `control_character`.
+  including the escape that begins a terminal sequence. Rule `control_character`. In a file
+  the operator lists in `control_character_paths`, such as a test of input validation, those
+  below U+0020 pass: JSON writes each as an escape, so a model reads it as text. A reply
+  that quotes one has it written as that escape before it is screened, and a proposed patch
+  may not hold one.
 
 Three kinds that ordinary text needs pass, each only where that text puts it:
 
