@@ -23,7 +23,6 @@
   "keywords": [
    "suitability",
    "municipal",
-   "muni",
    "recommendation",
    "quantitative suitability"
   ],

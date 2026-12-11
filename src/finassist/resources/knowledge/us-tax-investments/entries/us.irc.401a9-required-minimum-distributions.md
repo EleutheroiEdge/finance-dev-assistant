@@ -34,7 +34,8 @@
    "uniform lifetime table"
   ],
   "paths": [
-   "**/*rmd*",
+   "**/rmd*",
+   "**/*_rmd*",
    "**/*required_minimum*"
   ],
   "identifiers": [

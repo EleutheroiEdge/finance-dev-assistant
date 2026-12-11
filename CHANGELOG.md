@@ -18,7 +18,15 @@ All notable changes to finledgerpoli are documented here, following [Keep a Chan
   `review_requested` audit event record the selection. New `finassist knowledge` commands (`list`, `show`,
   `search`, `validate`, `check`, `route`, `propose`) and the guide `finassist guide knowledge`. A
   configuration without a `knowledge` section keeps its hash, and a packet with no matching entry is
-  unchanged. Only a synthetic example pack ships so far.
+  unchanged.
+- **Built-in US knowledge packs.** Six packs ship with the package: `us-securities-regulation`,
+  `us-investment-advisers`, `us-investment-companies`, `us-sro-trading`, `us-tax-investments` and
+  `us-estate-planning`, with 53 reference entries and 19 worked cases (wash sales, lot identification,
+  RMD ages, inherited IRAs, options assignment, negative cash weights and others). Each entry cites
+  official sources and was checked against them on 2026-12-10; one entry whose sources could not be
+  retrieved stays a draft and is not used by default. Year-specific figures (2026 and 2027 retirement
+  limits and gift and estate amounts) are separate entries with effective dates. The guide lists the
+  packs under "Built-in packs". These are reference notes for reviewers, not legal or tax advice.
 - Schema identifiers move to `config:4`, `ci-policy:4`, `packet:3` and `review-report:2`; the documents
   themselves keep their `schema_version`.
 
