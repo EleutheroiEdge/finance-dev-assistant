@@ -72,6 +72,9 @@ class Config:
     endpoint: str = ""
     api_key_env: str = ""
     auth_header: str = field(default="Authorization", metadata={"json_schema": {"enum": ["Authorization", "api-key", "x-api-key"]}})
+    # google only: the thinking level sent with each request; empty sends none, the model's own default.
+    thinking_level: str = field(default="", metadata={
+        "identity": "when-set", "json_schema": {"enum": ["", "low", "medium", "high"]}})
     profile: str = "finance-saas"
     profiles: dict = field(default_factory=lambda: deepcopy(DEFAULT_PROFILES))
     profile_files: tuple[str, ...] = ()
@@ -288,6 +291,9 @@ class Config:
             raise AssistantError("unknown_profile")
         if self.auth_header not in {"Authorization", "api-key", "x-api-key"}:
             raise AssistantError("unsupported_auth_header")
+        if self.thinking_level not in {"", "low", "medium", "high"} or (
+                self.thinking_level and self.provider != "google"):
+            raise AssistantError("invalid_thinking_level")
         if self.private_paths not in {"refuse", "skip-and-report"}:
             raise AssistantError("invalid_private_paths")
         if self.unreviewable_paths not in {"refuse", "skip-and-report"}:
