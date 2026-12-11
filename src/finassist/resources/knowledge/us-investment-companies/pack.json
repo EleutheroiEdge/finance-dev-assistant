@@ -1,0 +1,11 @@
+{
+ "schema": "finassist.knowledge-pack/1",
+ "id": "us-investment-companies",
+ "title": "US investment companies: the Investment Company Act of 1940 and key fund rules",
+ "version": "2026.12.0",
+ "jurisdiction": "US-federal",
+ "maintainer": "finledgerpoli maintainers",
+ "description": "Outline notes on fund types under the Investment Company Act of 1940, diversification under section 5(b)(1), the liquidity rule 22e-4, the derivatives rule 18f-4 and the names rule 35d-1. Reference notes for reviewers of financial software, not legal, tax or investment advice.",
+ "license_note": "Summaries in our own words; official text at the linked sources.",
+ "default_review_interval_days": 365
+}

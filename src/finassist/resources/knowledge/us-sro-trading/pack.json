@@ -1,0 +1,11 @@
+{
+ "schema": "finassist.knowledge-pack/1",
+ "id": "us-sro-trading",
+ "title": "US self-regulatory and trading rules: FINRA, MSRB, options and cash accounts",
+ "version": "2026.12.0",
+ "jurisdiction": "US-federal",
+ "maintainer": "finledgerpoli maintainers",
+ "description": "Outline notes, paraphrased, on FINRA suitability, best execution, options accounts, supervision and customer account information; MSRB fair dealing and suitability; listed options exercise and assignment; the options disclosure document; and Regulation T cash accounts. SRO rule text is not reproduced; follow the links. Reference notes for reviewers of financial software, not legal, tax or investment advice.",
+ "license_note": "Summaries in our own words; official text at the linked sources.",
+ "default_review_interval_days": 365
+}
