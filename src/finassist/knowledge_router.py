@@ -18,7 +18,8 @@ triggered entries by score (higher first), authority rank (stronger first) and i
 entry matches comes before its authority, so a broadly matched statute cannot push a closely
 matched rule out of the budget. Repository entries come after every built-in and organisation entry,
 so an untrusted pack cannot crowd them out. Packing is first-fit in that order; an entry that does
-not fit is recorded as over budget.
+not fit is recorded as over budget. The always-on entries are a fixed prefix: when a packet has too
+little room for one of them, it and every entry after it are recorded as over budget.
 """
 
 from __future__ import annotations
@@ -260,10 +261,12 @@ class KeywordRouter:
         # Two passes: repository entries, which the reviewed repository controls, only take the room the
         # built-in and organisation entries leave, however well they match.
         triggered.sort(key=lambda row: (row[0].layer == "repository", -row[1], row[0].rank, row[0].id))
-        chosen, skipped, room = [], [], self.budget
+        chosen, skipped, room, prefix_broken = [], [], self.budget, False
         for entry, score, reasons, always in ordered + triggered:
             text = self.rendered[entry.id]
-            if len(text) > room:
+            # The always-on block is a fixed prefix: once one of it does not fit, nothing after it is added.
+            if len(text) > room or prefix_broken:
+                prefix_broken = prefix_broken or always
                 skipped.append({"id": entry.id, "reason": "over budget"})
                 continue
             room -= len(text)

@@ -38,8 +38,8 @@
   },
   "knowledge_option_not_allowed_in_repository": {
     "docs": "knowledge.md",
-    "fix": "Remove the knowledge section from the repository's policy and set the key named in `option` in the configuration you pass with --config. A repository policy may set no knowledge key.",
-    "summary": "A configuration read from the reviewed repository sets a knowledge key; only your own configuration may."
+    "fix": "Remove the key from the policy. A repository policy may only turn knowledge off with \"knowledge\": {\"enabled\": false}; set every other knowledge key in your own configuration.",
+    "summary": "A policy read from the reviewed repository sets a knowledge key other than enabled: false."
   },
   "knowledge_router_unavailable": {
     "docs": "knowledge.md",

@@ -132,10 +132,12 @@ colliding id is an issue (`repository_entry_collision`).
 
 Knowledge settings come only from your own configuration (`--config`) and, for the options a
 command lists, the command line. Only your configuration can turn repository packs on. A
-configuration read from the reviewed repository, such as the `config` object of a CI policy, may
-set no `knowledge` key at all, not even `budget_chars`: any one is refused with
-`knowledge_option_not_allowed_in_repository`. A gate policy has no knowledge settings and uses the
-defaults. `source_domains` is never a command-line option.
+configuration read from the reviewed repository, such as the `config` object of a CI policy or a
+gate policy, may set exactly one thing: `"knowledge": {"enabled": false}`, which turns knowledge off
+for that route. Turning it off only narrows what the reviewer sees. Any other `knowledge` key, and
+`enabled: true`, is refused with `knowledge_option_not_allowed_in_repository`, even `budget_chars`.
+Without that setting, a gate uses the defaults, which means the built-in packs.
+`source_domains` is never a command-line option.
 
 Relative `knowledge.paths` start at the folder of the configuration file.
 
@@ -179,7 +181,9 @@ Version 1 is deterministic: the same change and the same packs always give the s
   a keyword 1. A triggered entry needs at least `min_score`, so one keyword in a comment chooses
   nothing.
 - **Matching:** a path glob uses shell-style matching on the whole changed path (`*` also matches
-  `/`). An identifier matches a whole name in the changed lines, ignoring case. A keyword matches
+  `/`, as in `allow_paths`, so `src/*` matches `src/tax/lots.py`; a pattern that starts with `*/`
+  or `**/` needs a folder, so cover a root-level file with its own pattern, such as `rmd.py` or
+  `*rmd*.py`). An identifier matches a whole name in the changed lines, ignoring case. A keyword matches
   whole words: case, `_`, `-`, punctuation and camelCase are ignored, so `wash sale` matches
   `wash_sale`, `WashSale` and `wash-sale`.
 - **Order:** always-on entries first, as a fixed block (in `always` order, then `philosophy`
@@ -189,7 +193,10 @@ Version 1 is deterministic: the same change and the same packs always give the s
   or organisation entry. The block presents the entries in this order, and the trace records each
   one's layer.
 - **Budget:** first-fit in that order. An entry that does not fit what is left is recorded under
-  `skipped` with the reason `over budget`, and smaller entries after it may still fit.
+  `skipped` with the reason `over budget`, and smaller triggered entries after it may still fit.
+  The always-on block is the exception: when a packet has less room than the budget and one
+  always-on entry does not fit, it and every entry after it are skipped, so the block stays a
+  fixed prefix.
 
 A `philosophy` entry in an organisation pack is always on while it is eligible. Use one for a house
 view or convention every review should see.
