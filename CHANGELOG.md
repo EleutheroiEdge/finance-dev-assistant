@@ -4,8 +4,25 @@ All notable changes to finledgerpoli are documented here, following [Keep a Chan
 
 ## 0.14.0 - Unreleased
 
+### Upgrading
+
+- **`finance-check weights` is exact by default.** The default `tolerance` was `"0.000001"`, so on a
+  percent scale a weight off by half a millionth passed: about $2.50 on a $500M book. It is now
+  `"0"`, the same as `finance-check cash`. To keep the old behaviour, pass
+  `"tolerance": "0.000001"` in the input. The result now also reports the `tolerance` it applied.
+
 ### Added
 
+- **`thinking_level` for the `google` provider.** Gemini thinking models count their thinking
+  inside `max_output_tokens`, so on a large packet a review could spend the whole limit thinking
+  and return no answer: `provider_incomplete`, with the input billed in full. Set `thinking_level`
+  to `low`, `medium` or `high` in a configuration or a gate policy's `model_review` object, and it
+  is sent as `generationConfig.thinkingConfig.thinkingLevel`. Unset, the default, the request is
+  unchanged, and so is the configuration identity. Any other provider refuses the setting with
+  `invalid_thinking_level`. Three schema identifiers change for it: the configuration schema becomes
+  `urn:finledgerpoli:schema:config:4`, the gate policy schema `urn:finledgerpoli:schema:gate-policy:18`
+  and the CI policy schema, which refers to the configuration schema, `urn:finledgerpoli:schema:ci-policy:4`.
+  Documents keep their `schema_version`. Update a pin on a schema identifier or digest.
 - **Knowledge packs.** A reviewer can now be given short summaries of the rules a change must respect, as
   reference data. A pack is a folder of Markdown entries with JSON front matter (`pack.json`,
   `entries/<id>.md`); the format, its validator and editor schemas (`config schema --kind knowledge-pack`,
@@ -27,15 +44,9 @@ All notable changes to finledgerpoli are documented here, following [Keep a Chan
   retrieved stays a draft and is not used by default. Year-specific figures (2026 and 2027 retirement
   limits and gift and estate amounts) are separate entries with effective dates. The guide lists the
   packs under "Built-in packs". These are reference notes for reviewers, not legal or tax advice.
-- Schema identifiers move to `config:4`, `ci-policy:4`, `packet:3` and `review-report:2`; the documents
-  themselves keep their `schema_version`.
-
-### Upgrading
-
-- **`finance-check weights` is exact by default.** The default `tolerance` was `"0.000001"`, so on a
-  percent scale a weight off by half a millionth passed: about $2.50 on a $500M book. It is now
-  `"0"`, the same as `finance-check cash`. To keep the old behaviour, pass
-  `"tolerance": "0.000001"` in the input. The result now also reports the `tolerance` it applied.
+- For knowledge packs, schema identifiers move again: the configuration schema to `config:5`, the CI policy
+  schema to `ci-policy:5`, and the packet and review report schemas to `packet:3` and `review-report:2`.
+  The documents themselves keep their `schema_version`.
 
 ### Changed
 
