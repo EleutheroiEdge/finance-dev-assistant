@@ -1,5 +1,6 @@
 """Additive configuration compatibility and explicit reversible rename migrations."""
 
+import codecs
 from dataclasses import dataclass
 from datetime import datetime, timezone
 import difflib
@@ -125,9 +126,19 @@ def _unique(pairs):
 
 
 def decode_config(content: bytes) -> dict:
+    """The configuration document: UTF-8, less one byte-order mark at the very start, as Windows editors write it.
+
+    Any other encoding, such as the UTF-16 that Windows PowerShell 5.1 redirects write, is named on its own.
+    """
+    if content.startswith(codecs.BOM_UTF8):
+        content = content[len(codecs.BOM_UTF8):]
     try:
-        raw = json.loads(content.decode("utf-8"), object_pairs_hook=_unique)
-    except (ValueError, UnicodeError, RecursionError) as exc:
+        text = content.decode("utf-8")
+    except UnicodeError as exc:
+        raise AssistantError("config_not_utf8") from exc
+    try:
+        raw = json.loads(text, object_pairs_hook=_unique)
+    except (ValueError, RecursionError) as exc:
         raise AssistantError("invalid_config") from exc
     if not isinstance(raw, dict):
         raise AssistantError("invalid_config")

@@ -91,6 +91,11 @@ All notable changes to finledgerpoli are documented here, following [Keep a Chan
 
 ### Changed
 
+- **A configuration saved with a byte-order mark is read, and another encoding is named.** A UTF-8
+  byte-order mark at the start of the configuration file, as Windows editors write it, was refused
+  as `invalid_config`. It is now taken off. A file in another encoding, such as the UTF-16 that
+  Windows PowerShell 5.1's `>` writes, or Latin-1, is refused with the new code `config_not_utf8`,
+  whose hint says how to save it as UTF-8. Malformed JSON stays `invalid_config`.
 - **A credential in a Python fence in Markdown is refused.** After the text rules read a `.md` or
   `.markdown` file, each fenced block marked `python`, `py`, `python3` or `py3` is read with the
   same parser rules as `.py` source, so a typed assignment such as `password: str = "..."` there
