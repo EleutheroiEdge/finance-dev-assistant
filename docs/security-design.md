@@ -332,7 +332,9 @@ what a model returns. It refuses, wherever they stand:
   lone surrogate. Rule `invisible_character`. A byte order mark anywhere but the start of a
   file is one too, under the rule `byte_order_mark`.
 - **Control characters** other than tab, line feed, form feed and carriage return,
-  including the escape that begins a terminal sequence. Rule `control_character`.
+  including the escape that begins a terminal sequence. Rule `control_character`. Those from
+  U+0001 to U+001F may stand in a file listed in `control_character_paths`: see
+  [control characters in test files](#control-characters-in-test-files).
 
 Three kinds that ordinary text needs pass, each only where that text puts it:
 
@@ -368,6 +370,40 @@ is the last check before a file is written. Local output names the
 rule, the version and up to 20 line numbers, and never the character. A change that
 removes a hidden character is refused too, because the version it replaces still holds
 one, exactly as a change that removes a credential is.
+
+### Control characters in test files
+
+A test that checks that input with a control character is rejected has to hold one, such as a
+bell (U+0007) inside a string literal. The screen for characters a reviewer cannot see refuses
+such a file with `hidden_characters` and the rule `control_character`, and with it the whole
+range: the file is never left out instead.
+
+List such files in `control_character_paths` to have them reviewed. The entries are written
+as in [`placeholder_credential_paths`](configuration.md#placeholder-credentials-in-test-files), and the field works in a gate policy's `model_review`
+object too. What happens then:
+
+- **A control character from U+0001 to U+001F in those files is not refused,** other than the
+  tab, line feed, form feed and carriage return that every file may hold. NUL is refused as
+  binary input, as everywhere.
+- **A model reads each one as an escape.** A request is JSON, which writes such a character
+  as an escape, such as `\u0007`, so a model reads text where a person's editor may show
+  nothing. Delete (U+007F) and the controls from U+0080 are not covered: JSON may carry those
+  as they are.
+- **Every other hidden character is refused there as everywhere:** direction controls,
+  invisible characters, tag characters and the controls the line above names. So is a line of
+  related context from such a file, other than these controls: it may hold what its file may.
+- **A reply that quotes one shows it as that escape.** When the setting lists any path, a
+  control character in a review's or a gate's reply, or in a proposal's summary, is written as
+  the six characters `\u0007` before the reply is screened, so a report never holds one.
+- **A proposed patch may not hold one,** in a changed line or as context: a patch is shown
+  to people and handed to Git. A patch that changes other lines of a listed file can be
+  proposed.
+- **`doctor` says which files this covered.** Each is listed as `included` with
+  `control_characters: allowed`, and the report warns with `control_characters_allowed` and
+  the count.
+
+Like the other settings added since 0.10.0, an empty list leaves the configuration hash as it
+was.
 
 A test that needs such a character can spell it as an escape, such as `\u200b` in a string.
 The file then holds no hidden character, and a reader of the test can see what it feeds in.

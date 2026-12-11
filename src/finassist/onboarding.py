@@ -113,6 +113,8 @@ WARNINGS = {
                                    "incomplete.",
     "credential_labels_not_screened": "These files are under placeholder_credential_paths, so a credential-named value "
                                       "in them is not refused. Known formats still are.",
+    "control_characters_allowed": "These files are under control_character_paths, so a control character in them is "
+                                  "not refused. A model reads each as an escape such as \\u0007.",
     "policy_from_working_tree": "Read from a file on this machine, so this preflight authorizes nothing: gate run reads "
                                 "the policy only at --base.",
 }
@@ -611,6 +613,9 @@ class _Preflight:
         placeholders = sum("credential_labels" in row for row in rows)
         if placeholders:
             self.warn("credential_labels_not_screened", count=placeholders)
+        controls = sum("control_characters" in row for row in rows)
+        if controls:
+            self.warn("control_characters_allowed", count=controls)
         for row in rows:
             if row["status"] == "refused" and row["code"] != "gate_ignored_path":  # Ignored paths are named above.
                 self.block_path(row["code"], row["path"], row.get("hint"))
@@ -681,6 +686,7 @@ class _Preflight:
         else:
             outcome = {**row, "status": "included",
                        **({"credential_labels": "not_screened"} if config.placeholder(path) else {}),
+                       **({"control_characters": "allowed"} if config.controls(path) else {}),
                        **occurrence_notes(path)}
         if waiting.first is None:
             return outcome

@@ -17,7 +17,7 @@ from .config import Config, config_hash
 from .errors import AssistantError, network_not_approved, prices_required
 from .document_contracts import validate_document_shape
 from .forbidden_tokens import screen_review_output, token_file_audit
-from .hidden_text import Waiting
+from .hidden_text import Waiting, render_controls
 from .knowledge_review import knowledge_instructions, knowledge_trace
 from .ledger import Ledger
 from .liveness import watch
@@ -136,7 +136,7 @@ def call_model(
         # A configuration that lists figures sends nothing without the screen built from that list.
         raise AssistantError("forbidden_token_guard_required")
     check_context_document(packet, extra_patterns=config.extra_sensitive_patterns, waiting=waiting,
-                           placeholders=config.placeholder_credential_paths)
+                           placeholders=config.placeholder_credential_paths, controls=config.control_character_paths)
     if approved_packet_hash != packet["packet_hash"]:
         raise AssistantError("packet_approval_required")
     if not config.allow_network or not network_approved:
@@ -274,7 +274,7 @@ def review_packet(
     verify_packet(packet, config, waiting=waiting)
     config.validate()
     check_context_document(packet, extra_patterns=config.extra_sensitive_patterns, waiting=waiting,
-                           placeholders=config.placeholder_credential_paths)
+                           placeholders=config.placeholder_credential_paths, controls=config.control_character_paths)
     triaged = triage(packet, config)
     knowledge = {"knowledge": knowledge_trace(packet)} if "knowledge" in packet else {}  # which knowledge, and why
     if not packet["changed_paths"] and packet.get("withheld"):
@@ -312,6 +312,8 @@ def review_packet(
         data = reply_json(result.text)
     except ValueError as exc:
         raise AssistantError("review_json_invalid") from exc
+    if config.control_character_paths:  # A quote of a listed file shows its controls as it was sent them.
+        data = render_controls(data)
     unseen = Waiting()  # A hidden character in a reply is refused after its other checks, as one in a request is.
     validate_review(data, packet, extra_patterns=config.extra_sensitive_patterns, config=config, waiting=unseen)
     if token_guard is not None:

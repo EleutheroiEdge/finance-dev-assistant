@@ -1,5 +1,5 @@
 {
-  "$id": "urn:finledgerpoli:schema:gate-policy:18",
+  "$id": "urn:finledgerpoli:schema:gate-policy:19",
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "additionalProperties": false,
   "properties": {
@@ -50,6 +50,16 @@
             ]
           },
           "maxItems": 5,
+          "type": "array",
+          "uniqueItems": true
+        },
+        "control_character_paths": {
+          "items": {
+            "maxLength": 512,
+            "minLength": 1,
+            "type": "string"
+          },
+          "maxItems": 64,
           "type": "array",
           "uniqueItems": true
         },

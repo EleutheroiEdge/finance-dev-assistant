@@ -7,7 +7,7 @@ import jsonschema
 from .config import Config
 from .errors import AssistantError
 from .forbidden_tokens import screen_text
-from .hidden_text import Waiting
+from .hidden_text import Waiting, render_controls
 from .knowledge_review import knowledge_instructions
 from .patching import patch_paths
 from .ledger import Ledger
@@ -56,6 +56,9 @@ def propose(
     )
     try:
         artifact = reply_json(result.text)
+        # Prose only, and before its length is checked: a patch that holds a control is refused, never rewritten.
+        if config.control_character_paths and isinstance(artifact, dict) and isinstance(artifact.get("summary"), str):
+            artifact["summary"] = render_controls(artifact["summary"])
         jsonschema.validate(artifact, SCHEMA)
     except (ValueError, jsonschema.ValidationError) as exc:
         raise AssistantError("proposal_schema_invalid") from exc

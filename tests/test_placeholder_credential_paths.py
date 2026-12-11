@@ -14,7 +14,7 @@ from finassist.cli import main
 from finassist.config import Config, config_hash, load_config
 from finassist.errors import AssistantError
 from finassist.patching import patch_paths
-from finassist.security import check_context_document, check_output_document, check_text, holds_placeholders
+from finassist.security import check_context_document, check_output_document, check_text, path_listed
 from test_forbidden_token_gate import candidate
 from test_model_gate import change_policy, run
 from test_providers_review import envelope
@@ -53,9 +53,9 @@ def refuses(text, path, placeholders=TESTS):
     (("tests/", "*.spec.ts"), "web/login.spec.ts", True),
 ])
 def test_an_entry_is_a_prefix_an_exact_path_or_a_pattern(entries, path, expected):
-    assert holds_placeholders(path, entries) is expected
+    assert path_listed(path, entries) is expected
     assert replace(Config(), placeholder_credential_paths=entries).validate().placeholder(path) is expected
-    assert holds_placeholders(None, entries) is False
+    assert path_listed(None, entries) is False
 
 
 # --- What changes under them, and what does not -----------------------------

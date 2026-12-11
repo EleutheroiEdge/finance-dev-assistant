@@ -74,6 +74,9 @@ _COVERAGE_PROPERTIES = {"private_paths": {"enum": ["refuse", "skip-and-report"]}
                         "placeholder_credential_paths": {
                             "type": "array", "maxItems": MAX_PLACEHOLDER_PATHS, "uniqueItems": True,
                             "items": {"type": "string", "minLength": 1, "maxLength": 512}},
+                        "control_character_paths": {
+                            "type": "array", "maxItems": MAX_PLACEHOLDER_PATHS, "uniqueItems": True,
+                            "items": {"type": "string", "minLength": 1, "maxLength": 512}},
                         # The reviewable suffixes, as in the configuration. Data and binary formats stay
                         # refused whatever this says.
                         "text_suffixes": {
@@ -305,7 +308,8 @@ def policy_config_fields(model: dict, profile_text: list[str] | None) -> dict:
     config_fields.update(allow_network=True, allowed_hosts=[model["allowed_host"]], generated_paths=[],
                          max_packet_bytes=max(2_000_000, model["max_request_bytes"]),
                          monthly_budget_usd=1_000_000)
-    for key in ("private_paths", "unreviewable_paths", "placeholder_credential_paths", "related_context",
+    for key in ("private_paths", "unreviewable_paths", "placeholder_credential_paths", "control_character_paths",
+                "related_context",
                 "related_max_bytes", "text_suffixes", "thinking_level"):
         if key in model:
             config_fields[key] = model[key]

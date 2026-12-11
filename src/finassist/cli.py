@@ -298,7 +298,7 @@ def execute(args, config: Config | None = None) -> int:
                     continue
                 content = read_utf8(path)
                 check_text(content, extra_patterns=config.extra_sensitive_patterns, source_path=name,
-                           placeholders=config.placeholder_credential_paths)
+                           placeholders=config.placeholder_credential_paths, controls=config.control_character_paths)
                 if any(value.casefold() in (name + "\n" + content).casefold() for value in args.forbid):
                     findings.append({"path": name, "code": "forbidden_publication_text"})
             except AssistantError as exc:

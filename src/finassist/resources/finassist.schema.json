@@ -1,5 +1,5 @@
 {
-  "$id": "urn:finledgerpoli:schema:config:5",
+  "$id": "urn:finledgerpoli:schema:config:6",
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "additionalProperties": false,
   "allOf": [
@@ -105,6 +105,18 @@
       },
       "title": "Blocking severities",
       "type": "array"
+    },
+    "control_character_paths": {
+      "default": [],
+      "items": {
+        "maxLength": 512,
+        "minLength": 1,
+        "type": "string"
+      },
+      "maxItems": 64,
+      "title": "Control character paths",
+      "type": "array",
+      "uniqueItems": true
     },
     "daily_budget_usd": {
       "default": 5.0,

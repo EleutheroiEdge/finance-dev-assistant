@@ -18,7 +18,7 @@ from .knowledge_review import knowledge_instructions
 from .finding_identity import finding_identifier
 
 from .forbidden_tokens import LIST_RULES, TokenGuard, screen_review_output
-from .hidden_text import Waiting
+from .hidden_text import Waiting, render_controls
 from .github_context import pull_request_context, verify_origin
 from .ledger import Ledger
 from .model_policy import load_model_policy
@@ -475,6 +475,8 @@ def _evaluate_model_gate(repo: Path, base: str, head: str, policy_loader, state_
             raise AssistantError("review_json_invalid") from exc
         if key and _contains_key(data, key):
             raise AssistantError("gate_provider_echoed_key")
+        if config.control_character_paths:  # A quote of a listed file shows its controls as it was sent them.
+            data = render_controls(data)
         unseen = Waiting()  # A hidden character in a reply is refused after its other checks.
         validate_review(data, packet, config=config, waiting=unseen)
         if token_guard is not None:
