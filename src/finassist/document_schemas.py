@@ -18,6 +18,8 @@ SCHEMA_FILES = {
     "review-response": "review-response.schema.json",
     "evaluation-suite": "evaluation-suite.schema.json",
     "history-suite": "history-suite.schema.json",
+    "knowledge-pack": "knowledge-pack.schema.json",
+    "knowledge-entry": "knowledge-entry.schema.json",
 }
 
 # Contract revisions are independent of package releases. Unversioned documents
@@ -26,16 +28,18 @@ SCHEMA_IDS = {
     "config": SCHEMA_ID,
     # 3 to 15: rules 2 to 25 in development; 16: rules 26, 27; 17: rules 28, 29, a source's whole layout declared
     "gate-policy": "urn:finledgerpoli:schema:gate-policy:17",
-    "ci-policy": "urn:finledgerpoli:schema:ci-policy:3",  # 2: it refers to config:2; 3: to config:3
+    "ci-policy": "urn:finledgerpoli:schema:ci-policy:4",  # 2: it refers to config:2; 3: to config:3; 4: to config:4
     "workflow-template": "urn:finledgerpoli:schema:workflow-template:1",
-    "packet": "urn:finledgerpoli:schema:packet:2",
+    "packet": "urn:finledgerpoli:schema:packet:3",  # 3: an optional knowledge block
     "gate-report": "urn:finledgerpoli:schema:gate-report:2",
     "gate-report-v1": "urn:finledgerpoli:schema:gate-report:1",
     "gate-report-not-applicable": "urn:finledgerpoli:schema:gate-report-not-applicable:1",
-    "review-report": "urn:finledgerpoli:schema:review-report:1",
+    "review-report": "urn:finledgerpoli:schema:review-report:2",  # 2: an optional knowledge trace
     "review-response": "urn:finledgerpoli:schema:review-response:1",
     "evaluation-suite": "urn:finledgerpoli:schema:evaluation-suite:1",
     "history-suite": "urn:finledgerpoli:schema:history-suite:1",
+    "knowledge-pack": "urn:finledgerpoli:schema:knowledge-pack:1",
+    "knowledge-entry": "urn:finledgerpoli:schema:knowledge-entry:1",
 }
 
 
@@ -54,6 +58,9 @@ def document_schema(kind: str = "config") -> dict:
     elif kind == "packet":
         from .packet_schema import packet_schema
         schema = packet_schema()
+    elif kind in {"knowledge-pack", "knowledge-entry"}:
+        from .knowledge import entry_schema, pack_schema
+        schema = pack_schema() if kind == "knowledge-pack" else entry_schema()
     elif kind in {"evaluation-suite", "history-suite"}:
         from .document_contracts import evaluation_suite_schema, history_suite_schema
         schema = (evaluation_suite_schema if kind == "evaluation-suite" else history_suite_schema)()

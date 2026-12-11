@@ -1,0 +1,57 @@
+{
+  "$id": "urn:finledgerpoli:schema:knowledge-pack:1",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "default_review_interval_days": {
+      "maximum": 3650,
+      "minimum": 1,
+      "type": "integer"
+    },
+    "description": {
+      "maxLength": 2000,
+      "minLength": 1,
+      "type": "string"
+    },
+    "id": {
+      "maxLength": 64,
+      "pattern": "^[a-z0-9]+(?:[.-][a-z0-9]+)*$",
+      "type": "string"
+    },
+    "jurisdiction": {
+      "maxLength": 100,
+      "minLength": 1,
+      "type": "string"
+    },
+    "license_note": {
+      "maxLength": 500,
+      "minLength": 1,
+      "type": "string"
+    },
+    "maintainer": {
+      "maxLength": 200,
+      "minLength": 1,
+      "type": "string"
+    },
+    "schema": {
+      "const": "finassist.knowledge-pack/1"
+    },
+    "title": {
+      "maxLength": 200,
+      "minLength": 1,
+      "type": "string"
+    },
+    "version": {
+      "pattern": "^[0-9]{1,9}\\.[0-9]{1,9}\\.[0-9]{1,9}$",
+      "type": "string"
+    }
+  },
+  "required": [
+    "schema",
+    "id",
+    "title",
+    "version",
+    "description"
+  ],
+  "type": "object"
+}

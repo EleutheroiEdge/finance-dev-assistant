@@ -1,5 +1,5 @@
 {
-  "$id": "urn:finledgerpoli:schema:packet:2",
+  "$id": "urn:finledgerpoli:schema:packet:3",
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "additionalProperties": false,
   "allOf": [
@@ -321,6 +321,203 @@
     "head": {
       "pattern": "^(?:[0-9a-f]{40}|[0-9a-f]{64})$(?![\\s\\S])",
       "type": "string"
+    },
+    "knowledge": {
+      "additionalProperties": false,
+      "properties": {
+        "as_of": {
+          "type": "string"
+        },
+        "boundary": {
+          "pattern": "^[0-9a-f]{32}$",
+          "type": "string"
+        },
+        "budget_chars": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "entries": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "always": {
+                "type": "boolean"
+              },
+              "authority_rank": {
+                "minimum": 1,
+                "type": "integer"
+              },
+              "chars": {
+                "minimum": 0,
+                "type": "integer"
+              },
+              "id": {
+                "type": "string"
+              },
+              "layer": {
+                "enum": [
+                  "built-in",
+                  "organisation",
+                  "repository"
+                ]
+              },
+              "pack": {
+                "type": "string"
+              },
+              "reasons": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "score": {
+                "minimum": 0,
+                "type": "integer"
+              },
+              "sha256": {
+                "pattern": "^[0-9a-f]{64}$",
+                "type": "string"
+              },
+              "status": {
+                "enum": [
+                  "draft",
+                  "verified"
+                ]
+              }
+            },
+            "required": [
+              "always",
+              "authority_rank",
+              "chars",
+              "id",
+              "layer",
+              "pack",
+              "reasons",
+              "score",
+              "sha256",
+              "status"
+            ],
+            "type": "object"
+          },
+          "minItems": 1,
+          "type": "array"
+        },
+        "include_drafts": {
+          "type": "boolean"
+        },
+        "min_score": {
+          "minimum": 1,
+          "type": "integer"
+        },
+        "notice": {
+          "type": "string"
+        },
+        "overrides": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "pack": {
+                "type": "string"
+              },
+              "replaced_pack": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "pack",
+              "replaced_pack"
+            ],
+            "type": "object"
+          },
+          "type": "array"
+        },
+        "packs": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "layer": {
+                "type": "string"
+              },
+              "sha256": {
+                "pattern": "^[0-9a-f]{64}$",
+                "type": "string"
+              },
+              "version": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "layer",
+              "sha256",
+              "version"
+            ],
+            "type": "object"
+          },
+          "type": "array"
+        },
+        "router": {
+          "type": "string"
+        },
+        "rule_version": {
+          "const": 1
+        },
+        "skipped": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "reason": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "reason"
+            ],
+            "type": "object"
+          },
+          "type": "array"
+        },
+        "text": {
+          "type": "string"
+        },
+        "text_sha256": {
+          "pattern": "^[0-9a-f]{64}$",
+          "type": "string"
+        },
+        "total_chars": {
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "as_of",
+        "boundary",
+        "budget_chars",
+        "entries",
+        "include_drafts",
+        "min_score",
+        "notice",
+        "overrides",
+        "packs",
+        "router",
+        "rule_version",
+        "skipped",
+        "text",
+        "text_sha256",
+        "total_chars"
+      ],
+      "type": "object"
     },
     "merge_base": {
       "pattern": "^(?:[0-9a-f]{40}|[0-9a-f]{64})$(?![\\s\\S])",

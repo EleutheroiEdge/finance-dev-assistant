@@ -92,4 +92,8 @@ def fixture_settings(repo: Path, base: str, options: dict) -> dict | None:
 
 
 def load_policy_config(document: dict, settings: dict | None) -> Config:
+    from .knowledge_settings import check_repository_settings
+
+    # A policy is read from the reviewed repository: it may not choose which knowledge a review trusts.
+    check_repository_settings(document.get("knowledge"))
     return load_config(content=canonical(document), _policy_fixture_settings=settings)

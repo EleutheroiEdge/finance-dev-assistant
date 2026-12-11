@@ -298,4 +298,6 @@ def parser() -> argparse.ArgumentParser:
     dashboard = commands.add_parser("dashboard", help="Serve the offline local configuration/audit dashboard")
     dashboard.add_argument("--state-dir", type=Path)
     dashboard.add_argument("--port", type=int, default=0)
+    from .knowledge_cli import add_knowledge_command
+    add_knowledge_command(commands)
     return root

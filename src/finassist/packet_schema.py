@@ -50,6 +50,7 @@ def _file_schema(version: int) -> dict:
 
 
 def packet_schema() -> dict:
+    from .knowledge_review import knowledge_block_schema
     from .scope import MAX_CHANGED_PATHS, PACKET_VERSIONS, REVISION_PATTERN, SHA256_PATTERN, WITHHELD_REASON
 
     text = {"type": "string"}
@@ -68,8 +69,9 @@ def packet_schema() -> dict:
         "withheld": object_schema({"count": {"type": "integer", "minimum": 1, "maximum": MAX_CHANGED_PATHS},
                                    "reason": {"const": WITHHELD_REASON}}),
         "related": _related_schema(),
+        "knowledge": knowledge_block_schema()["block"],
     }
-    result = object_schema(properties, properties.keys() - {"allow_paths", "withheld", "related"})
+    result = object_schema(properties, properties.keys() - {"allow_paths", "withheld", "related", "knowledge"})
     result["allOf"] = [
         {"if": {"properties": {"schema_version": {"const": version}}},
          "then": {"properties": {"files": array_schema(_file_schema(version))}}} for version in PACKET_VERSIONS]

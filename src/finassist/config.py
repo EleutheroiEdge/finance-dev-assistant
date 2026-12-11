@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from .platform_support import read_utf8
 
-from dataclasses import asdict, dataclass, field, fields, replace
+from dataclasses import MISSING, asdict, dataclass, field, fields, replace
 from copy import deepcopy
 import json
 import ipaddress
@@ -37,6 +37,7 @@ from .security import (
     TEXT_SUFFIXES,
 )
 from .profiles import PROFILES as DEFAULT_PROFILES
+from .knowledge_settings import SETTINGS_SCHEMA as KNOWLEDGE_SCHEMA, knowledge_settings
 
 PROVIDERS = {"offline", "openai", "anthropic", "google", "compatible", "ollama"}
 DEFAULT_ENDPOINTS = {
@@ -172,6 +173,8 @@ class Config:
     blocking_severities: tuple[str, ...] = ("critical", "high")
     readiness_max_age_seconds: int = field(default=86400, metadata={"json_schema": {"minimum": 1, "maximum": 2_000_000}})
     allow_local_readiness: bool = False
+    # Knowledge packs given to the reviewer as reference data (the knowledge guide). Empty: every default.
+    knowledge: dict = field(default_factory=dict, metadata={"identity": "when-set", "json_schema": KNOWLEDGE_SCHEMA})
 
     def validate(self) -> Config:
         import math
@@ -438,6 +441,10 @@ class Config:
             value not in {"critical", "high", "medium", "low", "info"} for value in self.blocking_severities
         ):
             raise AssistantError("invalid_blocking_severities")
+        knowledge = knowledge_settings(self.knowledge)
+        for text in (*knowledge.paths, knowledge.repository_path or ""):
+            check_credentials(text)
+            unseen.check(text)
         unseen.release()
         return self
 
@@ -570,6 +577,8 @@ def load_config(path: Path | None = None, *, content: bytes | None = None,
         # Non-semantic provenance: omitted by dataclass equality/asdict and all
         # persisted configuration/hash documents, like resolved profile origins.
         object.__setattr__(loaded, "_deprecated_options", tuple(deprecated))
+        # Where relative knowledge.paths start: the configuration file's folder. Not part of any hash.
+        object.__setattr__(loaded, "_config_directory", None if path is None else path.parent)
         return loaded
     except (ValueError, TypeError, OSError) as exc:
         raise AssistantError("invalid_config") from exc
@@ -637,7 +646,8 @@ def config_identity(config: Config) -> dict:
     document = asdict(config)
     for item in fields(config):
         # Compared as serialized, so an empty list given in code counts as the empty default.
-        if item.metadata.get("identity") == "when-set" and canonical(document[item.name]) == canonical(item.default):
+        default = item.default_factory() if item.default is MISSING else item.default
+        if item.metadata.get("identity") == "when-set" and canonical(document[item.name]) == canonical(default):
             del document[item.name]
     if config.forbidden_token_sources:
         document["forbidden_token_source_rule"] = source_rule(config.forbidden_token_round_figures)

@@ -14,6 +14,7 @@ import jsonschema
 
 from .ci_policy import read_document, revision
 from .errors import AssistantError
+from .knowledge_review import knowledge_instructions
 from .finding_identity import finding_identifier
 
 from .forbidden_tokens import LIST_RULES, TokenGuard, screen_review_output
@@ -385,7 +386,7 @@ def prepare_model_request(policy, packet: dict, *, source_repo: Path | None = No
                           token_guard: TokenGuard | None = None) -> tuple[str, dict, str]:
     """Bind screened source to the exact wire body; credentials stay out of hashes."""
     config = policy.config
-    schema, system = review_schema(), config.instructions()
+    schema, system = review_schema(), knowledge_instructions(config.instructions(), packet)
     guard = token_guard or prepare_token_guard(policy, source_repo)
     if guard is not None:
         guard.recheck(packet, system)

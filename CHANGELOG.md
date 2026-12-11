@@ -4,6 +4,24 @@ All notable changes to finledgerpoli are documented here, following [Keep a Chan
 
 ## 0.14.0 - Unreleased
 
+### Added
+
+- **Knowledge packs.** A reviewer can now be given short summaries of the rules a change must respect, as
+  reference data. A pack is a folder of Markdown entries with JSON front matter (`pack.json`,
+  `entries/<id>.md`); the format, its validator and editor schemas (`config schema --kind knowledge-pack`,
+  `--kind knowledge-entry`) are new. Packs come from three layers: built-in, your own folders
+  (`knowledge.paths`), and an optional repository folder read only at the base revision, which may only add
+  entries and only into the room the others leave. A deterministic router chooses entries by path,
+  identifier and keyword triggers, within a character budget, and records why. The chosen entries travel
+  in the packet's new optional `knowledge` block between two boundary lines with a random token, so the
+  packet hash, request hash, spend estimate and every screen cover them; the review report and the
+  `review_requested` audit event record the selection. New `finassist knowledge` commands (`list`, `show`,
+  `search`, `validate`, `check`, `route`, `propose`) and the guide `finassist guide knowledge`. A
+  configuration without a `knowledge` section keeps its hash, and a packet with no matching entry is
+  unchanged. Only a synthetic example pack ships so far.
+- Schema identifiers move to `config:4`, `ci-policy:4`, `packet:3` and `review-report:2`; the documents
+  themselves keep their `schema_version`.
+
 ### Upgrading
 
 - **`finance-check weights` is exact by default.** The default `tolerance` was `"0.000001"`, so on a
