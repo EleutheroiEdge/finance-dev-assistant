@@ -52,7 +52,7 @@
   ],
   "paths": [
    "**/*inherited_ira*",
-   "**/*beneficiar*"
+   "**/*inherited_retirement*"
   ],
   "identifiers": [
    "inherited_ira",
