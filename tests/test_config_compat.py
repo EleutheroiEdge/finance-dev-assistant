@@ -140,11 +140,11 @@ def test_cli_migrate_dry_run_has_no_writes_then_apply_has_exact_backup(tmp_path,
     assert (tmp_path / "private-audit/audit.sqlite").exists()
 
 
-@pytest.mark.parametrize("raw", [b'{"unfinished":', b'\xff'])
-def test_migration_library_has_fixed_errors_for_malformed_input(tmp_path, raw):
+@pytest.mark.parametrize("raw,code", [(b'{"unfinished":', "invalid_config"), (b'\xff', "config_not_utf8")])
+def test_migration_library_has_fixed_errors_for_malformed_input(tmp_path, raw, code):
     path = tmp_path / "config.json"
     path.write_bytes(raw)
-    with pytest.raises(AssistantError, match="invalid_config"):
+    with pytest.raises(AssistantError, match=f"^{code}$"):
         preview_config_migration(path)
     assert path.read_bytes() == raw
 

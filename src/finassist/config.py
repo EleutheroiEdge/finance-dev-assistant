@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-from .platform_support import read_utf8
 
 from dataclasses import MISSING, asdict, dataclass, field, fields, replace
 from copy import deepcopy
@@ -13,7 +12,7 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 from .errors import AssistantError
-from .config_compat import check_min_version, compatible_document, decode_config, unknown_option
+from .config_compat import check_min_version, compatible_document, config_text, decode_config, unknown_option
 from .hidden_text import Waiting
 from .figure_source_entries import (OPT_IN, SOURCE_ENTRY_SCHEMA, SourceFormat, check_opt_in, check_opted_in,
                                     source_entries, source_format)
@@ -588,7 +587,7 @@ def load_config(path: Path | None = None, *, content: bytes | None = None,
             path = regular_path(path)
         if (len(content) if content is not None else path.stat().st_size) > 2_000_000:
             raise AssistantError("config_file_too_large")
-        raw = decode_config(content if content is not None else read_utf8(path).encode("utf-8"))
+        raw = decode_config(content if content is not None else path.read_bytes())
         if isinstance(raw, dict) and "$schema" in raw:
             schema_hint = raw.pop("$schema")
             if not isinstance(schema_hint, str) or len(schema_hint) > 2048:
@@ -676,9 +675,7 @@ def _load_profile_files(config: Config, directory: Path) -> Config:
         try:
             if source.stat().st_size > 128_000:
                 raise AssistantError("profile_file_too_large")
-            definitions = json.loads(
-                source.read_text(encoding="utf-8"), object_pairs_hook=_unique_profile_object
-            )
+            definitions = json.loads(config_text(source.read_bytes()), object_pairs_hook=_unique_profile_object)
         except OSError as exc:
             raise AssistantError("profile_file_unavailable") from exc
         except ValueError as exc:
