@@ -96,6 +96,11 @@ All notable changes to finledgerpoli are documented here, following [Keep a Chan
   as `invalid_config`. It is now taken off. A file in another encoding, such as the UTF-16 that
   Windows PowerShell 5.1's `>` writes, or Latin-1, is refused with the new code `config_not_utf8`,
   whose hint says how to save it as UTF-8. Malformed JSON stays `invalid_config`.
+- **A file you ignore everywhere no longer makes the worktree count as changed.** Git runs with its
+  global configuration off, so an untracked `.DS_Store` or editor folder listed only in your global
+  ignore file stopped `apply`, `verify-gate` and `ci gate` with `clean_worktree_required`. Their
+  worktree check now also honours that file (`core.excludesFile`, or Git's default place for it);
+  nothing else of the global configuration is read.
 - **A credential in a Python fence in Markdown is refused.** After the text rules read a `.md` or
   `.markdown` file, each fenced block marked `python`, `py`, `python3` or `py3` is read with the
   same parser rules as `.py` source, so a typed assignment such as `password: str = "..."` there

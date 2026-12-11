@@ -9,7 +9,7 @@ from .errors import AssistantError, OperationOutcomeUnknown
 from .github_context import PullRequestContext, verify_origin
 from .ledger import Ledger
 from .outcome_class import check_cause, ci_outcome_class
-from .scope import build_packet, git, resolve, review_omissions
+from .scope import build_packet, git, resolve, review_omissions, worktree_changes
 from .security import canonical, digest, regular_path, is_text_fixture
 from .policy_ignores import screen_ignores
 from .workflow import build_workflow_plan, preflight_workflow
@@ -18,7 +18,7 @@ from .workflow_state import WorkflowStore, unfinished_workflows
 
 
 def _dirty(repo: Path) -> bool:
-    return bool(git(repo, "status", "--porcelain", "--untracked-files=normal", "--", ".", ":(exclude).finassist"))
+    return bool(worktree_changes(repo))
 
 
 def ci_gate(repo: Path, context: PullRequestContext, policy_path: str, policy_sha256: str, state_dir: Path) -> dict:
