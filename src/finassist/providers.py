@@ -141,6 +141,9 @@ def request_payload(config: Config, system: str, packet: dict, schema: dict) -> 
                 "responseMimeType": "application/json",
             },
         }
+        if config.thinking_level:
+            # Thinking counts inside maxOutputTokens: a lower level leaves more of it for the answer.
+            payload["generationConfig"]["thinkingConfig"] = {"thinkingLevel": config.thinking_level}
         payload["systemInstruction"]["parts"][0]["text"] += "\nJSON schema: " + json.dumps(schema)
         return payload
     if config.provider in {"compatible", "ollama"}:

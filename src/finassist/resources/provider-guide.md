@@ -22,6 +22,13 @@ Provider settings:
   can select their own variable. An empty name means no authentication header.
 - `auth_header`: `Authorization` (bearer), `api-key`, or `x-api-key` for compatible
   and custom Responses services. Built-in Anthropic/Google use their native header.
+- `thinking_level`: `google` only; `low`, `medium` or `high`, sent as the request's
+  `thinkingConfig.thinkingLevel`. Empty, the default, sends none and the model uses its own.
+  A thinking model counts its thinking inside `max_output_tokens`, so on a large packet it can
+  spend the whole limit thinking and return no answer (`provider_incomplete`, billed in full).
+  A lower level leaves more of the limit for the answer; so does a higher `max_output_tokens`.
+  A model without thinking levels refuses the request. Also accepted in a gate policy's
+  `model_review` object.
 - `allow_network`: explicit configuration permission, false by default.
 - `input_usd_per_million`, `output_usd_per_million`: user-maintained prices;
   both must be positive for remote paid services.

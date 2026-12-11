@@ -26,9 +26,11 @@ SCHEMA_FILES = {
 # (review documents) have an explicit schema revision of their own.
 SCHEMA_IDS = {
     "config": SCHEMA_ID,
-    # 3 to 15: rules 2 to 25 in development; 16: rules 26, 27; 17: rules 28, 29, a source's whole layout declared
-    "gate-policy": "urn:finledgerpoli:schema:gate-policy:17",
-    "ci-policy": "urn:finledgerpoli:schema:ci-policy:4",  # 2: it refers to config:2; 3: to config:3; 4: to config:4
+    # 3 to 15: rules 2 to 25 in development; 16: rules 26, 27; 17: rules 28, 29, a source's whole layout declared;
+    # 18: thinking_level
+    "gate-policy": "urn:finledgerpoli:schema:gate-policy:18",
+    "ci-policy": "urn:finledgerpoli:schema:ci-policy:5",  # 2: it refers to config:2; 3: to config:3; 4: to config:4;
+    # 5: to config:5
     "workflow-template": "urn:finledgerpoli:schema:workflow-template:1",
     "packet": "urn:finledgerpoli:schema:packet:3",  # 3: an optional knowledge block
     "gate-report": "urn:finledgerpoli:schema:gate-report:2",
