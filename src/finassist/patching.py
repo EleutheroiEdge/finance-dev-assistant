@@ -15,7 +15,7 @@ from .config import Config
 from .platform_support import executable_modes_supported, ignore_state_directory
 from .errors import AssistantError
 from .hidden_text import Waiting
-from .scope import git, git_command, git_environment, resolve
+from .scope import git, git_command, git_environment, resolve, worktree_changes
 from .security import canonical, check_output_document, check_text, digest, regular_path, write_private
 
 
@@ -182,7 +182,7 @@ def apply_patch_artifact(repo: Path, artifact: dict, approved_hash: str, config:
         raise AssistantError("feature_branch_required")
     if git(repo, "ls-files", "--", ".finassist"):
         raise AssistantError("private_state_tracked")
-    if git(repo, "status", "--porcelain", "--untracked-files=normal", "--", ".", ":(exclude).finassist"):
+    if worktree_changes(repo):
         raise AssistantError("clean_worktree_required")
     prior_patches = regular_path(repo / ".finassist" / "patches")
     if prior_patches.exists():

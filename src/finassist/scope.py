@@ -45,10 +45,8 @@ def git_environment() -> dict[str, str]:
     return environment
 
 
-def _newline_options(repo: Path) -> list[str]:
-    # Query only two enumerated formatting settings in the host's normal Git
-    # config scopes. Source/status/apply still run with hooks, filters, global
-    # configuration and untrusted GIT_* overrides disabled.
+def _host_config_environment() -> dict[str, str]:
+    """An environment in which `git config` reads the host's normal scopes, for the few settings read from them."""
     environment = clean_environment()
     for name in ("HOME", "USERPROFILE", "APPDATA", "XDG_CONFIG_HOME"):
         if name in os.environ:
@@ -56,6 +54,51 @@ def _newline_options(repo: Path) -> list[str]:
     environment["GIT_TERMINAL_PROMPT"] = "0"
     environment["GIT_NO_LAZY_FETCH"] = "1"
     environment["GIT_NO_REPLACE_OBJECTS"] = "1"
+    return environment
+
+
+def _global_excludes(repo: Path) -> list[str]:
+    """The person's own global ignore file, as an option for `git status` in `repo`, or nothing.
+
+    Git reads it only through the global configuration, which every other call turns off. Without
+    it, an untracked `.DS_Store` or editor folder ignored everywhere else made the worktree count as
+    changed. The file only lists names that status leaves out; nothing else of the global
+    configuration is used. Where Git names none, its own default place is used when a file is there.
+
+    A repository that sets `core.excludesFile` itself keeps its own value, empty included: an option
+    on the command line would take precedence over it. Only an absolute path is passed, since status
+    runs in `repo` and would read a relative one there. A setting that cannot be read leaves status
+    as strict as before.
+    """
+    git_path = find_tool("git")
+    try:
+        local = subprocess.run([git_path, "-C", str(repo), "config", "--local", "--get", "core.excludesFile"],
+                               capture_output=True, env=git_environment(), timeout=10, check=False)
+        if local.returncode != 1:  # set here (0), or unreadable: leave it to the repository
+            return []
+        done = subprocess.run([git_path, "config", "--global", "--type=path", "--null", "--get", "core.excludesFile"],
+                              capture_output=True, env=_host_config_environment(), timeout=10, check=False)
+        named = done.stdout.decode("utf-8").removesuffix("\0") if done.returncode == 0 else ""
+    except (OSError, UnicodeError, subprocess.SubprocessError):
+        return []
+    if not named and done.returncode == 1:
+        # Git's own order: an absolute XDG_CONFIG_HOME, otherwise HOME, which Git for Windows also prefers.
+        xdg = os.environ.get("XDG_CONFIG_HOME", "")
+        home = os.environ.get("HOME") or os.path.expanduser("~")
+        named = os.path.join(xdg if os.path.isabs(xdg) else os.path.join(home, ".config"), "git", "ignore")
+    return ["-c", "core.excludesFile=" + named] if os.path.isabs(named) and os.path.isfile(named) else []
+
+
+def worktree_changes(repo: Path) -> str:
+    """What `git status` lists as changed or untracked in the worktree, apart from the private state folder."""
+    return git(repo, "status", "--porcelain", "--untracked-files=normal", "--", ".", ":(exclude).finassist")
+
+
+def _newline_options(repo: Path) -> list[str]:
+    # Query only two enumerated formatting settings in the host's normal Git
+    # config scopes. Source/status/apply still run with hooks, filters, global
+    # configuration and untrusted GIT_* overrides disabled.
+    environment = _host_config_environment()
     result = []
     for key, allowed in (
         ("core.autocrlf", {"true", "false", "input"}),
@@ -141,6 +184,8 @@ def git_command(repo: Path, *args: str) -> list[str]:
     executable = find_tool("git")
     offline = _offline_git_options(repo, executable)
     newline = _newline_options(repo) if args and args[0] in {"status", "apply"} else []
+    if args and args[0] == "status":
+        newline += _global_excludes(repo)
     return [
         executable,
         *offline,

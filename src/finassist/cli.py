@@ -31,7 +31,7 @@ from .render import report_html
 from .readiness import verify_gate
 from .review import review_packet
 from .runner import run_recipe
-from .scope import build_packet, config_token_guard, git, plan_packet, resolve, triage
+from .scope import build_packet, config_token_guard, git, plan_packet, resolve, triage, worktree_changes
 from .security import canonical, check_text, digest, regular_path, write_private
 from .workspace import export_snapshot
 from .workflow import build_workflow_plan, preflight_workflow, verify_workflow_gate
@@ -428,9 +428,7 @@ def execute(args, config: Config | None = None) -> int:
         head = resolve(args.repo, "HEAD")
         if args.expected_head != head:
             raise AssistantError("readiness_head_changed")
-        dirty_before = git(
-            args.repo, "status", "--porcelain", "--untracked-files=normal", "--", ".", ":(exclude).finassist"
-        )
+        dirty_before = worktree_changes(args.repo)
         evidence = (
             _read_json(args.packet, max_bytes=PACKET_FILE_BYTES), _read_json(args.review),
             [_read_json(path, max_bytes=MAX_WORKFLOW_ARTIFACT_BYTES) for path in args.receipt],
@@ -442,9 +440,7 @@ def execute(args, config: Config | None = None) -> int:
             report = verify_gate(*evidence)
         if resolve(args.repo, "HEAD") != head:
             raise AssistantError("readiness_head_changed")
-        if dirty_before or git(
-            args.repo, "status", "--porcelain", "--untracked-files=normal", "--", ".", ":(exclude).finassist"
-        ):
+        if dirty_before or worktree_changes(args.repo):
             report["status"] = "blocked"
             report["blocking_reasons"] = sorted(set(report["blocking_reasons"]) | {"clean_worktree_required"})
         with Ledger(audit_directory(args) / "audit.sqlite") as ledger:
