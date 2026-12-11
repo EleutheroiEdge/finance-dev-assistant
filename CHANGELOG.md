@@ -11,6 +11,21 @@ All notable changes to finledgerpoli are documented here, following [Keep a Chan
   `"0"`, the same as `finance-check cash`. To keep the old behaviour, pass
   `"tolerance": "0.000001"` in the input. The result now also reports the `tolerance` it applied.
 
+### Added
+
+- **You can see that a model call is working, and a dead connection is reported.** A model call now
+  records its phase (preparing, sending, waiting for the model, receiving, validating), elapsed time,
+  bytes received and last activity in the state folder's `run-status.json` and, at each phase change
+  and at the end, in the audit trail (`model_call_progress`, `model_call_finished`). One status line
+  on stderr is rewritten in place on a terminal; elsewhere a plain "still working" line appears every
+  `progress_interval_seconds` (30 by default). Standard output is unchanged, and the new root option
+  `--quiet` hides the line. `finassist status` prints the current or last call as JSON or, with
+  `--format text`, as a short summary, and the dashboard has a Run activity page. A slow or silent
+  model is never stopped for being slow: the new `stall_seconds` (120 by default, 0 for off) turns on
+  TCP keep-alive probes, and only a connection that stops answering them fails, with the new code
+  `provider_stalled`. Ctrl-C is recorded as `interrupted` with billing unknown. Both new settings
+  leave the configuration hash unchanged at their defaults.
+
 ### Changed
 
 - **A credential in a Python fence in Markdown is refused.** After the text rules read a `.md` or

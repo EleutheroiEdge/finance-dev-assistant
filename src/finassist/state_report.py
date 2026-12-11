@@ -20,6 +20,8 @@ from .update_settings import user_directory
 # setup/ belongs to initialization. Migration leaves evidence.sqlite beside evidence.vN.sqlite.
 _FOLDERS = ("patches", "workflow-runs", "workflow-locks", "history", "config-backups", "setup")
 _PLAIN_DATABASES = frozenset({"audit.sqlite", "evidence.sqlite"})
+# Small files finassist rewrites in place: the status of the current or last model call.
+_FILES = ("run-status.json",)
 _VERSIONED_EVIDENCE = re.compile(r"evidence\.v[1-9][0-9]*\.sqlite\Z")
 _SIDECARS = ("-wal", "-shm", "-journal")
 _UNKNOWN_LIMIT = 50
@@ -79,7 +81,7 @@ def state_report(state_dir: Path, *, user_directories: bool = True) -> dict:
     for name in names:
         if (base := _sidecar_base(name)) is not None and base in present:
             continue
-        known = _is_database(name) or name in _FOLDERS
+        known = _is_database(name) or name in _FOLDERS or name in _FILES
         entry = _store(root, name) if known else _unknown(root, name)
         (stores if known else unknown).append(entry)
         total += entry["bytes"]
@@ -106,16 +108,23 @@ def _store_key(entry: dict) -> tuple:
     if name == "evidence.sqlite" or _VERSIONED_EVIDENCE.fullmatch(name):
         version = 0 if name == "evidence.sqlite" else int(name[len("evidence.v"): -len(".sqlite")])
         return (1, version, name)
-    return (2, _FOLDERS.index(name), name) if name in _FOLDERS else (3, 0, name)
+    if name in _FOLDERS:
+        return (2, _FOLDERS.index(name), name)
+    return (3, _FILES.index(name), name) if name in _FILES else (4, 0, name)
 
 def _store(root: Path, name: str) -> dict:
-    kind = "database" if _is_database(name) else "folder"
+    kind = "database" if _is_database(name) else "file" if name in _FILES else "folder"
     entry: dict = {"name": name, "kind": kind, "bytes": 0}
     try:
         path = regular_path(root / name)
         if kind == "database":
             entry["bytes"] = _database_bytes(path)
             entry.update(_database_details(path))
+        elif kind == "file":
+            info = path.lstat()
+            if not stat.S_ISREG(info.st_mode):
+                raise OSError(name)
+            entry["bytes"], entry["newest"] = info.st_size, _iso(info.st_mtime_ns)
         else:
             if not stat.S_ISDIR(path.lstat().st_mode):
                 raise NotADirectoryError(name)

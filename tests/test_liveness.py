@@ -1,0 +1,263 @@
+"""Liveness of a model call: the status file, its audit events, the quiet stderr line and the status reader."""
+
+from datetime import datetime, timedelta, timezone
+import errno
+import io
+import json
+import socket
+
+import httpx
+import pytest
+
+from finassist import liveness, run_status
+from finassist.cli import main
+from finassist.config import Config
+from finassist.errors import AssistantError
+from finassist.state_report import state_report
+
+
+class Clock:
+    def __init__(self):
+        self.now = 1000.0
+
+    def __call__(self):
+        return self.now
+
+
+class Terminal(io.StringIO):
+    def isatty(self):
+        return True
+
+
+@pytest.fixture(autouse=True)
+def loud():
+    liveness.configure(quiet=False, command="review")
+    yield
+    liveness.configure(quiet=False, command=None)
+
+
+def monitor(tmp_path, *, clock=None, stream=None, audit=None, line_seconds=30):
+    return liveness.Monitor(tmp_path, provider="openai", model="synthetic-model", line_seconds=line_seconds,
+                            audit=audit, stream=stream if stream is not None else io.StringIO(),
+                            clock=clock or Clock())
+
+
+def status(tmp_path):
+    return json.loads((tmp_path / liveness.STATUS_FILE).read_text(encoding="utf-8"))
+
+
+def test_phases_are_written_to_the_status_file_and_the_audit_trail(tmp_path):
+    events, clock = [], Clock()
+    watched = monitor(tmp_path, clock=clock, audit=events.append)
+    watched.start()
+    assert status(tmp_path)["phase"] == "preparing" and status(tmp_path)["state"] == "running"
+    for phase in ("sending", "waiting"):
+        clock.now += 5
+        watched.phase(phase)
+    watched.phase("waiting")  # the same phase again is not a new event
+    clock.now += 100
+    watched.phase("receiving")
+    watched.received(512)
+    watched.finish("completed", None)
+    written = status(tmp_path)
+    assert written["state"] == "completed" and written["bytes_received"] == 512
+    assert written["elapsed_seconds"] == 110 and written["command"] == "review"
+    assert [event["phase"] for event in events[:-1]] == ["sending", "waiting", "receiving"]
+    assert events[-1] == {"event": "model_call_finished", "outcome": "completed", "elapsed_ms": 110_000,
+                          "bytes_received": 512, "billing": "unknown"}
+    run_status._checked(written)  # what the writer writes, the reader accepts
+
+
+def test_status_writes_are_throttled_while_bytes_arrive(tmp_path, monkeypatch):
+    writes, clock = [], Clock()
+    original = liveness.write_private
+    monkeypatch.setattr(liveness, "write_private", lambda *a, **k: (writes.append(1), original(*a, **k)))
+    watched = monitor(tmp_path, clock=clock)
+    watched.start()
+    watched.phase("receiving")
+    before = len(writes)
+    for _ in range(1000):
+        clock.now += 0.01  # ten seconds of small blocks
+        watched.received(10)
+    assert len(writes) - before <= 10 / liveness.defaults()["status_write_seconds"] + 1
+    watched.finish("completed", None)
+    assert status(tmp_path)["bytes_received"] == 10_000
+
+
+def test_an_unwritable_state_folder_never_fails_the_call(tmp_path):
+    blocker = tmp_path / "file"
+    blocker.write_text("not a folder")
+    watched = liveness.Monitor(blocker, provider="openai", model="m", line_seconds=30, stream=io.StringIO())
+    watched.start()
+    watched.phase("sending")
+    watched.finish("completed", None)
+    assert not watched.writable
+
+
+@pytest.mark.parametrize("raised,state,code", [
+    (KeyboardInterrupt(), "interrupted", "interrupted"),
+    (AssistantError("provider_stalled"), "stalled", "provider_stalled"),
+    (AssistantError("provider_timeout"), "failed", "provider_timeout"),
+    (RuntimeError("synthetic"), "failed", "operation_failed"),
+])
+def test_every_outcome_is_recorded_with_billing_unknown(tmp_path, raised, state, code):
+    events = []
+    config = Config(provider="openai", model="synthetic-model")
+    with pytest.raises(type(raised)):
+        with liveness.watch(tmp_path, config, audit=events.append, stream=io.StringIO()) as watched:
+            watched.phase("waiting")
+            raise raised
+    written = status(tmp_path)
+    assert (written["state"], written["code"], written["billing"]) == (state, code, "unknown")
+    assert events[-1]["outcome"] == state and events[-1]["code"] == code and events[-1]["billing"] == "unknown"
+
+
+def test_an_audit_failure_never_replaces_the_calls_own_error(tmp_path):
+    def broken(_event):
+        raise OSError("synthetic audit failure")
+
+    watched = monitor(tmp_path, audit=broken)
+    watched.finish("failed", "provider_timeout")  # swallowed: the provider error is what the caller sees
+    with pytest.raises(OSError):
+        monitor(tmp_path, audit=broken).finish("completed", None)
+
+
+def test_a_pipe_gets_a_sparse_line_and_a_quick_call_prints_nothing(tmp_path):
+    clock, stream = Clock(), io.StringIO()
+    watched = monitor(tmp_path, clock=clock, stream=stream)
+    watched.phase("waiting")
+    for _ in range(29):
+        clock.now += 1
+        watched._render()
+    assert stream.getvalue() == ""
+    for _ in range(61):
+        clock.now += 1
+        watched._render()
+    lines = stream.getvalue().splitlines()
+    assert len(lines) == 3 and lines[0].startswith("finassist · waiting for the model · 30s · 0 B received")
+    watched.finish("completed", None)
+    assert stream.getvalue().count("\n") == 3 and "\r" not in stream.getvalue()
+
+
+def test_a_terminal_gets_one_line_rewritten_in_place_and_cleared(tmp_path):
+    clock, stream = Clock(), Terminal()
+    watched = monitor(tmp_path, clock=clock, stream=stream)
+    watched._render()
+    assert stream.getvalue() == ""  # nothing for the first moments
+    for _ in range(5):
+        clock.now += 1
+        watched._render()
+    assert "\n" not in stream.getvalue() and stream.getvalue().count("\r") == 4
+    watched.finish("completed", None)
+    assert stream.getvalue().endswith("\r")
+
+
+def test_quiet_shows_nothing(tmp_path):
+    liveness.configure(quiet=True, command="review")
+    clock, stream = Clock(), Terminal()
+    watched = monitor(tmp_path, clock=clock, stream=stream)
+    clock.now += 100
+    watched._render()
+    watched.finish("completed", None)
+    assert stream.getvalue() == ""
+
+
+def test_keepalive_probes_cover_the_stall_window():
+    options = dict(((level, name), value) for level, name, value in liveness.keepalive_options(120))
+    assert options[(socket.SOL_SOCKET, socket.SO_KEEPALIVE)] == 1
+    if hasattr(socket, "TCP_KEEPIDLE"):
+        idle = options[(socket.IPPROTO_TCP, socket.TCP_KEEPIDLE)]
+        interval, count = options[(socket.IPPROTO_TCP, socket.TCP_KEEPINTVL)], options[(socket.IPPROTO_TCP, socket.TCP_KEEPCNT)]
+        assert (idle, interval, count) == (60, 15, 4) and idle + interval * count == 120
+    assert liveness.keepalive_options(0) == []
+
+
+def test_only_a_connection_timed_out_underneath_counts_as_lost():
+    try:
+        try:
+            raise TimeoutError(errno.ETIMEDOUT, "synthetic")
+        except OSError as cause:
+            raise httpx.ReadError("synthetic") from cause
+    except httpx.ReadError as error:
+        assert liveness.lost_connection(error)
+    assert not liveness.lost_connection(httpx.ReadTimeout("synthetic"))
+    assert not liveness.lost_connection(httpx.ReadError("synthetic"))
+    assert not liveness.lost_connection(ConnectionResetError(errno.ECONNRESET, "synthetic"))
+
+
+def test_an_unknown_phase_is_refused():
+    with pytest.raises(AssistantError, match="liveness_phase_invalid"):
+        liveness.SILENT.phase("thinking")
+
+
+def _write_status(folder, **changes):
+    watched = monitor(folder)
+    watched.start()
+    watched.status.update(changes)
+    with watched.lock:
+        watched._write(force=True)
+    watched.stopped.set()
+    return status(folder)
+
+
+def test_the_reader_reports_none_running_and_a_process_that_stopped_reporting(tmp_path):
+    assert run_status.read_status(tmp_path)["call"] is None
+    written = _write_status(tmp_path)
+    updated = datetime.fromisoformat(written["updated_at"])
+    report = run_status.read_status(tmp_path, now=updated + timedelta(seconds=3))
+    assert report["call"]["phase"] == "preparing" and report["responding"] is True
+    report = run_status.read_status(tmp_path, now=updated + timedelta(minutes=10))
+    assert report["responding"] is False and report["seconds_since_update"] == 600
+    assert "the process ended without recording an outcome" in run_status.status_text(report)
+
+
+@pytest.mark.parametrize("change", [{"state": "sleeping"}, {"model": "bad model\n"}, {"extra": 1}, {"bytes_received": -1}])
+def test_the_reader_refuses_a_file_it_did_not_write(tmp_path, change):
+    written = _write_status(tmp_path)
+    (tmp_path / liveness.STATUS_FILE).write_text(json.dumps({**written, **change}), encoding="utf-8")
+    with pytest.raises(AssistantError, match="run_status_invalid"):
+        run_status.read_status(tmp_path)
+
+
+def test_status_command_prints_json_or_text_and_creates_nothing(tmp_path, capsys):
+    folder = tmp_path / "state"
+    assert main(["status", "--state-dir", str(folder)]) == 0
+    assert json.loads(capsys.readouterr().out)["call"] is None and not folder.exists()
+    folder.mkdir()
+    _write_status(folder, state="interrupted", code="interrupted")
+    assert main(["status", "--state-dir", str(folder)]) == 0
+    captured = capsys.readouterr()
+    assert json.loads(captured.out)["call"]["state"] == "interrupted" and captured.err == ""
+    assert main(["status", "--state-dir", str(folder), "--format", "text"]) == 0
+    text = capsys.readouterr().out
+    assert text.startswith("Model call: interrupted (interrupted)") and "reconcile-budget" in text
+
+
+def test_the_state_inventory_knows_the_status_file(tmp_path):
+    _write_status(tmp_path)
+    report = state_report(tmp_path, user_directories=False)
+    assert [entry["kind"] for entry in report["stores"]] == ["file"] and report["unknown"] == []
+
+
+def test_defaults_are_data_and_validated(monkeypatch):
+    assert liveness.defaults()["keepalive_probes"] == 4
+    liveness.defaults.cache_clear()
+    monkeypatch.setattr(json, "loads", lambda _text: {"status_write_seconds": 0})
+    with pytest.raises(AssistantError, match="liveness_defaults_invalid"):
+        liveness.defaults()
+    monkeypatch.undo()
+    liveness.defaults.cache_clear()
+
+
+def test_the_stall_and_line_settings_are_validated_and_keep_old_hashes():
+    from finassist.config import config_hash
+
+    assert config_hash(Config()) == config_hash(Config(stall_seconds=120, progress_interval_seconds=30))
+    for change in ({"stall_seconds": -1}, {"progress_interval_seconds": 1}, {"stall_seconds": True}):
+        with pytest.raises(AssistantError, match="invalid_limit"):
+            Config(**change).validate()
+    assert Config(stall_seconds=0).validate().stall_seconds == 0
+
+
+def test_status_timestamps_are_utc():
+    assert datetime.fromisoformat(liveness._now()).tzinfo == timezone.utc

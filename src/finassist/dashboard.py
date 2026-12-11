@@ -166,6 +166,12 @@ class DashboardState:
                 raise
             return self.public_config()
 
+    def activity(self):
+        """The current or last model call and the latest finished ones. Metadata only, read-only."""
+        from .run_status import read_status, recent_calls
+
+        return {"status": read_status(self.ledger_path.parent), "recent": recent_calls(self.ledger_path)}
+
     def health(self):
         try:
             config, _, raw = self._configuration_snapshot()
@@ -343,6 +349,8 @@ class DashboardHandler(BaseHTTPRequestHandler):
                 result = self.server.state.public_config()
             elif path == "/api/health":
                 result = self.server.state.health()
+            elif path == "/api/activity":
+                result = self.server.state.activity()
             elif path == "/api/statistics":
                 config, _ = self.server.state.configuration()
                 result = statistics(self.server.state.ledger_path, config)

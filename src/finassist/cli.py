@@ -484,6 +484,9 @@ def _main(argv: list[str] | None) -> int:
             return run_explain(explain_parser().parse_args(rest))
         args = root.parse_args(argv)
         command = args.command
+        from .liveness import configure
+
+        configure(quiet=args.quiet, command=args.command)
         if args.command == "init" and args.detect and not args.write:
             from .detect import run_init  # A proposal only: no state is written.
 
@@ -527,6 +530,11 @@ def _main(argv: list[str] | None) -> int:
 
             _emit(enroll(regular_path(args.repo), args.revision, args.path, args.line))
             return 0
+        if args.command == "status":
+            # Reads the status file only: no configuration, update notice or command audit.
+            from .run_status import run_status
+
+            return run_status(args)
         if args.command == "state":
             # status and a clean dry run write nothing, so they stay ahead of configuration, the update
             # notice and the command audit. clean --apply records a removal only from run_state_clean.

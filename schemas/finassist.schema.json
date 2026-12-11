@@ -487,6 +487,13 @@
       "title": "Profiles",
       "type": "object"
     },
+    "progress_interval_seconds": {
+      "default": 30,
+      "maximum": 3600,
+      "minimum": 5,
+      "title": "Progress interval seconds",
+      "type": "integer"
+    },
     "protected_branches": {
       "default": [
         "main",
@@ -623,6 +630,13 @@
       "const": 1,
       "default": 1,
       "title": "Schema version",
+      "type": "integer"
+    },
+    "stall_seconds": {
+      "default": 120,
+      "maximum": 86400,
+      "minimum": 0,
+      "title": "Stall seconds",
       "type": "integer"
     },
     "text_suffixes": {
