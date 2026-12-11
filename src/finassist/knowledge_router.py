@@ -114,10 +114,10 @@ def normalise(text: str) -> str:
 def changed_text(before: str | None, after: str | None, context_lines: int = 3) -> str:
     """The lines a change touches with a few around them; all of an added or deleted file."""
     if before is None or after is None:
-        return after if before is None else before or ""
-    lines = difflib.unified_diff(before.splitlines(), after.splitlines(), n=context_lines, lineterm="")
-    kept = [line[1:] for line in lines if not line.startswith(("---", "+++", "@@"))]
-    return "\n".join(kept)
+        return (after if before is None else before) or ""
+    lines = list(difflib.unified_diff(before.splitlines(), after.splitlines(), n=context_lines, lineterm=""))
+    # The first two lines are the file headers; after them a line is a hunk header or starts with its marker.
+    return "\n".join(line[1:] for line in lines[2:] if not line.startswith("@@"))
 
 
 def context_from_packet_files(files: list[dict], changed_paths, profile: str, request: str = "") -> RouteContext:
@@ -125,18 +125,57 @@ def context_from_packet_files(files: list[dict], changed_paths, profile: str, re
     return RouteContext(changes, tuple(changed_paths), profile, request)
 
 
+_HUNK = re.compile(r"@@ -\d+(?:,(\d+))? \+\d+(?:,(\d+))? @@")
+
+
+def _header_name(line: str) -> str | None:
+    name = line[4:].split("\t", 1)[0].strip()
+    if name == "/dev/null":
+        return None
+    return name[2:] if name[:2] in {"a/", "b/"} else name
+
+
+def _git_header_path(line: str) -> str | None:
+    """The new path of a `diff --git a/old b/new` line; None for a quoted or unusual one."""
+    rest = line[len("diff --git "):]
+    split = rest.rfind(" b/")
+    return rest[split + 3:] if rest.startswith("a/") and split > 0 else None
+
+
 def context_from_diff(diff: str, profile: str = "", request: str = "") -> RouteContext:
-    """A unified diff's paths and changed lines, as `git diff` writes them."""
+    """A unified diff's paths and changed lines, as `git diff` or `diff -u` write them.
+
+    File headers are read only outside a hunk; inside one, the counts in its `@@` line say how many
+    lines belong to it, so a changed line that starts with `--` or `++` stays content. A `diff --git`
+    entry without `---`/`+++` lines (a rename, an empty new file) takes its path from that line.
+    """
     texts: dict[str, list[str]] = {}
-    current = None
+    current, old_left, new_left, old_name = None, 0, 0, None
     for line in diff.splitlines():
-        if line.startswith("+++ ") or line.startswith("--- "):
-            name = line[4:].split("\t", 1)[0].strip()
-            if name != "/dev/null":
-                current = name[2:] if name[:2] in {"a/", "b/"} else name
+        if old_left > 0 or new_left > 0:
+            marker = line[:1] or " "  # a blank context line whose space was stripped
+            if marker == "\\":
+                continue  # "\ No newline at end of file"
+            if marker in {" ", "-", "+"}:
+                old_left -= marker != "+"
+                new_left -= marker != "-"
+                if current is not None:
+                    texts[current].append(line[1:])
+                continue
+            old_left = new_left = 0  # a short hunk: what follows is read as headers again
+        if line.startswith("diff --git "):
+            current, old_name = _git_header_path(line), None
+            if current is not None:
                 texts.setdefault(current, [])
-        elif current is not None and line[:1] in {"+", "-", " "} and not line.startswith(("+++", "---")):
-            texts[current].append(line[1:])
+        elif line.startswith("--- "):
+            old_name = _header_name(line)
+        elif line.startswith("+++ "):
+            current = _header_name(line) or old_name
+            if current is not None:
+                texts.setdefault(current, [])
+        elif (hunk := _HUNK.match(line)) is not None:
+            old_left = int(hunk.group(1) if hunk.group(1) is not None else 1)
+            new_left = int(hunk.group(2) if hunk.group(2) is not None else 1)
     return RouteContext(tuple(ChangedText(path, "\n".join(lines)) for path, lines in texts.items()),
                         tuple(texts), profile, request)
 

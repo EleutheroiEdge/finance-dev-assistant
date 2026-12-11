@@ -94,7 +94,8 @@ def stale_reasons(entry, base: KnowledgeBase) -> list[str]:
     until = parse_date((entry.meta.get("effective") or {}).get("until") or "")
     if until is not None and until <= base.as_of and entry.status != "superseded":
         reasons.append("effective_expired")
-    if any(row["code"] == "entry_official_source_missing" and row["entry"] == entry.id for row in base.issues):
+    if any(row["code"] == "entry_official_source_missing" and row["entry"] == entry.id
+           and row["pack"] == entry.pack for row in base.issues):
         reasons.append("official_source_missing")
     if entry.status == "draft":
         reasons.append("draft")
@@ -204,7 +205,8 @@ def run_knowledge(args, config) -> int:
     """Every action but `propose`: read-only, so no command audit."""
     action = args.knowledge_action
     if action == "validate":
-        base = _load(args, config, organisation_paths=args.paths or None)
+        # Paths on the command line start at the current folder; only knowledge.paths start at the configuration's.
+        base = _load(args, config, organisation_paths=[str(path.absolute()) for path in args.paths] or None)
         if not base.issues and not args.paths:
             router_for(base)  # the configuration's always-on list and budget are part of validation
         _emit({"valid": not base.issues, "as_of": base.as_of.isoformat(),
