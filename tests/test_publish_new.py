@@ -7,7 +7,8 @@ from pathlib import Path
 import pytest
 
 from finassist.errors import AssistantError
-from finassist.security import publish_new, write_private
+from finassist.platform_support import publish_new
+from finassist.security import write_private
 
 
 @pytest.fixture
@@ -45,7 +46,7 @@ def test_a_copy_that_fails_leaves_no_partial_output(tmp_path, no_hard_links, mon
         target_stream.write(b"da")
         raise OSError(errno.ENOSPC, "No space left on device")
 
-    monkeypatch.setattr("finassist.security.shutil.copyfileobj", broken)
+    monkeypatch.setattr("finassist.platform_support.shutil.copyfileobj", broken)
     with pytest.raises(OSError):
         publish_new(source, target, "output_exists")
     assert not target.exists()

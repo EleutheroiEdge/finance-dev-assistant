@@ -9,7 +9,8 @@ import sqlite3
 import tempfile
 
 from .errors import AssistantError
-from .security import digest, publish_new, regular_path
+from .platform_support import publish_new
+from .security import digest, regular_path
 
 SUPPORTED_EVIDENCE_SCHEMA = 2
 
