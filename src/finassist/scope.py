@@ -66,17 +66,21 @@ def _global_excludes(repo: Path) -> list[str]:
     configuration is used. Where Git names none, its own default place is used when a file is there.
 
     A repository that sets `core.excludesFile` itself keeps its own value, empty included: an option
-    on the command line would take precedence over it. Only an absolute path is passed, since status
+    on the command line would take precedence over it. That value is read the way status reads it,
+    from the repository's own, per-worktree and included configuration files. Only an absolute path is passed, since status
     runs in `repo` and would read a relative one there. A setting that cannot be read leaves status
     as strict as before.
     """
     git_path = find_tool("git")
     try:
-        local = subprocess.run([git_path, "-C", str(repo), "config", "--local", "--get", "core.excludesFile"],
+        # No scope flag: Git then reads every file the repository uses, includes and worktree files too,
+        # and the isolated environment has already turned the global and system files off.
+        local = subprocess.run([git_path, "-C", str(repo), "config", "--get", "core.excludesFile"],
                                capture_output=True, env=git_environment(), timeout=10, check=False)
         if local.returncode != 1:  # set here (0), or unreadable: leave it to the repository
             return []
-        done = subprocess.run([git_path, "config", "--global", "--type=path", "--null", "--get", "core.excludesFile"],
+        done = subprocess.run([git_path, "config", "--global", "--includes", "--type=path", "--null", "--get",
+                               "core.excludesFile"],
                               capture_output=True, env=_host_config_environment(), timeout=10, check=False)
         named = done.stdout.decode("utf-8").removesuffix("\0") if done.returncode == 0 else ""
     except (OSError, UnicodeError, subprocess.SubprocessError):

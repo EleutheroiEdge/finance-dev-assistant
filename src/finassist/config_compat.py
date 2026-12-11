@@ -175,9 +175,11 @@ def preview_config_migration(path: Path) -> ConfigMigration:
     after = canonical(normalized) + b"\n" if renamed else before
     # No values enter diff output until the document passes ordinary validation
     # and mandatory content screening; no network or provider action occurs.
-    check_text(before.decode())
+    # Both read as decode_config reads them, so a byte-order mark at the start is not screened as hidden text.
+    text_before, text_after = config_text(before), config_text(after)
+    check_text(text_before)
     load_config(path, content=after)
-    diff = "".join(difflib.unified_diff(before.decode().splitlines(keepends=True), after.decode().splitlines(keepends=True),
+    diff = "".join(difflib.unified_diff(text_before.splitlines(keepends=True), text_after.splitlines(keepends=True),
                                        fromfile="configuration (before)", tofile="configuration (after)"))
     return ConfigMigration(path, before, after, diff)
 
