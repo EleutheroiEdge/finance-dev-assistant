@@ -1,5 +1,5 @@
 {
-  "$id": "urn:finledgerpoli:schema:config:6",
+  "$id": "urn:finledgerpoli:schema:config:7",
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "additionalProperties": false,
   "allOf": [
@@ -24,6 +24,28 @@
         },
         "required": [
           "model"
+        ]
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "thinking_level": {
+            "minLength": 1
+          }
+        },
+        "required": [
+          "thinking_level"
+        ]
+      },
+      "then": {
+        "properties": {
+          "provider": {
+            "const": "google"
+          }
+        },
+        "required": [
+          "provider"
         ]
       }
     }

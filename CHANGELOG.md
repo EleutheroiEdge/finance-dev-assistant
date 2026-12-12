@@ -91,6 +91,10 @@ All notable changes to finledgerpoli are documented here, following [Keep a Chan
 
 ### Changed
 
+- **The schemas refuse `thinking_level` with a provider other than `google`.** Only the CLI refused
+  it before, with `invalid_thinking_level`; now an editor reports it too. The schema identifiers move:
+  the configuration schema to `config:7`, the gate policy schema to `gate-policy:21` and the CI policy
+  schema, which refers to the configuration schema, to `ci-policy:7`.
 - **A checkout owned by another user.** Git refuses a repository whose folder another user owns, as
   in many dev containers. Since every Git call runs with the global configuration off, your own
   `safe.directory` was never seen, and the result was `git_read_failed`. Now, when Git names the
