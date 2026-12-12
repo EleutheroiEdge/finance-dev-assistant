@@ -25,7 +25,7 @@
   {
    "title": "eCFR 26 CFR 1.6045A-1",
    "url": "https://www.ecfr.gov/current/title-26/section-1.6045A-1",
-   "retrieved": "2026-12-10"
+   "retrieved": "2026-12-12"
   }
  ],
  "jurisdiction": "US-federal",
@@ -40,6 +40,7 @@
    "1099-b",
    "1099b",
    "1099-da",
+   "1099da",
    "covered security",
    "noncovered",
    "cost basis reporting",
@@ -47,9 +48,9 @@
    "gross proceeds"
   ],
   "paths": [
-   "**/*1099b*",
-   "**/*1099_b*",
-   "**/*1099-b*"
+   "*[/_-]1099b*",
+   "*[/_-]1099_b*",
+   "*[/_-]1099-b*"
   ],
   "identifiers": [
    "form_1099b",
@@ -69,8 +70,8 @@
  "review_by": "2027-12-10",
  "status": "verified",
  "verified": {
-  "against": "US Code text via the LII mirror as of 2026-12-10; eCFR as of 2026-12-11 for 26 CFR 1.6045-1 (not an official legal edition); IRS Instructions for Form 1099-DA (2026) as of 2026-12-11",
-  "on": "2026-12-11"
+  "against": "US Code text via the LII mirror as of 2026-12-10; eCFR (not an official legal edition) as of 2026-12-11 for 26 CFR 1.6045-1 and 2026-12-12 for 1.6045A-1; IRS Instructions for Form 1099-DA (2026) as of 2026-12-11",
+  "on": "2026-12-12"
  },
  "related": [
   "us.treas-reg.1-1012-1-lot-identification",
@@ -93,7 +94,10 @@ January 1, 2013 or later dates set by Treasury. The statute names digital assets
 account on or after January 1, 2026 (for cash, stored-value cards, other digital assets or other property or
 services), and paragraphs (H) and (K) use the same date for digital asset options and other digital asset
 contracts. A security
-transferred into an account stays covered only if a transfer statement under section 6045A accompanies it. For
+transferred into an account stays covered only if a transfer statement under section 6045A accompanies it. No
+transfer statement is required for a specified security whose sale is reportable as a digital asset (26 CFR
+1.6045A-1(a)(1)(vi)), so basis for a digital asset moved in from another broker or a wallet does not arrive
+that way. For
 basis, the broker uses first-in first-out unless the customer adequately identifies the lots (or, for
 average-basis stock, the account's average-basis method), and it applies the wash-sale rule only to identical
 securities bought and sold in the same account. Options granted or acquired on or after January 1, 2013 have
@@ -115,6 +119,9 @@ contracts, assets cleared on a limited-access regulated network, and money marke
 - Digital assets need their own covered-status rule (acquisition in a custodial broker account on or after
   2026-01-01, not the statute's 2023 date) and their own form: code that routes them through 1099-B logic is wrong outside the
   listed exceptions.
+- A digital asset transferred into an account must not be assumed to come with a transfer statement: none is
+  required for it. Its basis and acquisition date need a documented source, or the lot stays without broker
+  basis; they must not be filled from the transfer-day price.
 
 ## Cases
 - See the worked case on a transfer without a transfer statement.

@@ -10,7 +10,7 @@
   {
    "title": "eCFR 26 CFR 1.6045A-1",
    "url": "https://www.ecfr.gov/current/title-26/section-1.6045A-1",
-   "retrieved": "2026-12-10"
+   "retrieved": "2026-12-12"
   }
  ],
  "jurisdiction": "US-federal",
@@ -42,8 +42,8 @@
  "review_by": "2027-12-10",
  "status": "verified",
  "verified": {
-  "against": "eCFR as of 2026-12-10 (not an official legal edition)",
-  "on": "2026-12-10"
+  "against": "eCFR as of 2026-12-10, and as of 2026-12-12 for paragraphs (a)(1)(vi) and (a)(3) (not an official legal edition)",
+  "on": "2026-12-12"
  },
  "related": [
   "us.irc.6045-basis-reporting",
@@ -60,7 +60,9 @@ includes the total adjusted basis, the original acquisition date and any wash-sa
 separately for each acquisition date and price. If a statement is missing or incomplete, the receiving broker
 must request it (once); if it still does not arrive complete, the broker may treat the security as noncovered when
 it is later sold or transferred. Corrections are due within 15 days of learning new information (not required
-after 18 months).
+after 18 months). No transfer statement is required for a specified security whose sale is reportable as a
+digital asset under the coordination rules of 26 CFR 1.6045-1(c)(8) (paragraph (a)(1)(vi)); a transferor that
+chooses to send one for a tokenized security is not penalized under section 6722 for errors in it.
 
 ## What a reviewer checks
 - Incoming transfers must keep per-lot basis, acquisition dates and wash-sale holding-period adjustments, not a
@@ -68,6 +70,8 @@ after 18 months).
 - A position received without a complete statement must be marked noncovered, not given a zero or today's-price
   basis.
 - Outgoing transfers must produce the statement within 15 days of settlement.
+- Digital-asset transfers are outside this rule: code must not wait for, or require, a transfer statement for
+  them.
 
 ## Cases
 - See the worked case on a transfer without a transfer statement.

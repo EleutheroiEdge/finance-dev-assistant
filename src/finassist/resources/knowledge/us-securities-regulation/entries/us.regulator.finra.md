@@ -11,6 +11,11 @@
    "title": "FINRA: About FINRA",
    "url": "https://www.finra.org/about",
    "retrieved": "2026-12-10"
+  },
+  {
+   "title": "SEC Release 34-56208, SR-NYSE-2007-48, 72 FR 45077 (Aug. 10, 2007): consolidation of NASD and NYSE member regulation",
+   "url": "https://www.govinfo.gov/content/pkg/FR-2007-08-10/html/E7-15619.htm",
+   "retrieved": "2026-12-12"
   }
  ],
  "jurisdiction": "US-federal",
@@ -39,8 +44,8 @@
  "review_by": "2027-12-10",
  "status": "verified",
  "verified": {
-  "against": "FINRA web page as of 2026-12-10",
-  "on": "2026-12-10"
+  "against": "FINRA web page as of 2026-12-10; Federal Register via govinfo as of 2026-12-12",
+  "on": "2026-12-12"
  },
  "related": [
   "us.regulator.sec",
@@ -55,7 +60,9 @@
 FINRA is a private, not-for-profit self-regulatory organization that writes and enforces rules for its member
 broker-dealers and their registered representatives, examines firms, and administers qualification exams. It is
 registered with the SEC and works under SEC supervision; it is not a government agency and is funded by its
-members.
+members. It took its present form in 2007: NASD was renamed the Financial Industry Regulatory Authority when the
+member firm regulatory functions of NASD and NYSE Regulation were consolidated, which the SEC records as
+occurring on July 30, 2007.
 
 ## What a reviewer checks
 - FINRA rules bind member firms and their associated persons, not investment advisers acting only as advisers.

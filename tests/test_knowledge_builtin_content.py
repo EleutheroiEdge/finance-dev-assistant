@@ -15,7 +15,7 @@ from finassist.knowledge_layers import load_knowledge
 from finassist.knowledge_router import ChangedText, RouteContext, router_for
 from finassist.knowledge_settings import knowledge_settings
 
-AS_OF = "2026-12-11"
+AS_OF = "2026-12-12"
 RESOURCES = Path(__file__).resolve().parent.parent / "src" / "finassist" / "resources"
 PACKS = ("us-securities-regulation", "us-investment-advisers", "us-investment-companies", "us-sro-trading",
          "us-tax-investments", "us-estate-planning")
@@ -74,7 +74,7 @@ def test_verified_entries_say_what_they_were_checked_against(base):
     for entry in entries:
         if entry.status == "verified":
             assert entry.meta["verified"]["against"] and entry.meta["verified"]["on"] <= AS_OF, entry.id
-    assert sum(entry.status == "verified" for entry in entries) >= 0.9 * len(entries)
+    assert [entry.id for entry in entries if entry.status != "verified"] == []
 
 
 THEMES = [
@@ -114,6 +114,8 @@ THEMES = [
      "us.finra.2360-options"),
     ("src/muni/pricing.py", "# fair dealing on municipal trades\nprice = muni_trade.prevailing + markup\n",
      "us.msrb.g-17-fair-dealing"),
+    ("src/options/symbols.py", "# options clearing corporation and listed options\nseries = option_series(occ_symbol)\n",
+     "us.regulator.options-exchanges-occ"),
 ]
 
 
@@ -139,25 +141,62 @@ def test_year_figures_follow_the_as_of_date(base, path, text, stem):
     assert f"{stem}.2027" in ids and f"{stem}.2026" not in ids
 
 
-@pytest.mark.parametrize("path", ["src/ui/theme.py", "src/warmdata/loader.py", "src/forms/layout.py",
-                                  "src/payments/beneficiary.py"])
+UNRELATED = "def set_colour(button):\n    button.colour = 'blue'\n"
+
+
+@pytest.mark.parametrize("path", [
+    "src/ui/theme.py", "src/forms/layout.py",
+    "src/payments/beneficiary.py",  # a payment beneficiary is not an inherited account
+    "src/warmdata/loader.py", "tools/rmdir.py", "src/rmdata/store.py",  # "rmd" inside another word
+    "src/bank/required_minimum_balance.py",  # a required minimum that is not a distribution
+    "src/garage/carwash_sales.py", "src/ui/slot_selection.py", "src/flight/pilot_relief.py",
+    "src/parser/syntax_lot.py", "src/parser/syntaxlot.py", "src/ids/a1099b.py", "src/family/disinherited_ira.py",
+])
 def test_an_unrelated_change_selects_no_content_entry(base, path):
-    # A path glob weighs 3 on its own, so it must not match inside unrelated names ("warmdata" holds "rmd",
-    # and a payment beneficiary is not an inherited account).
-    chosen = _select(base, path, "def set_colour(button):\n    button.colour = 'blue'\n")
+    # A path glob weighs 3 on its own, so it must not match a word inside an unrelated name.
+    chosen = _select(base, path, UNRELATED)
     assert [key for key in chosen if base.entries[key].pack in PACKS] == []
+
+
+@pytest.mark.parametrize("path,expected", [
+    ("src/tax/wash_sale_rules.py", "us.irc.1091-wash-sales"),
+    ("src/tax/us-wash-sale.py", "us.irc.1091-wash-sales"),
+    ("lib/washsale/core.py", "us.irc.1091-wash-sales"),
+    ("src/lots/tax_lot.py", "us.treas-reg.1-1012-1-lot-identification"),
+    ("src/lots/taxlot_picker.py", "us.treas-reg.1-1012-1-lot-identification"),
+    ("src/trade/lot_selection.py", "us.treas-reg.1-1012-1-lot-identification"),
+    ("src/trade/hifo_lot_relief.py", "us.treas-reg.1-1012-1-lot-identification"),
+    ("src/retirement/rmd.py", "us.irc.401a9-required-minimum-distributions"),
+    ("src/plan/client_rmd_rules.py", "us.irc.401a9-required-minimum-distributions"),
+    ("src/rmd/schedule.py", "us.irc.401a9-required-minimum-distributions"),
+    ("src/plan/required_minimum_distribution.py", "us.irc.401a9-required-minimum-distributions"),
+    ("src/estate/inherited_ira.py", "us.irc.401a9-inherited-accounts-10-year-rule"),
+    ("src/estate/inherited_retirement_account.py", "us.irc.401a9-inherited-accounts-10-year-rule"),
+    ("src/reporting/form_1099b.py", "us.irc.6045-basis-reporting"),
+    ("src/reporting/1099_b_export.py", "us.irc.6045-basis-reporting"),
+    ("src/reporting/irs-1099-b.py", "us.irc.6045-basis-reporting"),
+])
+def test_a_path_glob_selects_its_entry_on_the_path_alone(base, path, expected):
+    assert expected in _select(base, path, UNRELATED)
+
+
+def test_every_path_glob_starts_its_word_at_a_name_boundary(base):
+    # "*word*" matches inside any name. A word follows "/", a boundary class such as "[/_-]", or the start.
+    loose = [(entry.id, glob) for entry in _content_entries(base).values()
+             for glob in entry.meta["triggers"]["paths"] if re.search(r"\*[A-Za-z0-9]", glob)]
+    assert loose == []
+
+
+def test_the_form_name_without_a_hyphen_counts_as_a_keyword(base):
+    # "1099da" is one word, so the keyword "1099-da" does not match it; with "gross proceeds" it reaches min_score.
+    text = "# 1099da: report gross proceeds per sale\ntotal = add(rows)\n"
+    assert "us.irc.6045-basis-reporting" in _select(base, "src/export/sheet.py", text)
 
 
 def test_one_stray_keyword_in_a_comment_selects_nothing(base):
     text = "# unlike a wash sale, this only trims whitespace\ndef trim(value):\n    return value.strip()\n"
     chosen = _select(base, "src/util/strings.py", text)
     assert [key for key in chosen if base.entries[key].pack in PACKS] == []
-
-
-def test_the_draft_entry_is_used_only_with_include_drafts(base):
-    text = "# options clearing corporation and listed options\nseries = option_series(occ_symbol)\n"
-    assert "us.regulator.options-exchanges-occ" not in _select(base, "src/options/symbols.py", text)
-    assert "us.regulator.options-exchanges-occ" in _select(base, "src/options/symbols.py", text, include_drafts=True)
 
 
 def test_theme_selection_is_deterministic_and_within_budget(base):
