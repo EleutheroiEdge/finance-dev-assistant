@@ -21,7 +21,7 @@ import unicodedata
 
 from .code_text import (MIN_SECRET_LENGTH, code_text, in_block_scalar, is_expansion, is_placeholder, is_shell,
                         is_yaml, looks_like_nested_key, yaml_block_scalars)
-from .errors import AssistantError
+from .errors import AssistantError, linked_path
 from .hidden_text import Waiting, check_hidden, check_hidden_document, hidden
 from .markdown_python import is_markdown_path, screen_markdown_python
 from .occurrence_identity import active_allowance, allowance_in_effect
@@ -386,7 +386,6 @@ def check_model_path(path: str, *, fixture_roots: tuple[str, ...] = (), source_o
     check_path(path, fixture_roots=fixture_roots, source_only=source_only, text_suffixes=text_suffixes)
     _check_model_private(path)
     return path
-
 
 
 def check_private_name(path: str) -> None:
@@ -956,17 +955,10 @@ def regular_path(path: Path) -> Path:
             sys.platform == "darwin" and len(item.parts) == 2 and item.name in {"var", "tmp", "etc"}
             and canonical_system_path(item) != item
         ):
-            raise _linked(item, "symbolic_link", levels_above)
+            raise linked_path(item, "symbolic_link", levels_above)
         if attributes & stat.FILE_ATTRIBUTE_REPARSE_POINT and not item.is_symlink():
-            raise _linked(item, "junction_or_reparse_point", levels_above)
+            raise linked_path(item, "junction_or_reparse_point", levels_above)
     return canonical_system_path(path)
-
-
-def _linked(item: Path, link_type: str, levels_above: int) -> AssistantError:
-    """linked_path, saying what kind of link and how many folders above the named path; the path itself only locally."""
-    error = AssistantError("linked_path", {"link_type": link_type, "levels_above": levels_above})
-    error.local_details["linked_path"] = str(item)
-    return error
 
 
 def write_private(path: Path, data: bytes, *, replace: bool = False) -> None:
