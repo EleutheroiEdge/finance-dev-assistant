@@ -20,12 +20,18 @@ from test_providers_review import envelope, model_config, response
 
 @pytest.fixture
 def gate_bundle(repository, tmp_path, monkeypatch):
+    return make_gate_bundle(repository, tmp_path, monkeypatch)
+
+
+def make_gate_bundle(repository, tmp_path, monkeypatch, **changes):
+    """A reviewed packet, its report and one passing check receipt; `changes` adjust the configuration."""
     repo, base, head = repository
     config = replace(
         model_config(),
         recipes={"unit": ["python", "-m", "pytest"], "cash": ["python", "check_cash.py"]},
         required_recipes=("unit",),
         runner_image="sha256:" + "a" * 64,
+        **changes,
     )
     packet = build_packet(repo, base, head, config)
     value = response(packet)
@@ -39,6 +45,7 @@ def gate_bundle(repository, tmp_path, monkeypatch):
         network_approved=True,
         approved_packet_hash=packet["packet_hash"],
         transport=httpx.MockTransport(lambda _: httpx.Response(200, json=envelope(json.dumps(value)))),
+        repo=repo,
     )
     snapshot = {
         "head": head,

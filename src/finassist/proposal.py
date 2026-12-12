@@ -36,6 +36,7 @@ def propose(
     approved_packet_hash: str,
     transport=None,
     token_guard=None,
+    repo: Path | None = None,
 ) -> dict:
     system = knowledge_instructions(config.instructions(), packet) + (
         "\nPropose the smallest corrective unified Git patch for concrete defects. "
@@ -53,6 +54,7 @@ def propose(
         approved_packet_hash=approved_packet_hash,
         transport=transport,
         token_guard=token_guard,
+        repo=repo,
     )
     try:
         artifact = reply_json(result.text)

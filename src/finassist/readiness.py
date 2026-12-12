@@ -14,7 +14,7 @@ from .workflow_state import abandoned_workflows, unfinished_workflows
 
 def verify_gate(
     packet: dict, review: dict, checks: list[dict], config: Config, head: str, state: Path,
-    *, additional_recipes: tuple[str, ...] = (),
+    *, additional_recipes: tuple[str, ...] = (), repo: Path | None = None,
 ) -> dict:
     config.validate()
     verify_packet(packet, config)
@@ -176,8 +176,12 @@ def verify_gate(
     closed = sum(fresh({"recorded_at": run["reconciled_at"]}) for run in reconciled)
     dropped = sum(fresh({"recorded_at": instant}) for instant in abandoned.values())
     warnings = [{"code": "reconciled_operation", "closed_runs": closed, "abandoned_workflows": dropped}]
+    from .knowledge_review import knowledge_drift
+
+    drift = knowledge_drift(packet, config, repo)  # information only: packs may change after a review
     return {
         **({"warnings": warnings} if closed or dropped else {}),
+        **({"knowledge_sources": drift} if drift is not None else {}),
         "status": "blocked" if blockers else "eligible-for-human-review",
         "head": head,
         "blocking_reasons": sorted(blockers),

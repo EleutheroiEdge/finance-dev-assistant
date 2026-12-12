@@ -191,6 +191,7 @@ def execute(args, config: Config | None = None) -> int:
             network_approved=args.allow_network,
             approved_packet_hash=args.approve_packet,
             token_guard=config_token_guard(config, args.repo),
+            repo=args.repo,
         )
         if args.command == "review" and config.provider == "offline":
             with Ledger(audit_directory(args) / "audit.sqlite") as ledger:
@@ -437,7 +438,7 @@ def execute(args, config: Config | None = None) -> int:
         if args.workflow_plan:
             report = verify_workflow_gate(_read_json(args.workflow_plan), *evidence, args.repo)
         else:
-            report = verify_gate(*evidence)
+            report = verify_gate(*evidence, repo=args.repo)
         if resolve(args.repo, "HEAD") != head:
             raise AssistantError("readiness_head_changed")
         if dirty_before or worktree_changes(args.repo):

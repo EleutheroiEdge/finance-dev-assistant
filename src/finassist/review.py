@@ -130,10 +130,16 @@ def call_model(
     transport=None,
     policy_approval: PolicyRequestApproval | None = None,
     token_guard=None,
+    repo: Path | None = None,
 ):
     waiting = Waiting()  # Hidden characters are refused after every other check, and before any spend is reserved.
     verify_packet(packet, config, waiting=waiting)
     config.validate()
+    if "knowledge" in packet:
+        from .knowledge_review import require_knowledge_sources
+
+        # What is sent is what the packs hold, at the layers and revision the packet records.
+        require_knowledge_sources(packet["knowledge"], config, repo=repo, base=packet["base"])
     listed = config.forbidden_token_rules
     if listed and (token_guard is None
                    or any(token_guard.rules.get(name) != value for name, value in listed.items())):
@@ -273,6 +279,7 @@ def review_packet(
     approved_packet_hash: str | None = None,
     transport=None,
     token_guard=None,
+    repo: Path | None = None,
 ) -> dict:
     waiting = Waiting()
     verify_packet(packet, config, waiting=waiting)
@@ -312,6 +319,7 @@ def review_packet(
         approved_packet_hash=approved_packet_hash,
         transport=transport,
         token_guard=token_guard,
+        repo=repo,
     )
     try:
         data = reply_json(result.text)
