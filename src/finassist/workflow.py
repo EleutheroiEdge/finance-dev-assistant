@@ -287,7 +287,7 @@ def verify_workflow_gate(
         }
     report = verify_gate(
         packet, review, checks, config, head, state,
-        additional_recipes=tuple(preflight["required_recipes"]),
+        additional_recipes=tuple(preflight["required_recipes"]), repo=repo,
     )
     provided = {item["receipt"].get("recipe") for item in checks}
     missing = [

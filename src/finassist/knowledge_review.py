@@ -109,6 +109,73 @@ def verify_knowledge(block: dict, config, waiting) -> None:
     waiting.check(text)
 
 
+def _entry_texts(block: dict) -> list[str]:
+    """The rendered text of each entry, in order: the inner text cut at the recorded lengths.
+
+    Only for a block `verify_knowledge` accepted, whose lengths and separators agree."""
+    begin, end = boundaries(block["boundary"])
+    inner = block["text"][len(begin) + 1:len(block["text"]) - len(end) - 1]
+    texts, position = [], 0
+    for item in block["entries"]:
+        texts.append(inner[position:position + item["chars"]])
+        position += item["chars"] + 2
+    return texts
+
+
+def knowledge_sources(block: dict, config, *, repo: Path | None, base: str) -> dict:
+    """Each entry of a verified knowledge block against the packs as they are now.
+
+    `changed`: entries whose pack holds a different hash or text, or no longer holds them, by id.
+    `unavailable`: layers this run cannot read, so their entries were not compared. The repository
+    layer is read at `base`, the trusted revision the packet was planned from.
+    """
+    from .knowledge_layers import load_knowledge
+    from .knowledge_router import render_entry
+
+    settings = settings_of(config)
+    layers = {item["layer"] for item in block["entries"]}
+    unavailable = sorted({"repository"} & layers) if repo is None or not settings.repository_path else []
+    knowledge = load_knowledge(settings, config_directory=config_directory(config),
+                               repo=None if unavailable else repo, revision=base,
+                               extra_patterns=config.extra_sensitive_patterns)
+    packs = {(pack.layer, pack.id): pack for pack in knowledge.packs}
+    changed = []
+    for item, text in zip(block["entries"], _entry_texts(block), strict=True):
+        if item["layer"] in unavailable:
+            continue
+        pack = packs.get((item["layer"], item["pack"]))
+        entry = next((entry for entry in pack.entries if entry.id == item["id"]), None) if pack else None
+        if entry is None or entry.sha256 != item["sha256"] or render_entry(entry, pack.version) != text:
+            changed.append(item["id"])
+    return {"compared": len(block["entries"]) - sum(item["layer"] in unavailable for item in block["entries"]),
+            "changed": changed, "unavailable": unavailable}
+
+
+def require_knowledge_sources(block: dict, config, *, repo: Path | None, base: str) -> None:
+    """Before a packet is sent: every entry is exactly what its pack holds, so a hand-made packet cannot carry
+    text no pack contains. A pack that cannot be read refuses too; nothing is sent unchecked."""
+    found = knowledge_sources(block, config, repo=repo, base=base)
+    if found["unavailable"]:
+        raise AssistantError("packet_knowledge_source_unavailable", {"layers": found["unavailable"]})
+    if found["changed"]:
+        # A count in public: an organisation entry id can name house conventions, and a gate log may be
+        # published. The ids are for the person at this machine.
+        error = AssistantError("packet_knowledge_changed", {"count": len(found["changed"])})
+        error.local_details = {"entries": found["changed"]}
+        raise error
+
+
+def knowledge_drift(packet: dict, config, repo: Path | None) -> dict | None:
+    """For a past packet: the same comparison, as information. Packs change with their yearly update and with
+    an engine upgrade, so drift never blocks; the packet hash still binds what was reviewed."""
+    if "knowledge" not in packet:
+        return None
+    try:
+        return knowledge_sources(packet["knowledge"], config, repo=repo, base=packet["base"])
+    except AssistantError as error:
+        return {"compared": 0, "changed": [], "unavailable": [], "error": error.code}
+
+
 def _lengths_match(inner: str, entries: list[dict]) -> bool:
     """The text between the boundary lines is exactly the entries, each `chars` long, joined by a blank line."""
     position = 0

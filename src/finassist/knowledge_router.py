@@ -253,8 +253,10 @@ class KeywordRouter:
         self.rendered = {entry.id: render_entry(entry, base.pack(entry.pack, entry.layer).version)
                          for entry in base.active()}
         # The budget counts characters, as the trace and the packet check do. The packet room counts the
-        # bytes an entry adds to the encoded packet: its JSON-escaped text and the blank line before it, so
-        # a character outside ASCII costs 6 or 12 bytes there.
+        # bytes an entry adds to the encoded packet, where a character outside ASCII takes 6 or 12 bytes:
+        # canonical(text) is the escaped text and its 2 quotes, and the blank line before an entry is 4
+        # escaped bytes, so an entry costs len(canonical(text)) - 2 + 4. The first entry has no blank line
+        # before it; counting one anyway is harmless.
         self.room_bytes = room_bytes
         self.cost = {key: len(canonical(text)) + 2 for key, text in self.rendered.items()}
         self.always = self._always()
@@ -306,15 +308,18 @@ class KeywordRouter:
         # Two passes: repository entries, which the reviewed repository controls, only take the room the
         # built-in and organisation entries leave, however well they match.
         triggered.sort(key=lambda row: (row[0].layer == "repository", -row[1], row[0].rank, row[0].id))
-        chosen, skipped, room, prefix_broken = [], [], self.budget, False
+        chosen, skipped, room, prefix_broken, broken_reason = [], [], self.budget, False, ""
         room_bytes = self.room_bytes
         for entry, score, reasons, always in ordered + triggered:
             text, cost = self.rendered[entry.id], self.cost[entry.id]
             over_bytes = room_bytes is not None and cost > room_bytes
             # The always-on block is a fixed prefix: once one of it does not fit, nothing after it is added.
             if len(text) > room or over_bytes or prefix_broken:
-                prefix_broken = prefix_broken or always
-                reason = "over packet room" if over_bytes and len(text) <= room else "over budget"
+                if prefix_broken:
+                    reason = broken_reason  # skipped because the always-on prefix broke, for that reason
+                else:
+                    reason = "over packet room" if over_bytes and len(text) <= room else "over budget"
+                    prefix_broken, broken_reason = always, reason
                 skipped.append({"id": entry.id, "reason": reason})
                 continue
             room -= len(text)

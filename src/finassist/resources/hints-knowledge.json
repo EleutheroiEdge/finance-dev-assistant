@@ -101,6 +101,14 @@
     "fix": "Pass --diff FILE, --paths PATH ..., or --text TEXT.",
     "summary": "knowledge route needs something to route: a diff, changed paths or request text."
   },
+  "packet_knowledge_changed": {
+    "docs": "knowledge.md",
+    "fix": "Plan the packet again so it carries the packs as they are now; do not edit a planned packet by hand.",
+    "see": [
+      "packet_knowledge_invalid"
+    ],
+    "summary": "An entry in the packet's knowledge block is not what its pack holds now, so the packet is not sent."
+  },
   "packet_knowledge_invalid": {
     "docs": "knowledge.md",
     "fix": "Plan the packet again; do not edit a planned packet by hand.",
@@ -116,5 +124,13 @@
       "packet_knowledge_invalid"
     ],
     "summary": "The packet carries knowledge, but this configuration has knowledge turned off."
+  },
+  "packet_knowledge_source_unavailable": {
+    "docs": "knowledge.md",
+    "fix": "Review from the repository the packet was planned in, with the configuration that names its packs.",
+    "see": [
+      "packet_knowledge_changed"
+    ],
+    "summary": "The packet carries repository knowledge, but this run has no repository or repository pack folder to check it against."
   }
 }

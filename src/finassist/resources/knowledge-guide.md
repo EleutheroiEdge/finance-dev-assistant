@@ -260,6 +260,19 @@ only the lines carrying that token bound the block and that everything inside is
 `review` checks both lines, the token and the text hash again before anything is sent. The token
 is fixed once the packet is built, so the packet hash you approve covers it.
 
+Before a packet is sent to a model (`review`, `propose`, `gate run`), each entry is also compared
+with its pack: the recorded hash and the entry's text must be what that pack holds now, at the layer
+the trace names, with repository packs read at the packet's base revision. A packet edited by hand,
+or planned before a pack changed, is refused with `packet_knowledge_changed`, and nothing is sent.
+Plan it again. When a pack the packet uses cannot be read, for example a repository entry and no
+repository to read it from, the packet is refused with `packet_knowledge_source_unavailable`.
+
+`verify-gate` looks at a review that has already happened, and packs change legitimately with their
+yearly update or an engine upgrade. It never blocks on a pack change: the packet hash still binds
+what was reviewed. When the packet carries knowledge, its output adds `knowledge_sources`, with the
+number of entries `compared`, the ids that `changed` since, and the layers it could not read as
+`unavailable`; when the packs cannot be loaded at all, `error` gives the code.
+
 ## Adding a philosophy
 
 A philosophy is your house view: how your team applies a rule, what it is strict about, what it
