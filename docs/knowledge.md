@@ -261,20 +261,26 @@ only the lines carrying that token bound the block and that everything inside is
 is fixed once the packet is built, so the packet hash you approve covers it.
 
 Before a packet is sent to a model (`review`, `propose`, `gate run`), each entry is also compared
-with its pack: the recorded hash and the entry's text must be what that pack holds now, at the layer
-the trace names, with repository packs read at the packet's base revision. An entry you have since
-disabled, or replaced from another layer, no longer counts as held. A packet edited by hand, or
-planned before a pack or these settings changed, is refused with `packet_knowledge_changed`, and
-nothing is sent.
-Plan it again. When a pack the packet uses cannot be read, for example a repository entry and no
-repository to read it from, the packet is refused with `packet_knowledge_source_unavailable`.
+with the entry this configuration uses for its id now. It must come from the same layer and pack,
+with the recorded hash and the same text, and still be eligible: not disabled, not replaced from
+another layer, not a draft unless `include_drafts` is on, and in effect on the run date.
+Repository packs are read at the packet's base revision. A packet edited by hand, or planned
+before a pack, these settings or an entry's dates moved on, is refused with
+`packet_knowledge_changed`, and nothing is sent. The error gives a count, not the ids. Plan the
+packet again. A packet with a repository entry is refused with
+`packet_knowledge_source_unavailable` when the run has no repository, or no
+`knowledge.repository_path`, to read it from. A missing organisation folder is
+`knowledge_pack_unavailable`, as everywhere else.
 
-`verify-gate` looks at a review that has already happened, and packs change legitimately with their
-yearly update or an engine upgrade. It never blocks on a pack change: the packet hash still binds
-what was reviewed. When the packet carries knowledge, its output adds `knowledge_sources`, with the
-number of entries `compared`, the ids that `changed` since (disabled and replaced entries
-included), and the layers it could not read as
-`unavailable`; when the packs cannot be loaded at all, `error` gives the code.
+`verify-gate` looks at a review that has already happened, and packs change legitimately: with
+their yearly update, or with the built-in packs of a newer release. It never blocks on such a
+change: the packet hash still binds what was reviewed. When the packet carries knowledge, its
+output adds `knowledge_sources`, with the number of entries `compared`, the ids that `changed`
+since (the same comparison, so an entry that has expired or been disabled counts), and the layers
+it could not read as `unavailable`; when the packs cannot be loaded at all, `error` gives the
+code. The ids are ones the review report already records. The packet's own checks still apply: a
+packet is refused when knowledge is now turned off, its budget is above the configured one, or
+the selection rule has changed.
 
 ## Adding a philosophy
 

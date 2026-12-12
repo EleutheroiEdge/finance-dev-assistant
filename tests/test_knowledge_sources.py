@@ -56,8 +56,7 @@ def test_entry_text_edited_inside_the_packet_is_refused_before_anything_is_sent(
     with pytest.raises(AssistantError) as caught:
         _send(forged, config, tmp_path / "forged", monkeypatch)
     assert caught.value.code == "packet_knowledge_changed"
-    assert caught.value.public_details == {"count": 1}
-    assert caught.value.local_details == {"entries": ["acme.cash.deposits"]}
+    assert caught.value.public_details == {"count": 1} and not caught.value.local_details
 
 
 def test_a_pack_changed_after_planning_refuses_the_send(repository, tmp_path, monkeypatch):
@@ -78,7 +77,25 @@ def test_an_entry_disabled_after_planning_refuses_the_send(repository, tmp_path,
     with pytest.raises(AssistantError) as caught:
         _send(packet, disabled, tmp_path, monkeypatch)
     assert caught.value.code == "packet_knowledge_changed"
-    assert caught.value.local_details == {"entries": ["acme.cash.deposits"]}
+
+
+@pytest.mark.parametrize("entry,planned,sending", [
+    (dict(status="draft", verified=None), {"include_drafts": True}, {}),
+    (dict(effective={"from": "2000-01-01", "until": "2999-01-01"}), {}, {"as_of": "2999-06-01"}),
+])
+def test_an_entry_no_longer_eligible_refuses_the_send(repository, tmp_path, monkeypatch, entry, planned, sending):
+    """A draft once drafts are off, and an entry that went out of effect between planning and sending."""
+    from finassist.knowledge_review import knowledge_drift
+
+    repo, base, head = repository
+    config = model_config(configured(tmp_path, [cash_rule(**entry)], **planned))
+    packet = build_packet(repo, base, head, config)
+    assert knowledge_drift(packet, config, repo)["changed"] == []
+    later = model_config(configured(tmp_path, [cash_rule(**entry)], **sending))
+    with pytest.raises(AssistantError) as caught:
+        _send(packet, later, tmp_path, monkeypatch)
+    assert caught.value.code == "packet_knowledge_changed"
+    assert knowledge_drift(packet, later, repo)["changed"] == ["acme.cash.deposits"]
 
 
 def test_an_entry_replaced_by_another_layer_after_planning_refuses_the_send(repository, tmp_path, monkeypatch):
@@ -129,6 +146,46 @@ def test_a_repository_entry_without_a_repository_is_refused_before_anything_is_s
     assert caught.value.public_details == {"layers": ["repository"]}
     sent, _report = _send(packet, config, tmp_path / "with", monkeypatch, repo=repo)
     assert len(sent) == 1
+
+
+def test_the_command_line_review_and_propose_read_repository_packs_from_their_repository(
+        repository, tmp_path, monkeypatch, capsys):
+    from finassist.cli import main
+    from finassist.config import save_config
+    from finassist.proposal import propose
+
+    repo, config, packet = _repository_packet(repository)
+    monkeypatch.setenv("OPENAI_API_KEY", "fictional")
+    reply = envelope(json.dumps(finding(packet)))
+    monkeypatch.setattr(httpx, "HTTPTransport",
+                        lambda **_: httpx.MockTransport(lambda _: httpx.Response(200, json=reply)))
+    config_path, packet_path = tmp_path / "finassist.json", tmp_path / "packet.json"
+    save_config(config_path, config)
+    packet_path.write_text(json.dumps(packet), encoding="utf-8")
+    arguments = ["--config", str(config_path), "--audit-dir", str(tmp_path / "state"), "review", "--repo", str(repo),
+                 "--packet", str(packet_path), "--approve-packet", packet["packet_hash"], "--allow-network",
+                 "--output", str(tmp_path / "report.json")]
+    assert main(arguments) == 0
+    assert json.loads((tmp_path / "report.json").read_text(encoding="utf-8"))["knowledge"]["entries"][0]["layer"] == \
+        "repository"
+    capsys.readouterr()
+    # propose hands its repository on too: without one the same packet is refused, with one the call is made.
+    calls = []
+
+    def handler(request):
+        calls.append(request)
+        return httpx.Response(200, json=envelope("{}"))
+
+    def proposal(**kwargs):
+        return propose(packet, config, tmp_path / "audit.db", network_approved=True,
+                       approved_packet_hash=packet["packet_hash"], transport=httpx.MockTransport(handler), **kwargs)
+
+    with pytest.raises(AssistantError, match="packet_knowledge_source_unavailable"):
+        proposal()
+    assert not calls
+    with pytest.raises(AssistantError) as caught:
+        proposal(repo=repo)  # the empty reply is refused as a proposal, after the call
+    assert len(calls) == 1 and caught.value.code != "packet_knowledge_source_unavailable"
 
 
 def test_verify_gate_still_passes_after_a_pack_change_and_reports_the_drift(repository, tmp_path, monkeypatch):

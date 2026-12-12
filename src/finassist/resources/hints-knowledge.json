@@ -107,7 +107,7 @@
     "see": [
       "packet_knowledge_invalid"
     ],
-    "summary": "An entry in the packet's knowledge block is not what its pack holds now, or is now disabled or replaced, so the packet is not sent."
+    "summary": "A knowledge entry in the packet is not the one this configuration uses now (changed, disabled, replaced or not eligible), so the packet is not sent."
   },
   "packet_knowledge_invalid": {
     "docs": "knowledge.md",
@@ -131,6 +131,6 @@
     "see": [
       "packet_knowledge_changed"
     ],
-    "summary": "The packet carries repository knowledge, but this run has no repository or repository pack folder to check it against."
+    "summary": "The packet carries a repository entry, but this run has no repository, or no knowledge.repository_path, to check it against."
   }
 }
