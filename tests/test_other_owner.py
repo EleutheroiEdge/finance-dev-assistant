@@ -21,10 +21,10 @@ def other_owner(tmp_path, monkeypatch):
     repo = tmp_path / "repo"
     repo.mkdir()
     _git(repo, "init", "-q")
-    (repo / "calc.py").write_text("x = 1\n", encoding="utf-8")
+    (repo / "calc.py").write_bytes(b"x = 1\n")  # LF on every system, whatever autocrlf says
     _git(repo, "add", "calc.py")
     _git(repo, "commit", "-q", "-m", "base")
-    (repo / "calc.py").write_text("x = 2\n", encoding="utf-8")
+    (repo / "calc.py").write_bytes(b"x = 2\n")
     _git(repo, "commit", "-q", "-am", "head")
     home = tmp_path / "home"
     home.mkdir()
