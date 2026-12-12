@@ -1,5 +1,5 @@
 {
-  "$id": "urn:finledgerpoli:schema:gate-policy:20",
+  "$id": "urn:finledgerpoli:schema:gate-policy:21",
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "additionalProperties": false,
   "properties": {
@@ -11,6 +11,11 @@
         ],
         "profile_sha256": [
           "profile_path"
+        ]
+      },
+      "if": {
+        "required": [
+          "thinking_level"
         ]
       },
       "not": {
@@ -449,6 +454,13 @@
         "output_usd_per_million",
         "blocking_severities"
       ],
+      "then": {
+        "properties": {
+          "provider": {
+            "const": "google"
+          }
+        }
+      },
       "type": "object"
     },
     "schema_version": {

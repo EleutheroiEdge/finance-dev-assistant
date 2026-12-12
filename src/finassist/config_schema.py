@@ -11,8 +11,8 @@ from typing import get_origin, get_type_hints
 from .config import Config
 
 # 2: forbidden_token_round_figures; 3: recipe_python, and a figure source declares its whole layout;
-# 4: thinking_level; 5: knowledge; 6: control_character_paths
-SCHEMA_ID = "urn:finledgerpoli:schema:config:6"
+# 4: thinking_level; 5: knowledge; 6: control_character_paths; 7: thinking_level only with the google provider
+SCHEMA_ID = "urn:finledgerpoli:schema:config:7"
 
 
 def configuration_schema() -> dict:
@@ -51,7 +51,10 @@ def configuration_schema() -> dict:
         "description": "Editor structure and limits. CLI validation additionally enforces sensitive paths/content, provider approval and file/cross-field policies.",
         "properties": properties,
         "allOf": [{"if": {"required": ["provider"], "properties": {"provider": {"not": {"const": "offline"}}}},
-                   "then": {"required": ["model"], "properties": {"model": {"minLength": 1}}}}],
+                   "then": {"required": ["model"], "properties": {"model": {"minLength": 1}}}},
+                  # As Config.validate: a thinking level is the google provider's, so it needs that provider.
+                  {"if": {"required": ["thinking_level"], "properties": {"thinking_level": {"minLength": 1}}},
+                   "then": {"required": ["provider"], "properties": {"provider": {"const": "google"}}}}],
     }
 
 

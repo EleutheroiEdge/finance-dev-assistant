@@ -110,7 +110,10 @@ _SCHEMA = {
                                         **_COVERAGE_PROPERTIES},
                          "dependentRequired": {"profile_path": ["profile_sha256"],
                                                "profile_sha256": ["profile_path"]},
-                         "not": {"required": ["profile_text", "profile_path"]}},
+                         "not": {"required": ["profile_text", "profile_path"]},
+                         # As Config.validate: a thinking level is the google provider's.
+                         "if": {"required": ["thinking_level"]},
+                         "then": {"properties": {"provider": {"const": "google"}}}},
     },
 }
 

@@ -45,7 +45,7 @@ def test_a_level_that_is_not_one_of_the_three_is_refused(changes):
     assert caught.value.code == "invalid_thinking_level"
 
 
-@pytest.mark.parametrize("provider", ["openai", "anthropic", "ollama"])
+@pytest.mark.parametrize("provider", ["openai", "anthropic", "ollama", "compatible"])
 def test_another_provider_refuses_a_thinking_level(provider):
     with pytest.raises(AssistantError) as caught:
         replace(Config(), provider=provider, model="synthetic-model", thinking_level="low").validate()
@@ -75,3 +75,25 @@ def test_a_gate_policy_carries_the_level_to_the_request():
 def test_a_gate_policy_names_one_of_the_three_levels(level):
     errors = list(Draft202012Validator(document_schema("gate-policy")).iter_errors(gate_model(thinking_level=level)))
     assert errors
+
+
+@pytest.mark.parametrize("provider", ["openai", "anthropic", "compatible", "ollama"])
+def test_the_gate_policy_schema_refuses_a_level_with_another_provider(provider):
+    document = gate_model(thinking_level="low")
+    document["model_review"]["provider"] = provider
+    assert list(Draft202012Validator(document_schema("gate-policy")).iter_errors(document))
+
+
+@pytest.mark.parametrize("provider", ["openai", "anthropic", "compatible", "ollama", "offline", None])
+def test_the_configuration_schema_refuses_a_level_with_another_provider(provider):
+    document = {"thinking_level": "low", "model": "synthetic-model"}
+    if provider is not None:
+        document["provider"] = provider
+    assert list(Draft202012Validator(document_schema("config")).iter_errors(document))
+
+
+def test_the_configuration_schema_accepts_a_level_with_google_and_no_level_with_any_provider():
+    schema = Draft202012Validator(document_schema("config"))
+    assert not list(schema.iter_errors({"provider": "google", "model": "synthetic-model", "thinking_level": "high"}))
+    assert not list(schema.iter_errors({"provider": "openai", "model": "synthetic-model", "thinking_level": ""}))
+    assert not list(schema.iter_errors({"provider": "openai", "model": "synthetic-model"}))
