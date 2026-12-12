@@ -102,3 +102,44 @@ def test_trust_added_later_takes_effect_in_the_same_process(other_owner):
     assert scope._trusted_folder(str(repo)) == ()
     (home / ".gitconfig").write_text(f"[safe]\n\tdirectory = {repo.as_posix()}\n", encoding="utf-8")
     assert scope._trusted_folder(str(repo))[0] == "-c"
+
+
+class _Done:
+    def __init__(self, returncode, stderr=b""):
+        self.returncode, self.stderr, self.stdout = returncode, stderr, b""
+
+
+def test_a_network_folder_on_windows_gets_gits_own_spelling(monkeypatch):
+    replies = [_Done(128, b"fatal: detected dubious ownership in repository at '//server/share/repo'\n"), _Done(0)]
+    monkeypatch.setattr(scope, "find_tool", lambda name: "git")
+    monkeypatch.setattr(scope.subprocess, "run", lambda *args, **kwargs: replies.pop(0))
+    monkeypatch.setattr(scope.os, "name", "nt")
+    scope._TRUSTED.clear()
+    try:
+        assert scope._trusted_folder("//server/share/repo") == ("-c", "safe.directory=%(prefix)///server/share/repo")
+    finally:
+        scope._TRUSTED.clear()
+
+
+def test_a_folder_git_could_not_read_is_read_again(monkeypatch):
+    replies = [_Done(128, b"fatal: not a git repository\n"), _Done(0)]
+    monkeypatch.setattr(scope, "find_tool", lambda name: "git")
+    monkeypatch.setattr(scope.subprocess, "run", lambda *args, **kwargs: replies.pop(0))
+    scope._TRUSTED.clear()
+    try:
+        assert scope._trusted_folder("/later") == () and "/later" not in scope._TRUSTED
+        assert scope._trusted_folder("/later") == () and scope._TRUSTED["/later"] == ()
+    finally:
+        scope._TRUSTED.clear()
+
+
+def test_the_record_is_bounded(monkeypatch):
+    monkeypatch.setattr(scope, "find_tool", lambda name: "git")
+    monkeypatch.setattr(scope.subprocess, "run", lambda *args, **kwargs: _Done(0))
+    scope._TRUSTED.clear()
+    try:
+        for index in range(scope._TRUSTED_LIMIT * 2):
+            scope._trusted_folder("/folder-%d" % index)
+        assert len(scope._TRUSTED) <= scope._TRUSTED_LIMIT
+    finally:
+        scope._TRUSTED.clear()
