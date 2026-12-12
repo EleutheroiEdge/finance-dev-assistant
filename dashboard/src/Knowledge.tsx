@@ -49,7 +49,7 @@ export function Knowledge({token}: {token: string}) {
     catch (failure) { setSelected(null); setError(explain(failure)); }
   }
 
-  if (!data) return waiting ? <p>Knowledge is shown once the configuration file is valid.</p>
+  if (!data) return waiting ? <p role="status">Knowledge is shown once the configuration file is valid.</p>
     : error ? <div role="alert" className="alert">{error}</div> : <p>Loading local data…</p>;
   const listing = data.listing;
   return <>

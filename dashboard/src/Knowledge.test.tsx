@@ -95,8 +95,18 @@ it("explains an unknown entry and a knowledge set that is off", async () => {
 it("leaves an invalid configuration to the alert above every page", async () => {
   serve({}, {"/api/knowledge": {kind: "configuration", code: "configuration_invalid"}});
   render(<Knowledge token="synthetic-session" />);
-  expect(await screen.findByText("Knowledge is shown once the configuration file is valid.")).toBeInTheDocument();
+  expect(await screen.findByRole("status")).toHaveTextContent("Knowledge is shown once the configuration file is valid.");
   expect(screen.queryByRole("alert")).toBeNull();
+});
+
+it("shows the list once the configuration is fixed and the app refreshes the page", async () => {
+  serve({}, {"/api/knowledge": {kind: "configuration", code: "configuration_invalid"}});
+  const view = render(<Knowledge key={0} token="synthetic-session" />);
+  await screen.findByText("Knowledge is shown once the configuration file is valid.");
+  serve({"/api/knowledge": overview});
+  view.rerender(<Knowledge key={1} token="synthetic-session" />);  // "Refresh local data" changes the page's key
+  expect(await screen.findByText("3 of 3 entries")).toBeInTheDocument();
+  expect(screen.queryByText("Knowledge is shown once the configuration file is valid.")).toBeNull();
 });
 
 it("names a pack that cannot be read", async () => {
