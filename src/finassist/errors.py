@@ -72,6 +72,21 @@ def linked_path(item, link_type: str, levels_above: int) -> AssistantError:
     return error
 
 
+def not_utf8(code: str, data: bytes) -> AssistantError:
+    """A refusal for bytes that are not UTF-8, saying what they look like: utf16, utf32, binary or legacy_8bit."""
+    head = data[:4096]
+    zeros = head.count(0)
+    if head.startswith((b"\xff\xfe\x00\x00", b"\x00\x00\xfe\xff")):
+        encoding = "utf32"
+    elif head.startswith((b"\xff\xfe", b"\xfe\xff")) or (len(head) >= 4 and len(head) <= 3 * zeros <= 2 * len(head)):
+        encoding = "utf16"  # Or every other byte zero, as in ASCII text saved as UTF-16 without a mark.
+    elif zeros:
+        encoding = "binary"
+    else:
+        encoding = "legacy_8bit"  # Latin-1, Windows-1252 and similar code pages.
+    return AssistantError(code, {"encoding": encoding})
+
+
 def network_not_approved(allow_network: bool, approved: bool) -> AssistantError:
     """Name which of the two required network permissions is missing."""
     return AssistantError("network_not_approved",

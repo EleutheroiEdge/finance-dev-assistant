@@ -2,6 +2,7 @@
 
 import errno
 import json
+import os
 from pathlib import Path
 
 import pytest
@@ -58,3 +59,12 @@ def test_with_hard_links_the_output_is_published_as_before(tmp_path):
     assert target.read_bytes() == b"data\n"
     with pytest.raises(AssistantError, match="^output_exists$"):
         write_private(target, b"other\n")
+
+
+@pytest.mark.skipif(not Path("/proc/self/fd").is_dir(), reason="counts open descriptors through /proc")
+def test_a_copy_whose_source_cannot_be_opened_closes_its_descriptor(tmp_path, no_hard_links):
+    before = len(os.listdir("/proc/self/fd"))
+    with pytest.raises(FileNotFoundError):
+        publish_new(tmp_path / "missing-temporary", tmp_path / "report.json", "output_exists")
+    assert len(os.listdir("/proc/self/fd")) == before
+    assert not (tmp_path / "report.json").exists()

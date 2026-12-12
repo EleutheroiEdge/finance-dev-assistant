@@ -8,7 +8,7 @@ from __future__ import annotations
 from collections import Counter
 from pathlib import Path
 
-from .errors import AssistantError
+from .errors import AssistantError, not_utf8
 from .occurrence_identity import (MAX_TEXT_CHARACTERS, OccurrenceAllowance, is_yaml_path, occurrence_for, text_digest,
                                   yaml_occurrences, yaml_state)
 from .policy_ignores import ignored_paths
@@ -105,7 +105,7 @@ def enroll(repo: Path, revision: str, path: str, line: int) -> dict:
     try:
         text = data.decode("utf-8")
     except UnicodeError as exc:
-        raise AssistantError("non_text_blob") from exc
+        raise not_utf8("non_text_blob", data) from exc
     occurrences = yaml_occurrences(path, text)
     if occurrences is None:
         raise AssistantError("placeholder_occurrence_unsupported")
