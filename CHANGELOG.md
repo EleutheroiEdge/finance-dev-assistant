@@ -92,7 +92,7 @@ All notable changes to finledgerpoli are documented here, following [Keep a Chan
 ### Changed
 
 - **A gate reply is checked for the provider key after its controls are written as escapes too.** With
-  `control_character_paths`, a reply's printed controls are rewritten as escapes such as ``; a
+  `control_character_paths`, a reply's printed controls are rewritten as escapes such as `\u0007`; a
   key holding that text could appear only then. No provider issues such a key, so this is defensive.
 - **The schemas refuse `thinking_level` with a provider other than `google`.** Only the CLI refused
   it before, with `invalid_thinking_level`; now an editor reports it too. The schema identifiers move:
