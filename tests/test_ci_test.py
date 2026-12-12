@@ -336,3 +336,14 @@ def test_the_pinned_historical_wheels_are_kept_between_runs_and_still_checked_by
     assert steps[smoke]["env"] == {"FINASSIST_HISTORICAL_WHEELS": cache["with"]["path"]}
     source = (ROOT / "scripts/wheel_smoke.py").read_text(encoding="utf-8")
     assert "cache=Path(kept) if kept else None" in source
+
+
+@pytest.mark.parametrize("kept", ["historical-wheels", "./historical-wheels"]
+                         + (["/historical-wheels"] if os.name == "nt" else []))
+def test_the_wheel_check_refuses_a_kept_folder_that_is_not_absolute_before_it_builds(kept, tmp_path):
+    environment = {**os.environ, "FINASSIST_HISTORICAL_WHEELS": kept}
+    done = subprocess.run([sys.executable, str(ROOT / "scripts/wheel_smoke.py")], cwd=tmp_path, env=environment,
+                          capture_output=True, text=True, timeout=60, check=False)
+    assert done.returncode == 1
+    assert done.stderr.strip().endswith("FINASSIST_HISTORICAL_WHEELS must be an absolute path")
+    assert list(tmp_path.iterdir()) == []  # Nothing was built or downloaded.

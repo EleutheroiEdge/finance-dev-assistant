@@ -15,7 +15,7 @@ from ci_install import build_wheel, install_requirements, install_wheel, run
 from upgrade_smoke import exercise_upgrades
 
 kept = os.environ.get("FINASSIST_HISTORICAL_WHEELS", "")
-if kept and not os.path.isabs(kept):
+if kept and not Path(kept).is_absolute():  # On Windows a path needs its drive, on every Python version.
     raise SystemExit("FINASSIST_HISTORICAL_WHEELS must be an absolute path")
 
 with tempfile.TemporaryDirectory(prefix="finassist-install-") as directory:

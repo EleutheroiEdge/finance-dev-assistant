@@ -117,6 +117,7 @@ def test_a_network_folder_on_windows_gets_gits_own_spelling(monkeypatch):
     scope._TRUSTED.clear()
     try:
         assert scope._trusted_folder("//server/share/repo") == ("-c", "safe.directory=%(prefix)///server/share/repo")
+        assert not replies  # Both reads ran: the isolated one and the one with the person's configuration.
     finally:
         scope._TRUSTED.clear()
 
@@ -140,6 +141,9 @@ def test_the_record_is_bounded(monkeypatch):
     try:
         for index in range(scope._TRUSTED_LIMIT * 2):
             scope._trusted_folder("/folder-%d" % index)
-        assert len(scope._TRUSTED) <= scope._TRUSTED_LIMIT
+            assert len(scope._TRUSTED) <= scope._TRUSTED_LIMIT
+        # Only the oldest answers were dropped; the latest folders are all still known.
+        assert list(scope._TRUSTED) == ["/folder-%d" % index for index in range(scope._TRUSTED_LIMIT,
+                                                                                 scope._TRUSTED_LIMIT * 2)]
     finally:
         scope._TRUSTED.clear()
