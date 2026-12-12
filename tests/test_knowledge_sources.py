@@ -70,6 +70,38 @@ def test_a_pack_changed_after_planning_refuses_the_send(repository, tmp_path, mo
     assert caught.value.code == "packet_knowledge_changed"
 
 
+def test_an_entry_disabled_after_planning_refuses_the_send(repository, tmp_path, monkeypatch):
+    repo, base, head = repository
+    config = model_config(configured(tmp_path, [cash_rule()]))
+    packet = build_packet(repo, base, head, config)
+    disabled = model_config(configured(tmp_path, [cash_rule()], disabled=["acme.cash.deposits"]))
+    with pytest.raises(AssistantError) as caught:
+        _send(packet, disabled, tmp_path, monkeypatch)
+    assert caught.value.code == "packet_knowledge_changed"
+    assert caught.value.local_details == {"entries": ["acme.cash.deposits"]}
+
+
+def test_an_entry_replaced_by_another_layer_after_planning_refuses_the_send(repository, tmp_path, monkeypatch):
+    from finassist.knowledge import DirectoryReader
+    from finassist.knowledge_review import knowledge_drift
+
+    repo, base, head = repository
+    built = tmp_path / "built-in"
+    write_pack(built, "core", [cash_rule()])
+    monkeypatch.setattr("finassist.knowledge_layers.ResourceReader", lambda: DirectoryReader(built))
+    config = model_config(Config())
+    packet = build_packet(repo, base, head, config)
+    assert packet["knowledge"]["entries"][0]["layer"] == "built-in"
+    # The organisation now replaces the entry, with the very same text: the packet's copy is no longer the
+    # one this configuration uses.
+    replaced = model_config(configured(tmp_path, [cash_rule()]))
+    with pytest.raises(AssistantError) as caught:
+        _send(packet, replaced, tmp_path, monkeypatch)
+    assert caught.value.code == "packet_knowledge_changed"
+    assert knowledge_drift(packet, replaced, repo)["changed"] == ["acme.cash.deposits"]
+    assert knowledge_drift(packet, config, repo)["changed"] == []
+
+
 def _repository_packet(repository):
     repo, base, _head = repository
     rule, body = cash_rule()

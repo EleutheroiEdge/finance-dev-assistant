@@ -78,8 +78,8 @@ All notable changes to finledgerpoli are documented here, following [Keep a Chan
   identifier and keyword triggers, within a character budget and the bytes the packet limit leaves, and
   records why. The trace's `budget_chars` is the configured character budget; an entry that fits it but
   not the packet's remaining bytes is listed under `skipped` as `over packet room`. Before a packet is
-  sent, each entry is compared with its pack, and a packet whose knowledge is not what the packs hold
-  is refused with `packet_knowledge_changed`, or `packet_knowledge_source_unavailable` when a pack
+  sent, each entry is compared with its pack, and a packet whose knowledge is not what the packs hold,
+  or holds an entry since disabled or replaced, is refused with `packet_knowledge_changed`, or `packet_knowledge_source_unavailable` when a pack
   cannot be read; `verify-gate` reports the same comparison as `knowledge_sources` and never blocks
   on it. The chosen entries travel
   in the packet's new optional `knowledge` block between two boundary lines with a random token, so the

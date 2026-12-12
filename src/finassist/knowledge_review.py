@@ -123,9 +123,10 @@ def _entry_texts(block: dict) -> list[str]:
 
 
 def knowledge_sources(block: dict, config, *, repo: Path | None, base: str) -> dict:
-    """Each entry of a verified knowledge block against the packs as they are now.
+    """Each entry of a verified knowledge block against the entry this configuration uses for its id now.
 
-    `changed`: entries whose pack holds a different hash or text, or no longer holds them, by id.
+    `changed`: entries whose pack holds a different hash or text or no longer holds them, and entries the
+    configuration has since disabled or replaced from another layer or pack, by id.
     `unavailable`: layers this run cannot read, so their entries were not compared. The repository
     layer is read at `base`, the trusted revision the packet was planned from.
     """
@@ -138,22 +139,23 @@ def knowledge_sources(block: dict, config, *, repo: Path | None, base: str) -> d
     knowledge = load_knowledge(settings, config_directory=config_directory(config),
                                repo=None if unavailable else repo, revision=base,
                                extra_patterns=config.extra_sensitive_patterns)
-    packs = {(pack.layer, pack.id): pack for pack in knowledge.packs}
+    active = {entry.id: entry for entry in knowledge.active()}
     changed = []
     for item, text in zip(block["entries"], _entry_texts(block), strict=True):
         if item["layer"] in unavailable:
             continue
-        pack = packs.get((item["layer"], item["pack"]))
-        entry = next((entry for entry in pack.entries if entry.id == item["id"]), None) if pack else None
-        if entry is None or entry.sha256 != item["sha256"] or render_entry(entry, pack.version) != text:
+        entry = active.get(item["id"])
+        if (entry is None or (entry.layer, entry.pack, entry.sha256) != (item["layer"], item["pack"], item["sha256"])
+                or render_entry(entry, knowledge.pack(entry.pack, entry.layer).version) != text):
             changed.append(item["id"])
     return {"compared": len(block["entries"]) - sum(item["layer"] in unavailable for item in block["entries"]),
             "changed": changed, "unavailable": unavailable}
 
 
 def require_knowledge_sources(block: dict, config, *, repo: Path | None, base: str) -> None:
-    """Before a packet is sent: every entry is exactly what its pack holds, so a hand-made packet cannot carry
-    text no pack contains. A pack that cannot be read refuses too; nothing is sent unchecked."""
+    """Before a packet is sent: every entry is exactly the one this configuration uses, so a hand-made packet
+    cannot carry text no pack contains, or an entry that is disabled or replaced. A pack that cannot be read
+    refuses too; nothing is sent unchecked."""
     found = knowledge_sources(block, config, repo=repo, base=base)
     if found["unavailable"]:
         raise AssistantError("packet_knowledge_source_unavailable", {"layers": found["unavailable"]})

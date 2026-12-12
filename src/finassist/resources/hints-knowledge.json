@@ -107,7 +107,7 @@
     "see": [
       "packet_knowledge_invalid"
     ],
-    "summary": "An entry in the packet's knowledge block is not what its pack holds now, so the packet is not sent."
+    "summary": "An entry in the packet's knowledge block is not what its pack holds now, or is now disabled or replaced, so the packet is not sent."
   },
   "packet_knowledge_invalid": {
     "docs": "knowledge.md",
