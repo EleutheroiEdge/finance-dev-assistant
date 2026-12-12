@@ -6,7 +6,7 @@ from pathlib import Path
 from .config import Config, config_hash
 from .errors import AssistantError
 from .ledger import CURRENT_RUN, Ledger
-from .review import validate_review
+from .review import REVIEW_REPORT_VERSION, validate_review
 from .scope import verify_packet, review_omissions
 from .security import canonical, digest
 from .workflow_state import abandoned_workflows, unfinished_workflows
@@ -32,6 +32,11 @@ def verify_gate(
         for value in checks
     ):
         raise AssistantError("readiness_evidence_invalid")
+    if "schema_version" in review and review["schema_version"] != REVIEW_REPORT_VERSION:
+        # A report from a newer version may mean something this one cannot check. One without a version is older.
+        raise AssistantError("review_report_version_unsupported",
+                             {"found": review["schema_version"] if type(review["schema_version"]) is int else None,
+                              "supported": [REVIEW_REPORT_VERSION]})
     blockers = set()
     current = config_hash(config)
     if packet["schema_version"] < 2:

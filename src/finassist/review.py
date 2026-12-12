@@ -50,6 +50,10 @@ FINDINGS_STATUS = "findings"
 NO_FINDINGS_STATUS = "no-findings-reported"
 
 
+# Written in every review report. Reports from before 0.14.0 carry none and are read as before.
+REVIEW_REPORT_VERSION = 3
+
+
 def reserved_usd(input_units: int, output_tokens: int, price_in, price_out) -> Decimal:
     """What a request reserves: every input unit and every permitted output token, at its price."""
     return (Decimal(input_units) * Decimal(str(price_in)) + Decimal(output_tokens) * Decimal(str(price_out))) / 1_000_000
@@ -284,6 +288,7 @@ def review_packet(
     if config.provider == "offline":
         waiting.release()  # With a provider, the function that calls it releases its own list, last.
         report = {
+            "schema_version": REVIEW_REPORT_VERSION,
             "status": OFFLINE_STATUS,
             "packet_hash": packet["packet_hash"],
             "head": packet["head"],
@@ -320,6 +325,7 @@ def review_packet(
         screen_review_output(data, token_guard.snapshot)
     unseen.release()
     report = {
+        "schema_version": REVIEW_REPORT_VERSION,
         "status": PARTIAL_STATUS
         if review_omissions(packet)
         else (FINDINGS_STATUS if data["findings"] else NO_FINDINGS_STATUS),
