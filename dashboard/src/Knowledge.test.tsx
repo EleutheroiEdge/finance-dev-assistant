@@ -21,12 +21,13 @@ const detail: KnowledgeEntry = {...entries[0], pack_version: "1.0.0", sha256: "c
   body: "## In short\nSynthetic text."};
 let paths: {path: string; token: string | undefined}[];
 
-function serve(routes: Record<string, unknown>) {
+/** Answers `routes`; a path in `refused` is answered with that error, and any other path as an unknown entry. */
+function serve(routes: Record<string, unknown>, refused: Record<string, {code: string; kind?: string}> = {}) {
   paths = [];
   vi.stubGlobal("fetch", vi.fn(async (path: string, options: RequestInit = {}) => {
     paths.push({path, token: (options.headers as Record<string, string>)["X-Finassist-Token"]});
-    const body = routes[path];
-    return {ok: body !== undefined, json: async () => body ?? {code: "knowledge_entry_unknown"}} as Response;
+    const body = refused[path] ? undefined : routes[path];
+    return {ok: body !== undefined, json: async () => body ?? refused[path] ?? {code: "knowledge_entry_unknown"}} as Response;
   }));
 }
 
@@ -89,4 +90,57 @@ it("explains an unknown entry and a knowledge set that is off", async () => {
   expect(await screen.findByText("Knowledge is off.")).toBeInTheDocument();
   fireEvent.click(screen.getByRole("button", {name: "Title of acme.rule.stale"}));
   expect(await screen.findByRole("alert")).toHaveTextContent("No knowledge entry has that id");
+});
+
+it("leaves an invalid configuration to the alert above every page", async () => {
+  serve({}, {"/api/knowledge": {kind: "configuration", code: "configuration_invalid"}});
+  render(<Knowledge token="synthetic-session" />);
+  expect(await screen.findByText("Knowledge is shown once the configuration file is valid.")).toBeInTheDocument();
+  expect(screen.queryByRole("alert")).toBeNull();
+});
+
+it("names a pack that cannot be read", async () => {
+  serve({}, {"/api/knowledge": {code: "knowledge_pack_unavailable"}});
+  render(<Knowledge token="synthetic-session" />);
+  expect(await screen.findByRole("alert")).toHaveTextContent("Check knowledge.paths");
+});
+
+it("drops a search error when the search is cleared, by the button or by an empty search", async () => {
+  serve({"/api/knowledge": overview, "/api/knowledge/search/wash": {as_of: "2026-12-10", count: 1, entries: [entries[0]]}},
+    {"/api/knowledge/search/refused": {code: "request_target_invalid"}});
+  render(<Knowledge token="synthetic-session" />);
+  await screen.findByText("3 of 3 entries");
+  const field = screen.getByLabelText(/Search titles/);
+  const run = (words: string) => { fireEvent.change(field, {target: {value: words}}); fireEvent.click(screen.getByRole("button", {name: "Search"})); };
+  run("wash");
+  await screen.findByText("1 of 3 entries matching “wash”");
+  run("refused");
+  expect(await screen.findByRole("alert")).toHaveTextContent("could not use that request address");
+  fireEvent.click(screen.getByRole("button", {name: "Clear search"}));
+  expect(screen.queryByRole("alert")).toBeNull();
+  expect(screen.getByText("3 of 3 entries")).toBeInTheDocument();
+  run("refused");
+  await screen.findByRole("alert");
+  run("  ");
+  expect(screen.queryByRole("alert")).toBeNull();
+});
+
+it("closes the open entry when another one cannot be opened", async () => {
+  serve({"/api/knowledge": overview, "/api/knowledge/entries/us.irc.1091": detail});
+  render(<Knowledge token="synthetic-session" />);
+  fireEvent.click(await screen.findByRole("button", {name: "Title of us.irc.1091"}));
+  await screen.findByRole("region", {name: "Knowledge entry"});
+  fireEvent.click(screen.getByRole("button", {name: "Title of acme.rule.stale"}));
+  expect(await screen.findByRole("alert")).toHaveTextContent("No knowledge entry has that id");
+  expect(screen.queryByRole("region", {name: "Knowledge entry"})).toBeNull();
+});
+
+it("skips a source that is not an object", async () => {
+  const damaged = {...detail, meta: {sources: [null, "a note", 7, ["nested"], {title: "Statute text", url: "https://example.org/1091"}]}};
+  serve({"/api/knowledge": overview, "/api/knowledge/entries/us.irc.1091": damaged});
+  render(<Knowledge token="synthetic-session" />);
+  fireEvent.click(await screen.findByRole("button", {name: "Title of us.irc.1091"}));
+  const entry = await screen.findByRole("region", {name: "Knowledge entry"});
+  expect(within(entry).getAllByRole("listitem")).toHaveLength(1);
+  expect(within(entry).getByRole("link", {name: "https://example.org/1091"})).toBeInTheDocument();
 });

@@ -184,8 +184,8 @@ class DashboardState:
         from .knowledge_cli import configured_knowledge, entry_detail, pack_listing, search_entries
         from .knowledge_settings import settings_sources
 
-        kind, _, rest = target.removeprefix("/").partition("/")
-        if (kind, rest) != ("", "") and kind not in {"search", "entries"}:
+        kind, slash, rest = target.removeprefix("/").partition("/")
+        if target and not (kind in {"search", "entries"} and slash):
             return None
         if kind == "search" and len(rest) > KNOWLEDGE_SEARCH_MAX:
             raise AssistantError("request_target_invalid")
