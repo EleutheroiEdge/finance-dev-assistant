@@ -62,6 +62,7 @@ _DUBIOUS = b"fatal: detected dubious ownership in repository at '"
 
 _TRUSTED: dict[str, tuple[str, ...]] = {}
 _TRUSTED_LIMIT = 64  # Folders remembered per process; past this the oldest answer is dropped.
+_TRUSTED_LOCK = threading.Lock()  # The dashboard serves requests on threads; Git itself runs outside the lock.
 
 
 def _trusted_folder(folder: str) -> tuple[str, ...]:
@@ -74,7 +75,8 @@ def _trusted_folder(folder: str) -> tuple[str, ...]:
     is remembered per folder for the process only when Git read the folder or the person trusts it,
     so trust added later, or a folder that appears later, is read again.
     """
-    known = _TRUSTED.get(folder)  # One read: another thread may drop the entry between a test and a lookup.
+    with _TRUSTED_LOCK:
+        known = _TRUSTED.get(folder)
     if known is not None:
         return known
     git_path = find_tool("git")
@@ -102,9 +104,10 @@ def _trusted_folder(folder: str) -> tuple[str, ...]:
 
 
 def _remember(folder: str, options: tuple[str, ...]) -> tuple[str, ...]:
-    while folder not in _TRUSTED and len(_TRUSTED) >= _TRUSTED_LIMIT:
-        _TRUSTED.pop(next(iter(_TRUSTED), folder), None)  # The oldest; the folders in use stay.
-    _TRUSTED[folder] = options
+    with _TRUSTED_LOCK:
+        while folder not in _TRUSTED and len(_TRUSTED) >= _TRUSTED_LIMIT:
+            del _TRUSTED[next(iter(_TRUSTED))]  # The oldest; the folders in use stay.
+        _TRUSTED[folder] = options
     return options
 
 

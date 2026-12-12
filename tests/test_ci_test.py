@@ -339,7 +339,7 @@ def test_the_pinned_historical_wheels_are_kept_between_runs_and_still_checked_by
 
 
 @pytest.mark.parametrize("kept", ["historical-wheels", "./historical-wheels"]
-                         + (["/historical-wheels"] if os.name == "nt" else []))
+                         + (["/historical-wheels", "C:historical-wheels"] if os.name == "nt" else []))
 def test_the_wheel_check_refuses_a_kept_folder_that_is_not_absolute_before_it_builds(kept, tmp_path):
     environment = {**os.environ, "FINASSIST_HISTORICAL_WHEELS": kept}
     done = subprocess.run([sys.executable, str(ROOT / "scripts/wheel_smoke.py")], cwd=tmp_path, env=environment,
