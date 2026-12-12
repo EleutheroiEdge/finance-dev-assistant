@@ -147,3 +147,30 @@ def test_the_record_is_bounded(monkeypatch):
                                                                                  scope._TRUSTED_LIMIT * 2)]
     finally:
         scope._TRUSTED.clear()
+
+
+def test_the_record_stays_bounded_when_threads_fill_it_at_once(monkeypatch):
+    from concurrent.futures import ThreadPoolExecutor
+    import time
+
+    class Slow(dict):
+        """A record that hands over to other threads at each step and remembers the most it ever held."""
+
+        most = 0
+
+        def __len__(self):
+            time.sleep(0.0005)
+            return super().__len__()
+
+        def __setitem__(self, key, value):
+            time.sleep(0.0005)
+            super().__setitem__(key, value)
+            Slow.most = max(Slow.most, super().__len__())
+
+    monkeypatch.setattr(scope, "_TRUSTED", Slow())
+    monkeypatch.setattr(scope, "find_tool", lambda name: "git")
+    monkeypatch.setattr(scope.subprocess, "run", lambda *args, **kwargs: _Done(0))
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        answers = list(pool.map(scope._trusted_folder, ["/folder-%d" % index for index in range(400)]))
+    assert answers == [()] * 400
+    assert Slow.most == scope._TRUSTED_LIMIT == len(scope._TRUSTED)
