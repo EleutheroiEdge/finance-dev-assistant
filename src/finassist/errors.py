@@ -65,6 +65,13 @@ def local_details(**details):
         raise
 
 
+def linked_path(item, link_type: str, levels_above: int) -> AssistantError:
+    """linked_path, saying what kind of link and how many folders above the named path; the path itself only locally."""
+    error = AssistantError("linked_path", {"link_type": link_type, "levels_above": levels_above})
+    error.local_details["linked_path"] = str(item)
+    return error
+
+
 def network_not_approved(allow_network: bool, approved: bool) -> AssistantError:
     """Name which of the two required network permissions is missing."""
     return AssistantError("network_not_approved",

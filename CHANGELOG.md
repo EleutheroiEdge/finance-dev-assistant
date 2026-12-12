@@ -91,6 +91,11 @@ All notable changes to finledgerpoli are documented here, following [Keep a Chan
 
 ### Changed
 
+- **A refused link says what it is and where.** `linked_path` named no path, so a user whose project
+  sat under a linked or cloud-synced folder could not tell which folder to move away from. The error
+  now carries `link_type` (`symbolic_link` or `junction_or_reparse_point`) and `levels_above`, the
+  number of folders above the named path (0 is the path itself). Commands that name paths locally
+  also print the linked path under `local`. The hint names OneDrive and similar folders on Windows.
 - **Outputs can be written to a file system without hard links.** A new output file was published by
   hard link, so on exFAT and some shared and network folders every write failed with
   `invalid_input` and only an exception class. Where hard links are refused, the file is now

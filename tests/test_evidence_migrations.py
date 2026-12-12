@@ -365,3 +365,17 @@ def test_migration_flush_uses_a_writable_regular_file_handle(legacy_store, monke
     result = migrate_evidence_store(legacy_store, dry_run=False)
     assert checked and result["written"] and file_hash(legacy_store) == before
     assert verify_evidence_store(legacy_store)["verified"]
+
+
+def test_migration_publishes_where_hard_links_are_refused(legacy_store, monkeypatch):
+    import errno
+
+    def refuse(self, target):
+        raise PermissionError(errno.EPERM, "Operation not permitted")
+
+    before = file_hash(legacy_store)
+    monkeypatch.setattr(Path, "hardlink_to", refuse)
+    result = migrate_evidence_store(legacy_store, dry_run=False)
+    assert result["written"] and file_hash(legacy_store) == before
+    assert verify_evidence_store(legacy_store)["verified"]
+    assert not [name for name in os.listdir(legacy_store.parent) if name.startswith(".evidence-migrate-")]

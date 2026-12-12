@@ -214,6 +214,9 @@ def publish_new(temporary: Path, destination: Path, exists_code: str) -> None:
     A hard link does it whole and at once. A file system without hard links (exFAT, some shared and network
     folders) gets the same guarantee another way: on Windows a rename, which refuses an existing name, and
     elsewhere a copy into a file only this call can have created, removed again if the copy fails.
+
+    The caller makes `temporary` in the destination's folder, closes it, and removes it afterwards with
+    `unlink(missing_ok=True)`: the Windows rename needs one volume and no open handle, and takes the file away.
     """
     try:
         destination.hardlink_to(temporary)
@@ -234,7 +237,8 @@ def publish_new(temporary: Path, destination: Path, exists_code: str) -> None:
     except FileExistsError as exc:
         raise AssistantError(exists_code) from exc
     try:
-        with open(temporary, "rb") as source, os.fdopen(descriptor, "wb") as stream:
+        # The descriptor is wrapped first, so it is closed even when the temporary cannot be opened.
+        with os.fdopen(descriptor, "wb") as stream, open(temporary, "rb") as source:
             shutil.copyfileobj(source, stream)
             stream.flush()
             os.fsync(stream.fileno())

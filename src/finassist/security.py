@@ -21,7 +21,7 @@ import unicodedata
 
 from .code_text import (MIN_SECRET_LENGTH, code_text, in_block_scalar, is_expansion, is_placeholder, is_shell,
                         is_yaml, looks_like_nested_key, yaml_block_scalars)
-from .errors import AssistantError
+from .errors import AssistantError, linked_path
 from .hidden_text import Waiting, check_hidden, check_hidden_document, hidden
 from .markdown_python import is_markdown_path, screen_markdown_python
 from .occurrence_identity import active_allowance, allowance_in_effect
@@ -386,7 +386,6 @@ def check_model_path(path: str, *, fixture_roots: tuple[str, ...] = (), source_o
     check_path(path, fixture_roots=fixture_roots, source_only=source_only, text_suffixes=text_suffixes)
     _check_model_private(path)
     return path
-
 
 
 def check_private_name(path: str) -> None:
@@ -947,25 +946,18 @@ def regular_path(path: Path) -> Path:
     path = Path(path).expanduser().absolute()
     # Inspect raw ancestors before collapsing .., including older Python builds
     # without Path.is_junction(). Only fixed, verified Darwin OS aliases qualify.
-    for item in (path, *path.parents):
+    for levels_above, item in enumerate((path, *path.parents)):
         try:
             attributes = getattr(item.lstat(), "st_file_attributes", 0)
         except FileNotFoundError:
             attributes = 0
-        if (item.is_symlink() or attributes & stat.FILE_ATTRIBUTE_REPARSE_POINT) and canonical_system_path(
-            item
-        ) == item:
-            raise AssistantError("linked_path")
-        if item.is_symlink():
-            if not (
-                sys.platform == "darwin"
-                and len(item.parts) == 2
-                and item.name in {"var", "tmp", "etc"}
-                and canonical_system_path(item) != item
-            ):
-                raise AssistantError("linked_path")
-        elif attributes & stat.FILE_ATTRIBUTE_REPARSE_POINT:
-            raise AssistantError("linked_path")
+        if item.is_symlink() and not (
+            sys.platform == "darwin" and len(item.parts) == 2 and item.name in {"var", "tmp", "etc"}
+            and canonical_system_path(item) != item
+        ):
+            raise linked_path(item, "symbolic_link", levels_above)
+        if attributes & stat.FILE_ATTRIBUTE_REPARSE_POINT and not item.is_symlink():
+            raise linked_path(item, "junction_or_reparse_point", levels_above)
     return canonical_system_path(path)
 
 
