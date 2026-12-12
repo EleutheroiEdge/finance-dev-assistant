@@ -81,7 +81,7 @@ def not_utf8(code: str, data: bytes) -> AssistantError:
             all(head[0::4]) and not any(head[1::4] + head[2::4] + head[3::4])
             or all(head[3::4]) and not any(head[0::4] + head[1::4] + head[2::4])):
         encoding = "utf32"  # Or one non-zero byte and three zero bytes in every group of four, as in ASCII UTF-32.
-    elif head.startswith((b"\xff\xfe", b"\xfe\xff")) or len(head) >= 4 and len(head) % 2 == 0 and any(
+    elif head.startswith((b"\xff\xfe", b"\xfe\xff")) or len(head) >= 4 and len(data) % 2 == 0 and any(
             4 * zero.count(0) >= 3 * len(zero) and 4 * other.count(0) <= len(other)
             for zero, other in ((head[0::2], head[1::2]), (head[1::2], head[0::2]))):
         # Or the zeros sit in one byte lane, as in mostly-ASCII text saved as UTF-16 without a mark. Binary data

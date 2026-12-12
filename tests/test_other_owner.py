@@ -170,7 +170,7 @@ def test_the_record_stays_bounded_when_threads_fill_it_at_once(monkeypatch):
     monkeypatch.setattr(scope, "_TRUSTED", Slow())
     monkeypatch.setattr(scope, "find_tool", lambda name: "git")
     monkeypatch.setattr(scope.subprocess, "run", lambda *args, **kwargs: _Done(0))
-    # 100 folders, each asked for twice and in two orders: later calls hit, or race a probe of the same folder.
+    # 100 folders, each asked for three times in two orders: later calls hit, or race a probe of the same folder.
     folders = ["/folder-%d" % (index % 100) for index in range(200)] + ["/folder-%d" % index for index in range(99, -1, -1)]
     with ThreadPoolExecutor(max_workers=8) as pool:
         answers = list(pool.map(scope._trusted_folder, folders))

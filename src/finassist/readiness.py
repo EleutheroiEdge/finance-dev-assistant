@@ -32,10 +32,11 @@ def verify_gate(
         for value in checks
     ):
         raise AssistantError("readiness_evidence_invalid")
-    if "schema_version" in review and review["schema_version"] != REVIEW_REPORT_VERSION:
-        # A report from a newer version may mean something this one cannot check. One without a version is older.
+    version = review.get("schema_version", REVIEW_REPORT_VERSION)  # None at all: a report from an earlier version.
+    if type(version) is not int or version != REVIEW_REPORT_VERSION:  # Exact: 3.0 and true are not 3.
+        # A report from a newer version may mean something this one cannot check.
         raise AssistantError("review_report_version_unsupported",
-                             {"found": review["schema_version"] if type(review["schema_version"]) is int else None,
+                             {"found": version if type(version) is int else None,
                               "supported": [REVIEW_REPORT_VERSION]})
     blockers = set()
     current = config_hash(config)
