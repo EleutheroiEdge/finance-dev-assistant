@@ -28,6 +28,11 @@ All notable changes to finledgerpoli are documented here, following [Keep a Chan
   `provider_timeout` and `provider_deadline_exceeded` now carry the `timeout_seconds` in force. A
   gate policy's `timeout_seconds` may now be up to 1800 (it was 300), and the gate policy schema
   identifier moves to `gate-policy:20`.
+- **The model reads the knowledge, not how it was chosen.** A packet's `knowledge` block still holds
+  the whole trace of the selection, and the report and the audit record it. The request to the model
+  now carries only the block's notice, boundary token and text: no router name, scores, reasons or
+  list of entries left out. The request hash and the spend estimate follow what is sent, and the
+  reviewer's instruction line says the entries were chosen for the change, without saying how.
 - **The dashboard has a Knowledge page.** It shows the packs in each configured layer, their entries
   with search and filters by kind, pack, layer, status and whether an entry needs updating, one entry's
   metadata, sources and text, and every effective `knowledge.*` setting with whether it comes from the
