@@ -74,7 +74,7 @@ def test_validate_exits_one_on_issues(setup, capsys):
     code, report, _ = run(capsys, *options, "knowledge", "validate", str(bad))
     assert code == 1 and report["valid"] is False
     assert report["issues"] == [{"code": "entry_rank_mismatch", "pack": "bad", "entry": "acme.rule.bad",
-                                 "field": "authority_rank"}]
+                                 "field": "authority_rank", "layer": "organisation"}]
 
 
 def test_route_explains_its_choice_without_a_model(setup, capsys):

@@ -36,6 +36,11 @@ def settings_of(config) -> KnowledgeSettings:
     return knowledge_settings(getattr(config, "knowledge", None) or {})
 
 
+def config_directory(config) -> Path | None:
+    """The folder relative `knowledge.paths` start from: the configuration file's, or None for the current one."""
+    return getattr(getattr(config, "knowledge", None), "directory", None)
+
+
 def boundaries(token: str) -> tuple[str, str]:
     markers = knowledge_format()["markers"]
     return f"{markers['begin']} {token}>>>", f"{markers['end']} {token}>>>"
@@ -49,6 +54,8 @@ def reference_text(selection, token: str) -> str:
 def packet_knowledge(repo: Path, base: str, files: list[dict], changed_paths, config, room: int) -> dict | None:
     """The packet's knowledge block for this change, or None when knowledge is off or nothing is chosen.
 
+    `room` is the packet bytes left for the block's text; the configured budget counts characters.
+
     Repository packs are read at `base`, the trusted revision, never at the reviewed head.
     """
     settings = settings_of(config)
@@ -56,9 +63,9 @@ def packet_knowledge(repo: Path, base: str, files: list[dict], changed_paths, co
         return None
     from .knowledge_layers import load_knowledge
 
-    knowledge = load_knowledge(settings, config_directory=getattr(config, "_config_directory", None), repo=repo,
+    knowledge = load_knowledge(settings, config_directory=config_directory(config), repo=repo,
                                revision=base, extra_patterns=config.extra_sensitive_patterns)
-    router = router_for(knowledge, budget_chars=max(1, room))
+    router = router_for(knowledge, room_bytes=max(0, room))
     selection = router.select(context_from_packet_files(files, changed_paths, config.profile))
     if not selection.entries:
         return None
