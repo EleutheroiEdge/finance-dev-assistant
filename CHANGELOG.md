@@ -28,6 +28,13 @@ All notable changes to finledgerpoli are documented here, following [Keep a Chan
   `provider_timeout` and `provider_deadline_exceeded` now carry the `timeout_seconds` in force. A
   gate policy's `timeout_seconds` may now be up to 1800 (it was 300), and the gate policy schema
   identifier moves to `gate-policy:20`.
+- **A random selection of knowledge, for measurement.** `"knowledge": {"router": "random",
+  "random_seed": N}` keeps the always-on entries and replaces the triggered ones with a seeded draw of
+  eligible entries the change does not trigger, to about the number of characters the keyword router would have chosen for the same
+  change. It is a control for telling the effect of the right entries from the effect of a longer
+  packet, never a way to review: it is off by default, needs a seed, and a repository-level
+  configuration cannot choose it. The trace names the router, the seed and each entry's place in the
+  draw. The configuration schema identifier moves to `config:8` and the CI policy's to `ci-policy:8`.
 - **The dashboard has a Knowledge page.** It shows the packs in each configured layer, their entries
   with search and filters by kind, pack, layer, status and whether an entry needs updating, one entry's
   metadata, sources and text, and every effective `knowledge.*` setting with whether it comes from the

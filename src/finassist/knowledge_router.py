@@ -20,6 +20,9 @@ matched rule out of the budget. Repository entries come after every built-in and
 so an untrusted pack cannot crowd them out. Packing is first-fit in that order; an entry that does
 not fit is recorded as over budget. The always-on entries are a fixed prefix: when a packet has too
 little room for one of them, it and every entry after it are recorded as over budget.
+
+`RandomRouter` is a control for measuring the first: the same always-on entries, then a seeded draw
+of eligible entries to the size the keyword router would have chosen.
 """
 
 from __future__ import annotations
@@ -33,7 +36,7 @@ from typing import Protocol
 from .errors import AssistantError
 from .knowledge import Entry, knowledge_format, limit
 from .knowledge_layers import KnowledgeBase
-from .security import canonical
+from .security import canonical, digest
 
 RULE_VERSION = 1
 _IDENTIFIER = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
@@ -245,8 +248,6 @@ class KeywordRouter:
 
     def __init__(self, base: KnowledgeBase, *, budget_chars: int | None = None, room_bytes: int | None = None):
         settings = base.settings
-        if settings.router != self.name:
-            raise AssistantError("knowledge_router_unavailable", {"router": settings.router})
         base.require_valid()
         self.base, self.settings = base, settings
         self.budget = settings.budget_chars if budget_chars is None else min(budget_chars, settings.budget_chars)
@@ -290,27 +291,40 @@ class KeywordRouter:
         return chosen
 
     def select(self, context: RouteContext) -> Selection:
+        return self._pack(self._triggered(context))
+
+    def _candidates(self) -> list[Entry]:
+        """Every eligible entry that is not always on, by id."""
         base, settings = self.base, self.settings
-        reasons_limit = limit("reasons_per_entry")
+        taken = {entry.id for entry, _reason in self.always}
+        return [entry for entry in base.active()
+                if entry.id not in taken and eligibility(entry, base.as_of, settings.include_drafts) is None]
+
+    def _triggered(self, context: RouteContext) -> list[tuple]:
+        """The entries this change triggers as (entry, score, reasons), the best match first."""
         words = {change.path: normalise(change.text) for change in context.changes}
         tokens = {change.path: {token.lower() for token in _IDENTIFIER.findall(change.text)}
                   for change in context.changes}
         request = normalise(context.request)
-        ordered = [(entry, 0, [reason], True) for entry, reason in self.always]
-        taken = {entry.id for entry, *_ in ordered}
         triggered = []
-        for entry in base.active():
-            if entry.id in taken or eligibility(entry, base.as_of, settings.include_drafts) is not None:
-                continue
+        for entry in self._candidates():
             score, reasons = _matches(entry, context, words, tokens, request)
-            if score >= settings.min_score:
-                triggered.append((entry, score, reasons, False))
+            if score >= self.settings.min_score:
+                triggered.append((entry, score, reasons))
         # Two passes: repository entries, which the reviewed repository controls, only take the room the
         # built-in and organisation entries leave, however well they match.
         triggered.sort(key=lambda row: (row[0].layer == "repository", -row[1], row[0].rank, row[0].id))
+        return triggered
+
+    def _pack(self, rows: list[tuple]) -> Selection:
+        """First-fit packing: the always-on prefix, then `rows` in their order."""
+        base, settings = self.base, self.settings
+        reasons_limit = limit("reasons_per_entry")
+        ordered = [(entry, 0, [reason], True) for entry, reason in self.always]
+        ordered += [(entry, score, reasons, False) for entry, score, reasons in rows]
         chosen, skipped, room, prefix_broken, broken_reason = [], [], self.budget, False, ""
         room_bytes = self.room_bytes
-        for entry, score, reasons, always in ordered + triggered:
+        for entry, score, reasons, always in ordered:
             text, cost = self.rendered[entry.id], self.cost[entry.id]
             over_bytes = room_bytes is not None and cost > room_bytes
             # The always-on block is a fixed prefix: once one of it does not fit, nothing after it is added.
@@ -335,6 +349,55 @@ class KeywordRouter:
                          tuple(skipped), packs, overrides, {item.id: self.rendered[item.id] for item in chosen})
 
 
+class RandomRouter(KeywordRouter):
+    """A control for measurement, never a way to review: entries drawn by a seed, to the size the keyword
+    router would have chosen for the same change.
+
+    It answers whether routed knowledge helps a review beyond making the packet longer. The always-on
+    entries stay. The triggered ones are replaced by a draw from the eligible entries the change does not
+    trigger, to the size nearest the characters the keyword selection took: entries are taken in the order
+    of the draw while they fit that size, and one that goes over it is taken when that lands nearer the size
+    than leaving it out, which ends the draw. Taking only entries that fit would favour short entries and
+    make these packets shorter than the routed ones. The draw shares no entry with the keyword selection,
+    and a change that triggers nothing draws nothing. The budget and the packet room bound it as always.
+
+    The draw orders the entries by the SHA-256 of the seed, the change and the entry id. The same seed and
+    change therefore give the same draw on every platform and Python version, and another seed or another
+    change gives another. Repository entries still come after every other entry. The trace names the
+    router, and each drawn entry's reason gives the seed, its place in the draw and the size aimed at.
+    """
+
+    name = "random"
+
+    def select(self, context: RouteContext) -> Selection:
+        triggered = self._triggered(context)
+        size = sum(item.chars for item in self._pack(triggered).entries if not item.always)
+        matched = {entry.id for entry, _score, _reasons in triggered}
+        seed = self.settings.random_seed
+        change = digest(canonical({"paths": sorted(context.paths), "profile": context.profile,
+                                   "request": context.request,
+                                   "changes": sorted([item.path, item.text] for item in context.changes)}))
+        drawn = sorted((entry for entry in self._candidates() if entry.id not in matched),
+                       key=lambda entry: (entry.layer == "repository",
+                                          digest(f"{seed}:{change}:{entry.id}".encode())))
+        rows, left = [], size
+        for place, entry in enumerate(drawn, 1):
+            if left <= 0:
+                break
+            length = len(self.rendered[entry.id])
+            if length <= left or length - left < left:  # it fits, or going over lands nearer than stopping
+                rows.append((entry, 0, [f"random draw {place} of {len(drawn)} untriggered, seed {seed}, "
+                                        f"to fill {size} characters"]))
+                left -= length
+        return self._pack(rows)
+
+
+_ROUTERS = {router.name: router for router in (KeywordRouter, RandomRouter)}
+
+
 def router_for(base: KnowledgeBase, *, budget_chars: int | None = None, room_bytes: int | None = None) -> Router:
     """The router the settings name. "model" is reserved and refused until it exists."""
-    return KeywordRouter(base, budget_chars=budget_chars, room_bytes=room_bytes)
+    router = _ROUTERS.get(base.settings.router)
+    if router is None:
+        raise AssistantError("knowledge_router_unavailable", {"router": base.settings.router})
+    return router(base, budget_chars=budget_chars, room_bytes=room_bytes)
