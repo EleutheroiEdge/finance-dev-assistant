@@ -7,6 +7,7 @@ import pytest
 
 from finassist import scope
 from finassist.cli import main
+from finassist.errors import AssistantError
 
 
 def _git(repo, *args):
@@ -35,9 +36,9 @@ def other_owner(tmp_path, monkeypatch):
         original = getattr(scope, name)
         monkeypatch.setattr(scope, name, lambda original=original: {
             **original(), "GIT_TEST_ASSUME_DIFFERENT_OWNER": "1", "GIT_CONFIG_NOSYSTEM": "1"})
-    scope._trusted_folder.cache_clear()
+    scope._TRUSTED.clear()
     yield repo, home
-    scope._trusted_folder.cache_clear()
+    scope._TRUSTED.clear()
 
 
 def _plan(repo, tmp_path):
@@ -79,5 +80,25 @@ def test_an_ordinary_checkout_gets_no_option(tmp_path):
     repo = tmp_path / "repo"
     repo.mkdir()
     _git(repo, "init", "-q")
-    scope._trusted_folder.cache_clear()
+    scope._TRUSTED.clear()
     assert scope._trusted_folder(str(repo)) == ()
+
+
+def test_status_in_a_trusted_checkout_of_another_user_works(other_owner):
+    repo, home = other_owner
+    (home / ".gitconfig").write_text(f"[safe]\n\tdirectory = {repo.as_posix()}\n", encoding="utf-8")
+    assert scope.worktree_changes(repo) == ""
+
+
+def test_status_in_an_untrusted_checkout_of_another_user_has_its_own_code(other_owner):
+    repo, _home = other_owner
+    with pytest.raises(AssistantError) as raised:
+        scope.worktree_changes(repo)
+    assert raised.value.code == "repository_owned_by_another_user"
+
+
+def test_trust_added_later_takes_effect_in_the_same_process(other_owner):
+    repo, home = other_owner
+    assert scope._trusted_folder(str(repo)) == ()
+    (home / ".gitconfig").write_text(f"[safe]\n\tdirectory = {repo.as_posix()}\n", encoding="utf-8")
+    assert scope._trusted_folder(str(repo))[0] == "-c"

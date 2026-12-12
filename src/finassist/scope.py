@@ -60,29 +60,42 @@ def _host_config_environment() -> dict[str, str]:
 _DUBIOUS = b"fatal: detected dubious ownership in repository at '"
 
 
-@lru_cache(maxsize=32)
+_TRUSTED: dict[str, tuple[str, ...]] = {}
+
+
 def _trusted_folder(folder: str) -> tuple[str, ...]:
     """`-c safe.directory=<folder>` when Git refuses `folder` as owned by another user and the person trusts it.
 
     Every other call runs with the global and system configuration off, so the person's own
     `safe.directory` was never seen. Here Git reads only that question in the normal scopes: the
     folder is trusted when the same read succeeds there. The option names the one folder Git
-    named, never `*`. Remembered per folder for one process; ownership does not change mid-command.
+    named, never `*`; on Windows a network folder gets Git's own `%(prefix)/` spelling. An answer
+    is remembered per folder for the process, except a refusal, so trust added later takes effect.
     """
+    if folder in _TRUSTED:
+        return _TRUSTED[folder]
     git_path = find_tool("git")
     probe = [git_path, "--no-optional-locks", "-c", "core.fsmonitor=false", "-c", "core.hooksPath=" + os.devnull,
              "-C", folder, "rev-parse", "--git-dir"]
     try:
         isolated = subprocess.run(probe, env=git_environment(), capture_output=True, timeout=10, check=False)
-        line = next((item for item in isolated.stderr.lower().splitlines() if item.startswith(_DUBIOUS)), None)
+        lines = isolated.stderr.splitlines()
+        line = next((item.rstrip() for item in lines if item.lower().startswith(_DUBIOUS)), None)
         if line is None:
+            _TRUSTED[folder] = ()
             return ()
-        named = isolated.stderr.splitlines()[isolated.stderr.lower().splitlines().index(line)]
-        named = os.fsdecode(named[len(_DUBIOUS):].rstrip()[:-1])
+        if not line.endswith(b"'") or len(line) <= len(_DUBIOUS) + 1:
+            return ()  # Not Git's usual message: leave the refusal to Git.
+        named = os.fsdecode(line[len(_DUBIOUS):-1])
         host = subprocess.run(probe, env=_host_config_environment(), capture_output=True, timeout=10, check=False)
     except (OSError, subprocess.SubprocessError):
         return ()
-    return ("-c", "safe.directory=" + named) if host.returncode == 0 and named else ()
+    if host.returncode != 0 or named == "*":
+        return ()
+    if os.name == "nt" and named.startswith("//"):
+        named = "%(prefix)/" + named  # Git for Windows' spelling for a network folder, as its own hint gives it.
+    _TRUSTED[folder] = ("-c", "safe.directory=" + named)
+    return _TRUSTED[folder]
 
 
 def _global_excludes(repo: Path) -> list[str]:

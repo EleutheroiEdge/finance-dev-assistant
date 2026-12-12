@@ -78,8 +78,9 @@ def not_utf8(code: str, data: bytes) -> AssistantError:
     zeros = head.count(0)
     quads = len(head) >= 4 and len(head) % 4 == 0
     if head.startswith((b"\xff\xfe\x00\x00", b"\x00\x00\xfe\xff")) or quads and (
-            not any(head[1::4] + head[2::4] + head[3::4]) or not any(head[0::4] + head[1::4] + head[2::4])):
-        encoding = "utf32"  # Or three zero bytes in every group of four, as in ASCII text saved as UTF-32.
+            all(head[0::4]) and not any(head[1::4] + head[2::4] + head[3::4])
+            or all(head[3::4]) and not any(head[0::4] + head[1::4] + head[2::4])):
+        encoding = "utf32"  # Or one non-zero byte and three zero bytes in every group of four, as in ASCII UTF-32.
     elif head.startswith((b"\xff\xfe", b"\xfe\xff")) or (len(head) >= 4 and len(head) <= 3 * zeros <= 2 * len(head)):
         encoding = "utf16"  # Or every other byte zero, as in ASCII text saved as UTF-16 without a mark.
     elif zeros:
