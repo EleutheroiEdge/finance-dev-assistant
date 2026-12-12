@@ -57,6 +57,34 @@ def _host_config_environment() -> dict[str, str]:
     return environment
 
 
+_DUBIOUS = b"fatal: detected dubious ownership in repository at '"
+
+
+@lru_cache(maxsize=32)
+def _trusted_folder(folder: str) -> tuple[str, ...]:
+    """`-c safe.directory=<folder>` when Git refuses `folder` as owned by another user and the person trusts it.
+
+    Every other call runs with the global and system configuration off, so the person's own
+    `safe.directory` was never seen. Here Git reads only that question in the normal scopes: the
+    folder is trusted when the same read succeeds there. The option names the one folder Git
+    named, never `*`. Remembered per folder for one process; ownership does not change mid-command.
+    """
+    git_path = find_tool("git")
+    probe = [git_path, "--no-optional-locks", "-c", "core.fsmonitor=false", "-c", "core.hooksPath=" + os.devnull,
+             "-C", folder, "rev-parse", "--git-dir"]
+    try:
+        isolated = subprocess.run(probe, env=git_environment(), capture_output=True, timeout=10, check=False)
+        line = next((item for item in isolated.stderr.lower().splitlines() if item.startswith(_DUBIOUS)), None)
+        if line is None:
+            return ()
+        named = isolated.stderr.splitlines()[isolated.stderr.lower().splitlines().index(line)]
+        named = os.fsdecode(named[len(_DUBIOUS):].rstrip()[:-1])
+        host = subprocess.run(probe, env=_host_config_environment(), capture_output=True, timeout=10, check=False)
+    except (OSError, subprocess.SubprocessError):
+        return ()
+    return ("-c", "safe.directory=" + named) if host.returncode == 0 and named else ()
+
+
 def _global_excludes(repo: Path) -> list[str]:
     """The person's own global ignore file, as an option for `git status` in `repo`, or nothing.
 
@@ -75,7 +103,8 @@ def _global_excludes(repo: Path) -> list[str]:
     try:
         # No scope flag: Git then reads every file the repository uses, includes and worktree files too,
         # and the isolated environment has already turned the global and system files off.
-        local = subprocess.run([git_path, "-C", str(repo), "config", "--get", "core.excludesFile"],
+        local = subprocess.run([git_path, *_trusted_folder(str(Path(repo).absolute())), "-C", str(repo), "config",
+                                "--get", "core.excludesFile"],
                                capture_output=True, env=git_environment(), timeout=10, check=False)
         if local.returncode != 1:  # set here (0), or unreadable: leave it to the repository
             return []
@@ -163,7 +192,7 @@ def _supports_no_lazy_fetch(executable: str) -> bool:
     return result.returncode == 0
 
 
-def _offline_git_options(repo: Path, executable: str) -> list[str]:
+def _offline_git_options(repo: Path, executable: str, trusted: tuple[str, ...] = ()) -> list[str]:
     if _supports_no_lazy_fetch(executable):
         return ["--no-lazy-fetch"]
     # Older Git silently ignores the environment variable. Read only config
@@ -172,7 +201,7 @@ def _offline_git_options(repo: Path, executable: str) -> list[str]:
     try:
         result = subprocess.run([
             executable, "--no-optional-locks", "-c", "core.fsmonitor=false",
-            "-c", "core.hooksPath=" + os.devnull, "-C", str(repo), "config",
+            "-c", "core.hooksPath=" + os.devnull, *trusted, "-C", str(repo), "config",
             "--name-only", "--get-regexp",
             r"^(remote\..*\.(promisor|partialclonefilter)|extensions\.partialclone)$",
         ], env=git_environment(), capture_output=True, timeout=10, check=False)
@@ -187,7 +216,8 @@ def _offline_git_options(repo: Path, executable: str) -> list[str]:
 
 def git_command(repo: Path, *args: str) -> list[str]:
     executable = find_tool("git")
-    offline = _offline_git_options(repo, executable)
+    trusted = _trusted_folder(str(Path(repo).absolute()))
+    offline = _offline_git_options(repo, executable, trusted)
     newline = _newline_options(repo) if args and args[0] in {"status", "apply"} else []
     if args and args[0] == "status":
         newline += _global_excludes(repo)
@@ -200,6 +230,7 @@ def git_command(repo: Path, *args: str) -> list[str]:
         "core.fsmonitor=false",
         "-c",
         "core.hooksPath=" + os.devnull,
+        *trusted,
         *newline,
         "-C",
         str(repo),
@@ -294,6 +325,8 @@ def _git_failure(stderr, repo: Path) -> AssistantError:
     """
     lines = (stderr if isinstance(stderr, bytes) else b"").lower().splitlines()
     folder = Path(repo).absolute()
+    if any(line.startswith(_DUBIOUS) for line in lines):
+        return AssistantError("repository_owned_by_another_user")
     if any(line.startswith(b"fatal: cannot change to") for line in lines):
         try:
             folder.stat()

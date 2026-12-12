@@ -6,6 +6,9 @@ import subprocess
 import pytest
 
 from finassist.cli import main
+from finassist.config import Config
+from finassist.errors import AssistantError
+from finassist.workspace import export_snapshot
 from finassist.errors import not_utf8
 
 
@@ -14,6 +17,12 @@ from finassist.errors import not_utf8
     ("x = 1\n".encode("utf-16-le"), "utf16"),
     ("x = 1\n".encode("utf-16-be"), "utf16"),
     ("x = 1\n".encode("utf-32"), "utf32"),
+    (b"\x00\x00\xfe\xff" + "x = 1\n".encode("utf-32-be"), "utf32"),
+    ("x = 1\n".encode("utf-32-le"), "utf32"),
+    ("x = 1\n".encode("utf-32-be"), "utf32"),
+    (b"\xe9", "legacy_8bit"),
+    (b"\xe9\x00", "binary"),
+    (b"\x00\xe9\x00", "binary"),
     ('name = "café"\n'.encode("latin-1"), "legacy_8bit"),
     ("“quoted”\n".encode("cp1252"), "legacy_8bit"),
     (b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR\xff", "binary"),
@@ -43,3 +52,30 @@ def test_plan_names_the_encoding_and_both_ways_out(tmp_path, capsys):
     error = json.loads(capsys.readouterr().err.splitlines()[-1])
     assert (error["code"], error["encoding"]) == ("non_text_blob", "utf16")
     assert "skip-and-report" in error["hint"] and "UTF-8" in error["hint"]
+
+
+def test_the_check_snapshot_names_the_encoding(tmp_path):
+    repo = tmp_path / "repo"
+    (repo / "src").mkdir(parents=True)
+    _git(repo, "init", "-q")
+    (repo / "src" / "calc.py").write_bytes('name = "café"\n'.encode("latin-1"))
+    _git(repo, "add", ".")
+    _git(repo, "commit", "-q", "-m", "head")
+    with pytest.raises(AssistantError) as raised:
+        export_snapshot(repo, "HEAD", tmp_path / "snapshot", Config(allow_paths=("src/",)))
+    assert (raised.value.code, raised.value.public_details) == ("snapshot_non_text_blob", {"encoding": "legacy_8bit"})
+
+
+def test_a_placeholder_enrolment_names_the_encoding(tmp_path):
+    pytest.importorskip("yaml")
+    from finassist.placeholder_occurrences import enroll
+
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    _git(repo, "init", "-q")
+    (repo / "settings.yaml").write_bytes("token: placeholder\n".encode("utf-16"))
+    _git(repo, "add", ".")
+    _git(repo, "commit", "-q", "-m", "head")
+    with pytest.raises(AssistantError) as raised:
+        enroll(repo, "HEAD", "settings.yaml", 1)
+    assert (raised.value.code, raised.value.public_details) == ("non_text_blob", {"encoding": "utf16"})

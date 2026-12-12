@@ -91,6 +91,12 @@ All notable changes to finledgerpoli are documented here, following [Keep a Chan
 
 ### Changed
 
+- **A checkout owned by another user.** Git refuses a repository whose folder another user owns, as
+  in many dev containers. Since every Git call runs with the global configuration off, your own
+  `safe.directory` was never seen, and the result was `git_read_failed`. Now, when Git names the
+  folder and your Git configuration trusts it, that one folder is passed as `safe.directory`, never
+  `*`. When it does not, the new code `repository_owned_by_another_user` says so and names the
+  `git config` line to run.
 - **A file that is not UTF-8 says what it looks like.** `non_text_blob` and `snapshot_non_text_blob`
   now carry `encoding`: `utf16`, `utf32`, `legacy_8bit` (Latin-1, Windows-1252 and similar) or
   `binary`. The `non_text_blob` hint names both ways out: convert the file to UTF-8, or set
