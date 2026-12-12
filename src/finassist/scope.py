@@ -61,6 +61,7 @@ _DUBIOUS = b"fatal: detected dubious ownership in repository at '"
 
 
 _TRUSTED: dict[str, tuple[str, ...]] = {}
+_TRUSTED_LIMIT = 64  # Folders remembered per process; a long-running watch starts over past this.
 
 
 def _trusted_folder(folder: str) -> tuple[str, ...]:
@@ -70,7 +71,8 @@ def _trusted_folder(folder: str) -> tuple[str, ...]:
     `safe.directory` was never seen. Here Git reads only that question in the normal scopes: the
     folder is trusted when the same read succeeds there. The option names the one folder Git
     named, never `*`; on Windows a network folder gets Git's own `%(prefix)/` spelling. An answer
-    is remembered per folder for the process, except a refusal, so trust added later takes effect.
+    is remembered per folder for the process only when Git read the folder or the person trusts it,
+    so trust added later, or a folder that appears later, is read again.
     """
     if folder in _TRUSTED:
         return _TRUSTED[folder]
@@ -82,7 +84,8 @@ def _trusted_folder(folder: str) -> tuple[str, ...]:
         lines = isolated.stderr.splitlines()
         line = next((item.rstrip() for item in lines if item.lower().startswith(_DUBIOUS)), None)
         if line is None:
-            _TRUSTED[folder] = ()
+            if isolated.returncode == 0:
+                _remember(folder, ())
             return ()
         if not line.endswith(b"'") or len(line) <= len(_DUBIOUS) + 1:
             return ()  # Not Git's usual message: leave the refusal to Git.
@@ -94,8 +97,14 @@ def _trusted_folder(folder: str) -> tuple[str, ...]:
         return ()
     if os.name == "nt" and named.startswith("//"):
         named = "%(prefix)/" + named  # Git for Windows' spelling for a network folder, as its own hint gives it.
-    _TRUSTED[folder] = ("-c", "safe.directory=" + named)
-    return _TRUSTED[folder]
+    return _remember(folder, ("-c", "safe.directory=" + named))
+
+
+def _remember(folder: str, options: tuple[str, ...]) -> tuple[str, ...]:
+    if len(_TRUSTED) >= _TRUSTED_LIMIT:
+        _TRUSTED.clear()
+    _TRUSTED[folder] = options
+    return options
 
 
 def _global_excludes(repo: Path) -> list[str]:
