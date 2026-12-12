@@ -193,8 +193,12 @@ Version 1 is deterministic: the same change and the same packs always give the s
   entries in the same order. However well a repository entry matches, it cannot push out a built-in
   or organisation entry. The block presents the entries in this order, and the trace records each
   one's layer.
-- **Budget:** first-fit in that order. An entry that does not fit what is left is recorded under
-  `skipped` with the reason `over budget`, and smaller triggered entries after it may still fit.
+- **Budget:** first-fit in that order. `budget_chars` counts characters of entry text, as the trace's
+  `chars` and `total_chars` do. In a review the block must also fit the room the packet limit leaves,
+  counted in bytes of the encoded packet, where a character outside ASCII takes 6 or 12 bytes. An entry
+  that does not fit what is left of the budget is recorded under `skipped` with the reason
+  `over budget`, one that fits the budget but not the room with `over packet room`; smaller triggered
+  entries after it may still fit.
   The always-on block is the exception: when a packet has less room than the budget and one
   always-on entry does not fit, it and every entry after it are skipped, so the block stays a
   fixed prefix.
@@ -339,7 +343,7 @@ stderr.
 | `knowledge list` | Packs with layer, version, hash and counts by status; overrides; disabled and always-on ids |
 | `knowledge show ID` | One entry: metadata, body, hash, eligibility and staleness |
 | `knowledge search [TEXT] [--topic T] [--authority RANK-OR-NAME] [--status S] [--stale]` | Matching entries, strongest authority first |
-| `knowledge validate [PATH ...]` | `valid`, packs and every issue; with paths, validates those folders as organisation packs |
+| `knowledge validate [PATH ...]` | `valid`, packs and every issue (`code`, `pack`, `entry`, `field` when known, and `layer`); with paths, validates those folders as organisation packs |
 | `knowledge check [--strict]` | Entries that need updating, with reasons |
 | `knowledge route --diff FILE \| --paths P ... \| --text T` | The selection and its reasons; `model_called` is always false |
 | `knowledge propose --output FILE` | Writes the update proposal; audited |
@@ -353,8 +357,8 @@ stderr.
   entries and 4,000,000 bytes; a layer at most 64 packs.
 - An entry has at most 16 sources and 64 triggers of each kind; a trace keeps at most 8 reasons
   per entry, while the score counts every match.
-- The block never exceeds `budget_chars`, nor the room the packet limit leaves after the changed
-  files.
+- The block never exceeds `budget_chars` characters, nor the bytes the packet limit leaves after the
+  changed files.
 
 The built-in `example` pack is synthetic: its entries are drafts with made-up triggers, so it is
 never chosen for a real review. Copy it to start a pack of your own; the US packs above show

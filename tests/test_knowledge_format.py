@@ -11,6 +11,7 @@ from finassist.config import Config, config_hash, load_config
 from finassist.errors import AssistantError
 from finassist.knowledge import DirectoryReader, ResourceReader, split_entry
 from finassist.knowledge_layers import load_knowledge
+from finassist.knowledge_review import config_directory
 from finassist.knowledge_settings import KnowledgeSettings, knowledge_settings, settings_sources
 from finassist.policy_fixtures import load_policy_config
 
@@ -146,7 +147,7 @@ def test_relative_paths_start_at_the_configuration_folder(tmp_path, monkeypatch)
     (tmp_path / "config/finassist.json").write_text(json.dumps({"knowledge": {"paths": ["packs/house"]}}))
     config = load_config(tmp_path / "config/finassist.json")
     monkeypatch.chdir(tmp_path)
-    base = load_knowledge(knowledge_settings(config.knowledge), config_directory=config._config_directory,
+    base = load_knowledge(knowledge_settings(config.knowledge), config_directory=config_directory(config),
                           built_in=DirectoryReader(tmp_path / "config"), today=TODAY)
     assert "acme.rule.one" in base.entries
 

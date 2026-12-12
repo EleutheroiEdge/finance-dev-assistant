@@ -75,7 +75,9 @@ All notable changes to finledgerpoli are documented here, following [Keep a Chan
   `--kind knowledge-entry`) are new. Packs come from three layers: built-in, your own folders
   (`knowledge.paths`), and an optional repository folder read only at the base revision, which may only add
   entries and only into the room the others leave. A deterministic router chooses entries by path,
-  identifier and keyword triggers, within a character budget, and records why. The chosen entries travel
+  identifier and keyword triggers, within a character budget and the bytes the packet limit leaves, and
+  records why. The trace's `budget_chars` is the configured character budget; an entry that fits it but
+  not the packet's remaining bytes is listed under `skipped` as `over packet room`. The chosen entries travel
   in the packet's new optional `knowledge` block between two boundary lines with a random token, so the
   packet hash, request hash, spend estimate and every screen cover them; the review report and the
   `review_requested` audit event record the selection. New `finassist knowledge` commands (`list`, `show`,
