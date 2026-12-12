@@ -40,7 +40,8 @@ def test_a_report_from_before_the_version_field_is_read_as_before(gate_bundle): 
     assert verify_gate(packet, earlier, checks, config, head, state)["status"] == "eligible-for-human-review"
 
 
-@pytest.mark.parametrize(("version", "found"), [(4, 4), (2, 2), ("3", None), (None, None)])
+@pytest.mark.parametrize(("version", "found"), [(4, 4), (2, 2), ("3", None), (None, None), (3.0, None),
+                                                (True, None)])
 def test_a_report_with_a_version_this_one_does_not_know_is_refused(gate_bundle, version, found):  # noqa: F811
     packet, review, checks, config, head, state = gate_bundle
     with pytest.raises(AssistantError) as raised:
