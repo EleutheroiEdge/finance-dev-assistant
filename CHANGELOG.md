@@ -30,11 +30,16 @@ All notable changes to finledgerpoli are documented here, following [Keep a Chan
   identifier moves to `gate-policy:20`.
 - **A random selection of knowledge, for measurement.** `"knowledge": {"router": "random",
   "random_seed": N}` keeps the always-on entries and replaces the triggered ones with a seeded draw of
-  eligible entries the change does not trigger, to about the number of characters the keyword router would have chosen for the same
-  change. It is a control for telling the effect of the right entries from the effect of a longer
+  eligible entries the change does not trigger, to about the number of characters the keyword router
+  would have chosen for the same change. It is a control for telling the effect of the right entries from the effect of a longer
   packet, never a way to review: it is off by default, needs a seed, and a repository-level
   configuration cannot choose it. The trace names the router, the seed and each entry's place in the
   draw. The configuration schema identifier moves to `config:8` and the CI policy's to `ci-policy:8`.
+- **The model reads the knowledge, not how it was chosen.** A packet's `knowledge` block still holds
+  the whole trace of the selection, and the report and the audit record it. The request to the model
+  now carries only the block's notice, boundary token and text: no router name, scores, reasons or
+  list of entries left out. The request hash and the spend estimate follow what is sent, and the
+  reviewer's instruction line says the entries were chosen for the change, without saying how.
 - **The dashboard has a Knowledge page.** It shows the packs in each configured layer, their entries
   with search and filters by kind, pack, layer, status and whether an entry needs updating, one entry's
   metadata, sources and text, and every effective `knowledge.*` setting with whether it comes from the

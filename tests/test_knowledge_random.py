@@ -1,6 +1,7 @@
 """The seeded random router: a same-size control for measuring what routed knowledge adds."""
 
 from dataclasses import replace
+import json
 
 import pytest
 
@@ -137,3 +138,30 @@ def test_a_packet_planned_with_the_random_router_passes_every_packet_check(repos
     from finassist.knowledge_review import knowledge_drift
 
     assert knowledge_drift(packet, config, repo) == {"compared": 1, "changed": [], "unavailable": []}
+
+
+def test_the_model_cannot_tell_the_random_router_from_the_keyword_one(repository, tmp_path):
+    """The request carries the text of the block and the same instructions; the trace stays in the packet."""
+    from finassist.knowledge_review import knowledge_instructions, model_packet
+
+    repo, base, head = repository
+    triggers = {"keywords": ["deposits"], "paths": ["src/cash.py"], "identifiers": ["balance"]}
+    folder = write_pack(tmp_path / "packs", "house", [meta("acme.cash.deposits", triggers=triggers),
+                                                      *(meta(f"acme.other.{number}") for number in range(6))])
+    seen = {}
+    for router, settings in (("keywords", {}), ("random", {"router": "random", "random_seed": 3})):
+        config = replace(Config(), knowledge={"paths": [str(folder)], **settings})
+        packet = build_packet(repo, base, head, config)
+        assert packet["knowledge"]["router"] == router
+        view = model_packet(packet)
+        assert set(view["knowledge"]) == {"boundary", "notice", "text"}
+        body = json.dumps(view)
+        for word in ("router", "reasons", "random", "seed", "skipped", "score", "keywords"):
+            assert word not in body
+        seen[router] = (view, knowledge_instructions(config.instructions(), packet))
+    (routed, routed_system), (drawn, drawn_system) = seen["keywords"], seen["random"]
+    assert routed_system == drawn_system and routed["knowledge"]["notice"] == drawn["knowledge"]["notice"]
+    assert set(routed) == set(drawn)
+    differing = {key for key in routed if routed[key] != drawn[key]}
+    assert differing == {"knowledge", "packet_hash"}
+    assert "acme.cash.deposits" in routed["knowledge"]["text"] and "acme.other." in drawn["knowledge"]["text"]

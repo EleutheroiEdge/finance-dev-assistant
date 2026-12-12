@@ -63,7 +63,9 @@ def spend_estimate(packet: dict, system: str, request_body: bytes, config: Confi
                    *, policy_bound: bool) -> tuple[int, Decimal]:
     """A conservative byte-based estimate plus envelope allowance is a planning
     reservation, not a provider-enforced billing cap or tokenizer guarantee."""
-    input_bound = len(canonical(packet)) + len(system.encode()) + ENVELOPE_ALLOWANCE
+    from .knowledge_review import model_packet
+
+    input_bound = len(canonical(model_packet(packet))) + len(system.encode()) + ENVELOPE_ALLOWANCE
     if policy_bound:
         input_bound = max(input_bound, len(request_body) + ENVELOPE_ALLOWANCE)
     return input_bound, reserved_usd(input_bound, config.max_output_tokens, config.input_usd_per_million,
