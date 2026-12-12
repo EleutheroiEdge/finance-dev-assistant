@@ -33,6 +33,7 @@ from typing import Protocol
 from .errors import AssistantError
 from .knowledge import Entry, knowledge_format, limit
 from .knowledge_layers import KnowledgeBase
+from .security import canonical
 
 RULE_VERSION = 1
 _IDENTIFIER = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
@@ -242,7 +243,7 @@ class KeywordRouter:
 
     name = "keywords"
 
-    def __init__(self, base: KnowledgeBase, *, budget_chars: int | None = None):
+    def __init__(self, base: KnowledgeBase, *, budget_chars: int | None = None, room_bytes: int | None = None):
         settings = base.settings
         if settings.router != self.name:
             raise AssistantError("knowledge_router_unavailable", {"router": settings.router})
@@ -251,6 +252,11 @@ class KeywordRouter:
         self.budget = settings.budget_chars if budget_chars is None else min(budget_chars, settings.budget_chars)
         self.rendered = {entry.id: render_entry(entry, base.pack(entry.pack, entry.layer).version)
                          for entry in base.active()}
+        # The budget counts characters, as the trace and the packet check do. The packet room counts the
+        # bytes an entry adds to the encoded packet: its JSON-escaped text and the blank line before it, so
+        # a character outside ASCII costs 6 or 12 bytes there.
+        self.room_bytes = room_bytes
+        self.cost = {key: len(canonical(text)) + 2 for key, text in self.rendered.items()}
         self.always = self._always()
         needed = sum(len(self.rendered[entry.id]) for entry, _reason in self.always)
         if needed > settings.budget_chars:
@@ -301,14 +307,19 @@ class KeywordRouter:
         # built-in and organisation entries leave, however well they match.
         triggered.sort(key=lambda row: (row[0].layer == "repository", -row[1], row[0].rank, row[0].id))
         chosen, skipped, room, prefix_broken = [], [], self.budget, False
+        room_bytes = self.room_bytes
         for entry, score, reasons, always in ordered + triggered:
-            text = self.rendered[entry.id]
+            text, cost = self.rendered[entry.id], self.cost[entry.id]
+            over_bytes = room_bytes is not None and cost > room_bytes
             # The always-on block is a fixed prefix: once one of it does not fit, nothing after it is added.
-            if len(text) > room or prefix_broken:
+            if len(text) > room or over_bytes or prefix_broken:
                 prefix_broken = prefix_broken or always
-                skipped.append({"id": entry.id, "reason": "over budget"})
+                reason = "over packet room" if over_bytes and len(text) <= room else "over budget"
+                skipped.append({"id": entry.id, "reason": reason})
                 continue
             room -= len(text)
+            if room_bytes is not None:
+                room_bytes -= cost
             chosen.append(Chosen(entry.id, entry.pack, entry.layer, entry.sha256, entry.status, entry.rank, score,
                                  tuple(reasons[:reasons_limit]), len(text), always))
         used = {(item.pack, item.layer) for item in chosen}
@@ -319,6 +330,6 @@ class KeywordRouter:
                          tuple(skipped), packs, overrides, {item.id: self.rendered[item.id] for item in chosen})
 
 
-def router_for(base: KnowledgeBase, *, budget_chars: int | None = None) -> Router:
+def router_for(base: KnowledgeBase, *, budget_chars: int | None = None, room_bytes: int | None = None) -> Router:
     """The router the settings name. "model" is reserved and refused until it exists."""
-    return KeywordRouter(base, budget_chars=budget_chars)
+    return KeywordRouter(base, budget_chars=budget_chars, room_bytes=room_bytes)

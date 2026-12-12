@@ -14,7 +14,7 @@ from .errors import AssistantError
 from .knowledge import knowledge_format
 from .knowledge_layers import KnowledgeBase, load_knowledge
 from .knowledge_router import (RouteContext, context_from_diff, eligibility, normalise, router_for)
-from .knowledge_review import settings_of
+from .knowledge_review import config_directory, settings_of
 from .knowledge_settings import parse_date
 from .security import canonical, digest, regular_path, write_private
 
@@ -82,7 +82,7 @@ def _load(args, config, **kwargs) -> KnowledgeBase:
 
         repo = regular_path(repo)
         revision = resolve(repo, revision)
-    return load_knowledge(_settings(args, config), config_directory=getattr(config, "_config_directory", None),
+    return load_knowledge(_settings(args, config), config_directory=config_directory(config),
                           repo=repo, revision=revision, extra_patterns=config.extra_sensitive_patterns, **kwargs)
 
 
@@ -102,7 +102,7 @@ def stale_reasons(entry, base: KnowledgeBase) -> list[str]:
     if until is not None and until <= base.as_of and entry.status != "superseded":
         reasons.append("effective_expired")
     if any(row["code"] == "entry_official_source_missing" and row["entry"] == entry.id
-           and row["pack"] == entry.pack for row in base.issues):
+           and row["pack"] == entry.pack and row["layer"] == entry.layer for row in base.issues):
         reasons.append("official_source_missing")
     if entry.status == "draft":
         reasons.append("draft")

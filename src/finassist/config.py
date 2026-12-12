@@ -56,6 +56,18 @@ class LoadedProfiles(dict):
         self.inline = deepcopy(inline)
 
 
+class LoadedKnowledge(dict):
+    """`knowledge` settings that remember the folder their relative paths start from.
+
+    A plain dict for equality, hashing and serialization. The folder travels with the value, so a copy
+    made with `dataclasses.replace` keeps it, which an attribute on the configuration object did not.
+    """
+
+    def __init__(self, *args, directory=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.directory = directory
+
+
 # The largest packet, or gate request, a configuration or policy may allow. The defaults stay
 # small; a range too large for them needs a deliberate, reviewed limit.
 MAX_PACKET_BYTES = 8_000_000
@@ -642,7 +654,8 @@ def load_config(path: Path | None = None, *, content: bytes | None = None,
         # persisted configuration/hash documents, like resolved profile origins.
         object.__setattr__(loaded, "_deprecated_options", tuple(deprecated))
         # Where relative knowledge.paths start: the configuration file's folder. Not part of any hash.
-        object.__setattr__(loaded, "_config_directory", None if path is None else path.parent)
+        object.__setattr__(loaded, "knowledge",
+                           LoadedKnowledge(loaded.knowledge, directory=None if path is None else path.parent))
         return loaded
     except (ValueError, TypeError, OSError) as exc:
         raise AssistantError("invalid_config") from exc

@@ -55,11 +55,11 @@ def _layer(readers, layer: str, base: KnowledgeBase, extra_patterns, waiting: Wa
         for folder in pack_folders(reader):
             pack, found = read_pack(reader, folder, layer=layer, domains=source_domains(base.settings, layer),
                                     today=base.as_of, extra_patterns=extra_patterns, waiting=waiting)
-            base.issues += found
+            base.issues += [{**row, "layer": layer} for row in found]
             if pack is None:
                 continue
             if pack.id in seen_packs:
-                base.issues.append(issue("duplicate_pack_id", pack.id))
+                base.issues.append({**issue("duplicate_pack_id", pack.id), "layer": layer})
                 continue
             seen_packs.add(pack.id)
             packs.append(pack)
@@ -101,13 +101,14 @@ def load_knowledge(settings: KnowledgeSettings, *, config_directory: Path | None
             base.packs.append(pack)
             for entry in pack.entries:
                 if entry.id in layer_ids:
-                    base.issues.append(issue("duplicate_entry_id", pack.id, entry.id))
+                    base.issues.append({**issue("duplicate_entry_id", pack.id, entry.id), "layer": layer})
                     continue
                 layer_ids.add(entry.id)
                 previous = base.entries.get(entry.id)
                 if previous is not None:
                     if layer == "repository":
-                        base.issues.append(issue("repository_entry_collision", pack.id, entry.id))
+                        base.issues.append({**issue("repository_entry_collision", pack.id, entry.id),
+                                            "layer": layer})
                         continue
                     base.overrides.append({"id": entry.id, "pack": pack.id, "replaced_pack": previous.pack})
                 base.entries[entry.id] = entry
@@ -116,9 +117,10 @@ def load_knowledge(settings: KnowledgeSettings, *, config_directory: Path | None
         if entry.meta.get("superseded_by"):
             references.append(entry.meta["superseded_by"])
         if entry.id in references:
-            base.issues.append(issue("entry_cross_reference_self", entry.pack, entry.id))
+            base.issues.append({**issue("entry_cross_reference_self", entry.pack, entry.id), "layer": entry.layer})
         for reference in references:
             if reference not in base.entries:
-                base.issues.append(issue("entry_cross_reference_unknown", entry.pack, entry.id))
+                base.issues.append({**issue("entry_cross_reference_unknown", entry.pack, entry.id),
+                                    "layer": entry.layer})
                 break
     return base
