@@ -477,6 +477,8 @@ def _evaluate_model_gate(repo: Path, base: str, head: str, policy_loader, state_
             raise AssistantError("gate_provider_echoed_key")
         if config.control_character_paths:  # A quote of a listed file shows its controls as it was sent them.
             data = render_controls(data)
+            if key and _contains_key(data, key):  # The escapes it writes can complete the key.
+                raise AssistantError("gate_provider_echoed_key")
         unseen = Waiting()  # A hidden character in a reply is refused after its other checks.
         validate_review(data, packet, config=config, waiting=unseen)
         if token_guard is not None:

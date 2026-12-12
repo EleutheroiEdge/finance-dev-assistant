@@ -13,8 +13,8 @@ from finassist.cli import main
 from finassist.config import Config, config_hash, load_config
 from finassist.errors import AssistantError
 from finassist.hidden_text import PRINTED_CONTROLS, check_hidden, hidden, render_controls
-from finassist.patching import patch_paths
-from finassist.security import canonical, check_context_document, check_text
+from finassist.patching import apply_patch_artifact, patch_paths, rollback_patch
+from finassist.security import canonical, check_context_document, check_text, digest
 from test_forbidden_token_gate import candidate
 from test_model_gate import change_policy, run
 from test_providers_review import envelope
@@ -272,3 +272,52 @@ def test_a_proposal_summary_shows_a_quoted_control_as_an_escape(repository, tmp_
     generated = generate(packet, listed, tmp_path, candidate, monkeypatch)
     assert generated["artifact"]["summary"] == "Keeps reject(\\u0007) as it was."
     assert generated["artifact"]["patch"] == candidate["patch"]
+
+
+def test_a_gate_reply_that_spells_the_key_once_its_controls_are_escapes_is_refused(gate_case, monkeypatch):
+    key = "fictional\\u0007value"  # A key holding the text of an escape, as no provider issues.
+    monkeypatch.setenv("REVIEW_PROVIDER_KEY", key)
+    change_policy(gate_case, allow_paths=["src/", "tests/"], control_character_paths=["tests/"])
+    (gate_case["repo"] / "tests").mkdir(exist_ok=True)
+    candidate(gate_case, TEST, name="tests/test_input.py")
+
+    def handler(packet):
+        text = json.dumps({"head": packet["head"], "summary": "fictional" + BEL + "value",
+                           "reviewed_paths": [file["path"] for file in packet["files"]], "findings": []})
+        # Neither the text nor the value holds the key; it appears once the bell is written as an escape.
+        text = text.replace("\\u0007value", "\\u0007val\\u0075e")
+        assert key not in text
+        return envelope(text)
+
+    report, calls = run(gate_case, handler)
+    assert len(calls) == 1 and report["verdict"] == "BLOCKED"
+    assert report["reasons"] == ["gate_provider_echoed_key"]
+
+
+def test_an_approved_patch_applies_to_and_rolls_back_from_a_listed_file(repository):
+    """The bell sits on a line the patch does not touch or quote: a patch may never hold one itself."""
+    repo, _base, _head = repository
+    path = repo / "tests/test_input.py"
+    # The bell on line 11, beyond the patch's three lines of context, which are not blank.
+    original = "import re\nimport io\nimport os\nimport sys\n" + "\n" * 5 + TEST
+    path.parent.mkdir(exist_ok=True)
+    path.write_text(original, encoding="utf-8", newline="\n")
+    command(repo, "add", "tests/test_input.py")
+    command(repo, "commit", "-q", "-m", "Synthetic input test")
+    head = command(repo, "rev-parse", "HEAD")
+    changed = original.replace("import re", "import json")
+    path.write_text(changed, encoding="utf-8", newline="\n")
+    patch = command(repo, "diff", "--no-ext-diff", "--no-textconv") + "\n"
+    path.write_text(original, encoding="utf-8", newline="\n")
+    assert BEL not in patch
+    proposal = {"head": head, "patch": patch, "summary": "Import json"}
+    approved = digest(canonical(proposal))
+    listed = replace(Config(), allow_paths=tuple(dict.fromkeys((*Config().allow_paths, "tests/"))),
+                     control_character_paths=TESTS)
+    with pytest.raises(AssistantError, match="^hidden_characters$"):
+        apply_patch_artifact(repo, proposal, approved, replace(listed, control_character_paths=()))
+    assert path.read_text(encoding="utf-8") == original
+    apply_patch_artifact(repo, proposal, approved, listed)
+    assert path.read_text(encoding="utf-8") == changed
+    rollback_patch(repo, approved, listed)
+    assert path.read_text(encoding="utf-8") == original
