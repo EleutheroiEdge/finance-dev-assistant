@@ -20,6 +20,9 @@ from finassist.errors import not_utf8
     ("x = '\u65e5\u672c'\n".encode("utf-16-le"), "utf16"),
     (b"\x00\x00\x01\x02" * 16, "binary"),
     (b"\x01\x00\x00\x02" * 16, "binary"),
+    ("caf\u00e9 = '\u65e5'\n".encode("utf-16-be"), "utf16"),
+    (b"\x01\x00\x00\x00\x00\x00\x02\x00" * 8, "binary"),  # One lane all zero, the other half zero.
+    ("x = 1\n".encode("utf-16-le")[:-1], "binary"),  # Odd length: not whole UTF-16.
     ("x = 1\n".encode("utf-32"), "utf32"),
     (b"\x00\x00\xfe\xff" + "x = 1\n".encode("utf-32-be"), "utf32"),
     ("x = 1\n".encode("utf-32-le"), "utf32"),
