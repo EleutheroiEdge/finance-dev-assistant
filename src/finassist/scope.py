@@ -14,7 +14,7 @@ import threading
 
 from .config import Config
 from .platform_support import find_tool, clean_environment
-from .errors import AssistantError, local_details
+from .errors import AssistantError, local_details, not_utf8
 from .forbidden_tokens import TokenGuard, screen_related, screen_source, screen_text
 from .hidden_text import Waiting
 from .security import (PUBLIC_ASSETS, canonical, check_credentials, check_name, check_private_name, check_text,
@@ -490,7 +490,7 @@ def read_sides(repo: Path, revisions: tuple[str, str], path: str, config: Config
                 try:
                     text = data.decode("utf-8")
                 except UnicodeError as exc:
-                    raise AssistantError("non_text_blob") from exc
+                    raise not_utf8("non_text_blob", data) from exc
         except AssistantError as exc:
             if exc.code not in _UNREADABLE:
                 raise
@@ -621,7 +621,7 @@ def _related(repo: Path, head: str, files: list[dict], config: Config, room: int
         try:
             text = data.decode("utf-8")
         except UnicodeError as exc:
-            raise AssistantError("non_text_blob") from exc
+            raise not_utf8("non_text_blob", data) from exc
         check_text(text, extra_patterns=config.extra_sensitive_patterns, source_path=path,
                    placeholders=config.placeholder_credential_paths, controls=config.control_character_paths)
         if screen is not None:  # Forbidden figures: the whole file, as for a changed file.

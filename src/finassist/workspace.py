@@ -4,7 +4,7 @@ from collections import Counter
 from pathlib import Path
 
 from .config import Config
-from .errors import AssistantError
+from .errors import AssistantError, not_utf8
 from .hidden_text import Waiting
 from .scope import WITHHELD_CODES, git, left_out, read_entry, require_regular, resolve
 from .security import PUBLIC_ASSETS, check_credentials, check_name, digest
@@ -57,7 +57,7 @@ def export_snapshot(repo: Path, ref: str, destination: Path, config: Config) -> 
             text = data.decode()
         except UnicodeError as exc:
             if left_out(config, "non_text_blob") is None:
-                raise AssistantError("snapshot_non_text_blob") from exc
+                raise not_utf8("snapshot_non_text_blob", data) from exc
             omitted["non_text_blob"] += 1
             continue
         check_credentials(text, extra_patterns=config.extra_sensitive_patterns, source_path=path,

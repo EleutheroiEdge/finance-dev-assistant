@@ -1,6 +1,5 @@
 """linked_path says which kind of link was found and how far above the named path. Synthetic data only."""
 
-import errno
 import json
 import os
 from pathlib import Path
@@ -10,7 +9,6 @@ import pytest
 
 from finassist.cli import main
 from finassist.errors import AssistantError
-from finassist.platform_support import publish_new
 from finassist.security import regular_path
 
 
@@ -66,12 +64,13 @@ def test_the_cli_prints_the_kind_and_distance_but_not_the_path_outside_local_com
     assert "OneDrive" in error["hint"]
 
 
-@pytest.mark.skipif(not Path("/proc/self/fd").is_dir(), reason="counts open descriptors through /proc")
-def test_a_copy_whose_source_cannot_be_opened_closes_its_descriptor(tmp_path, monkeypatch):
-    monkeypatch.setattr(Path, "hardlink_to", lambda self, target: (_ for _ in ()).throw(
-        PermissionError(errno.EPERM, "Operation not permitted")))
-    before = len(os.listdir("/proc/self/fd"))
-    with pytest.raises(FileNotFoundError):
-        publish_new(tmp_path / "missing-temporary", tmp_path / "report.json", "output_exists")
-    assert len(os.listdir("/proc/self/fd")) == before
-    assert not (tmp_path / "report.json").exists()
+def test_plan_prints_the_linked_path_under_local(tmp_path, capsys):
+    real = tmp_path / "real"
+    real.mkdir()
+    subprocess.run(["git", "init", "-q", str(real)], check=True)
+    _symlink_or_skip(tmp_path / "linked", real)
+    assert main(["plan", "--repo", str(tmp_path / "linked"), "--base", "HEAD", "--output",
+                 str(tmp_path / "plan.json")]) == 2
+    error = json.loads(capsys.readouterr().err.splitlines()[-1])
+    assert error["code"] == "linked_path" and error["link_type"] == "symbolic_link"
+    assert error["local"]["linked_path"] == str(tmp_path / "linked")

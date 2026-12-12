@@ -91,6 +91,10 @@ All notable changes to finledgerpoli are documented here, following [Keep a Chan
 
 ### Changed
 
+- **A file that is not UTF-8 says what it looks like.** `non_text_blob` and `snapshot_non_text_blob`
+  now carry `encoding`: `utf16`, `utf32`, `legacy_8bit` (Latin-1, Windows-1252 and similar) or
+  `binary`. The `non_text_blob` hint names both ways out: convert the file to UTF-8, or set
+  `unreviewable_paths` to `skip-and-report` to leave such files out and list them.
 - **A refused link says what it is and where.** `linked_path` named no path, so a user whose project
   sat under a linked or cloud-synced folder could not tell which folder to move away from. The error
   now carries `link_type` (`symbolic_link` or `junction_or_reparse_point`) and `levels_above`, the
