@@ -322,3 +322,17 @@ def test_a_retried_download_is_still_checked_against_its_pinned_digest(tmp_path,
     with pytest.raises(RuntimeError, match="integrity mismatch"):
         ci_install.unpack_pnpm(tmp_path)
     assert len(calls) == 2
+
+
+def test_the_pinned_historical_wheels_are_kept_between_runs_and_still_checked_by_hash():
+    workflow = yaml.safe_load((ROOT / ".github/workflows/ci.yml").read_text(encoding="utf-8"))
+    steps = workflow["jobs"]["test"]["steps"]
+    smoke = next(index for index, step in enumerate(steps) if step.get("run") == "python scripts/wheel_smoke.py")
+    cache = steps[smoke - 1]
+    assert cache["uses"].startswith("actions/cache@")
+    # The key changes whenever the manifest pins another wheel, and the step reads the folder the cache restores.
+    assert cache["with"] == {"path": "${{ runner.temp }}/historical-wheels",
+                             "key": "historical-wheels-${{ hashFiles('examples/upgrade-fixtures/wheels.json') }}"}
+    assert steps[smoke]["env"] == {"FINASSIST_HISTORICAL_WHEELS": cache["with"]["path"]}
+    source = (ROOT / "scripts/wheel_smoke.py").read_text(encoding="utf-8")
+    assert "cache=Path(kept) if kept else None" in source

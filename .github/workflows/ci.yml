@@ -67,8 +67,16 @@ jobs:
         run: python scripts/ci_test.py
       - run: finassist demo
       - run: finassist scan --repo .
+      # The pinned historical wheels, kept between runs so most runs download nothing. The script checks each
+      # file's size and SHA-256 against the manifest whether it was restored or downloaded.
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/historical-wheels
+          key: historical-wheels-${{ hashFiles('examples/upgrade-fixtures/wheels.json') }}
       - name: Verify a clean wheel installation
         run: python scripts/wheel_smoke.py
+        env:
+          FINASSIST_HISTORICAL_WHEELS: ${{ runner.temp }}/historical-wheels
   # Windows and macOS: on main, in a merge queue, on a pull request that is not a draft, and always in a public
   # repository, whose minutes are free. In a private repository a draft's pushes run the Linux rows only, and marking
   # it ready runs these. The steps are the Linux job's, which a test keeps identical.
@@ -105,8 +113,16 @@ jobs:
         run: python scripts/ci_test.py
       - run: finassist demo
       - run: finassist scan --repo .
+      # The pinned historical wheels, kept between runs so most runs download nothing. The script checks each
+      # file's size and SHA-256 against the manifest whether it was restored or downloaded.
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/historical-wheels
+          key: historical-wheels-${{ hashFiles('examples/upgrade-fixtures/wheels.json') }}
       - name: Verify a clean wheel installation
         run: python scripts/wheel_smoke.py
+        env:
+          FINASSIST_HISTORICAL_WHEELS: ${{ runner.temp }}/historical-wheels
   dashboard:
     runs-on: ${{ matrix.os }}
     timeout-minutes: 15
