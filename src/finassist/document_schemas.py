@@ -37,7 +37,7 @@ SCHEMA_IDS = {
     "gate-report": "urn:finledgerpoli:schema:gate-report:2",
     "gate-report-v1": "urn:finledgerpoli:schema:gate-report:1",
     "gate-report-not-applicable": "urn:finledgerpoli:schema:gate-report-not-applicable:1",
-    "review-report": "urn:finledgerpoli:schema:review-report:2",  # 2: an optional knowledge trace
+    "review-report": "urn:finledgerpoli:schema:review-report:3",  # 2: an optional knowledge trace; 3: schema_version
     "review-response": "urn:finledgerpoli:schema:review-response:1",
     "evaluation-suite": "urn:finledgerpoli:schema:evaluation-suite:1",
     "history-suite": "urn:finledgerpoli:schema:history-suite:1",

@@ -4,7 +4,8 @@ from .document_contracts import array_schema, fullmatch_pattern, object_schema
 
 def review_report_schema() -> dict:
     from .config import PROVIDERS
-    from .review import FINDINGS_STATUS, NO_FINDINGS_STATUS, OFFLINE_STATUS, PARTIAL_STATUS, review_schema
+    from .review import (FINDINGS_STATUS, NO_FINDINGS_STATUS, OFFLINE_STATUS, PARTIAL_STATUS,
+                         REVIEW_REPORT_VERSION, review_schema)
     from .scope import WITHHELD_REASON, MAX_CHANGED_PATHS, REVISION_PATTERN, SHA256_PATTERN
 
     response = review_schema()
@@ -20,6 +21,7 @@ def review_report_schema() -> dict:
     from .knowledge_review import knowledge_block_schema
 
     common = {
+        "schema_version": {"const": REVIEW_REPORT_VERSION},  # Optional: earlier reports have none.
         "head": revision, "packet_hash": sha, "triage": triage,
         "qualification": text, "merge_authority": {"const": False},
         "withheld": object_schema({"count": {"type": "integer", "minimum": 1, "maximum": MAX_CHANGED_PATHS},
@@ -33,5 +35,5 @@ def review_report_schema() -> dict:
              "model": text, "config_hash": sha, "review": response,
              "reservation": {"type": "string", "minLength": 1},
              "omitted": array_schema(object_schema({"path": text, "reason": text})), "receipt": sha}
-    return {"oneOf": [object_schema(offline, offline.keys() - {"withheld", "knowledge"}),
-                       object_schema(model, model.keys() - {"withheld", "knowledge"})]}
+    optional = {"schema_version", "withheld", "knowledge"}
+    return {"oneOf": [object_schema(offline, offline.keys() - optional), object_schema(model, model.keys() - optional)]}

@@ -10,6 +10,11 @@ All notable changes to finledgerpoli are documented here, following [Keep a Chan
   percent scale a weight off by half a millionth passed: about $2.50 on a $500M book. It is now
   `"0"`, the same as `finance-check cash`. To keep the old behaviour, pass
   `"tolerance": "0.000001"` in the input. The result now also reports the `tolerance` it applied.
+- **A review report names its version.** `review` writes `"schema_version": 3`, and the review report
+  schema is `urn:finledgerpoli:schema:review-report:3`. `verify-gate` still reads reports from earlier
+  versions, which carry no version, and refuses a version it does not know with
+  `review_report_version_unsupported`. An earlier `verify-gate` refuses a report from this version, so
+  verify a report with the version that wrote it or a later one (#218).
 
 ### Added
 

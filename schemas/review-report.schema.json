@@ -1,5 +1,5 @@
 {
-  "$id": "urn:finledgerpoli:schema:review-report:2",
+  "$id": "urn:finledgerpoli:schema:review-report:3",
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "oneOf": [
     {
@@ -209,6 +209,9 @@
         },
         "qualification": {
           "type": "string"
+        },
+        "schema_version": {
+          "const": 3
         },
         "status": {
           "const": "offline-analysis"
@@ -638,6 +641,9 @@
             "findings"
           ],
           "type": "object"
+        },
+        "schema_version": {
+          "const": 3
         },
         "status": {
           "enum": [

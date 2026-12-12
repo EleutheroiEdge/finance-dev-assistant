@@ -103,7 +103,7 @@ means other documented/context-specific fields can exist, not a literal JSON val
 | `workflow cancel` | Run report after closing an approved pending/failed run. Refuses active/unknown attempts; preserves artifacts and audit. | 0, 1, 2 |
 | `workflow abandon` | Run report from the audit ledger, with `status: "abandoned"`, after closing an unfinished run whose own files are missing or changed. Needs `--approve-plan` (the plan hash recorded in the ledger) and, for an interrupted step, `--confirm-cleanup`. Refuses a readable run; deletes nothing. | 0, 2 |
 | `watch` | one stdout `{head, triage, network_called: false}` record initially, then one for each observed committed-head change, within configured iteration bounds. | 0, 2 |
-| `review` | full report: `status`, `packet_hash`, `head`, provider, findings and qualification; offline includes triage and no model claim. Remote adds model/review evidence metadata. Stdout summary `{output, status}`. Findings do not change the exit status to 1. | 0, 2 |
+| `review` | full report: `schema_version` (3), `status`, `packet_hash`, `head`, provider, findings and qualification; offline includes triage and no model claim. Remote adds model/review evidence metadata. Stdout summary `{output, status}`. Findings do not change the exit status to 1. | 0, 2 |
 | `propose` | full `{artifact: {head, patch, summary}, approval_hash, reservation, applied: false, audit_receipt}`; stdout `{output, status}`. No patch is applied. | 0, 2 |
 | `apply` | stdout saved patch record with `patch_hash`, head and changed paths/recovery metadata. Exact artifact hash approval required. | 0, 2 |
 | `rollback` | stdout `{rolled_back: patch_hash, paths: array}` after guarded restoration. | 0, 2 |
