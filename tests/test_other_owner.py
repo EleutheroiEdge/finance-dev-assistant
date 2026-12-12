@@ -159,18 +159,20 @@ def test_the_record_stays_bounded_when_threads_fill_it_at_once(monkeypatch):
         most = 0
 
         def __len__(self):
-            time.sleep(0.0005)
+            time.sleep(0)  # Yields to another thread without waiting on the system timer.
             return super().__len__()
 
         def __setitem__(self, key, value):
-            time.sleep(0.0005)
+            time.sleep(0)
             super().__setitem__(key, value)
             Slow.most = max(Slow.most, super().__len__())
 
     monkeypatch.setattr(scope, "_TRUSTED", Slow())
     monkeypatch.setattr(scope, "find_tool", lambda name: "git")
     monkeypatch.setattr(scope.subprocess, "run", lambda *args, **kwargs: _Done(0))
+    # 100 folders, each asked for twice and in two orders: later calls hit, or race a probe of the same folder.
+    folders = ["/folder-%d" % (index % 100) for index in range(200)] + ["/folder-%d" % index for index in range(99, -1, -1)]
     with ThreadPoolExecutor(max_workers=8) as pool:
-        answers = list(pool.map(scope._trusted_folder, ["/folder-%d" % index for index in range(400)]))
-    assert answers == [()] * 400
+        answers = list(pool.map(scope._trusted_folder, folders))
+    assert answers == [()] * len(folders)
     assert Slow.most == scope._TRUSTED_LIMIT == len(scope._TRUSTED)
