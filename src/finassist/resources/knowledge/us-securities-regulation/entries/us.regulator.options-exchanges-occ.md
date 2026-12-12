@@ -38,7 +38,7 @@
    "retrieved": "2026-12-12"
   },
   {
-   "title": "15 U.S.C. 78s (proposed rule changes of self-regulatory organizations), US Code 2023 edition",
+   "title": "15 U.S.C. 78s (registration, responsibilities and oversight of self-regulatory organizations), US Code 2023 edition",
    "url": "https://www.govinfo.gov/content/pkg/USCODE-2023-title15/html/USCODE-2023-title15-chap2B-sec78s.htm",
    "retrieved": "2026-12-12"
   }
@@ -90,17 +90,19 @@ SEC, and a rule change takes effect only when the SEC approves it or the statute
 78s(b)).
 
 The OCC assigns exercise notices at random to firms that hold short positions, and each firm then assigns them to
-its customers. OCC Rule 805 sets the expiration-date exercise procedures, including exercise by exception: an
-option in the money at expiration by more than a threshold amount is exercised automatically unless the clearing
-member carrying the position instructs otherwise. The threshold is set by OCC rule and has been changed more than
-once. The options markets prepare the options disclosure document, and a broker must furnish it before accepting
-a customer's option order or approving the account for options (Exchange Act Rule 9b-1).
+its customers. OCC Rule 805 sets the expiration-date exercise procedures, including exercise by exception. As
+the SEC's 2008 order describes it, an option in the money at expiration by more than a threshold amount is
+exercised automatically unless the clearing member carrying the position instructs otherwise; the order also
+records that the threshold for equity options had been lowered several times. The options markets prepare the
+options disclosure document. A broker or dealer may not accept a customer's order in an options class that has
+a definitive options disclosure document, or approve the account for it, unless it furnishes or has furnished
+the document to the customer (Exchange Act Rule 9b-1(d)(1)).
 
 ## What a reviewer checks
 - Option symbols and series should be stored in the standard OCC format with explicit expiration, strike, type
   and style, not parsed ad hoc from display strings.
 - The exercise-by-exception threshold belongs in dated configuration with its source, not in code: it is an OCC
-  rule value, and the 2008 order cited here is one of several changes to it.
+  rule value, the 2008 order cited here is one of several changes to it, and this entry does not give today's.
 
 ## Cases
 - Not applicable; see the exercise and assignment entry.

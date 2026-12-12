@@ -70,8 +70,11 @@ chooses to send one for a tokenized security is not penalized under section 6722
 - A position received without a complete statement must be marked noncovered, not given a zero or today's-price
   basis.
 - Outgoing transfers must produce the statement within 15 days of settlement.
-- Digital-asset transfers are outside this rule: code must not wait for, or require, a transfer statement for
-  them.
+- A transfer of an asset that is reportable as a digital asset is outside this rule: code must not wait for,
+  or require, a transfer statement for it. The coordination rules decide which assets those are; a dual
+  classification asset they leave out of digital-asset reporting (certain section 1256 contracts, assets on a
+  limited-access regulated network, money market fund shares) is not within this exception, and the ordinary
+  transfer-statement rules apply to it.
 
 ## Cases
 - See the worked case on a transfer without a transfer statement.
