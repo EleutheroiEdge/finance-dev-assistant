@@ -51,8 +51,8 @@
    "stretch ira"
   ],
   "paths": [
-   "**/*inherited_ira*",
-   "**/*inherited_retirement*"
+   "*[/_-]inherited_ira*",
+   "*[/_-]inherited_retirement*"
   ],
   "identifiers": [
    "inherited_ira",

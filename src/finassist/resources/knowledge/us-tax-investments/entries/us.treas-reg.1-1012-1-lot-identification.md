@@ -37,10 +37,10 @@
    "standing order"
   ],
   "paths": [
-   "**/*tax_lot*",
-   "**/*taxlot*",
-   "**/*lot_selection*",
-   "**/*lot_relief*"
+   "*[/_-]tax_lot*",
+   "*[/_-]taxlot*",
+   "*[/_-]lot_selection*",
+   "*[/_-]lot_relief*"
   ],
   "identifiers": [
    "lot_method",

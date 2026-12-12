@@ -20,7 +20,7 @@ from knowledge_cases import TODAY, codes, entry_text, load, meta, write_pack
 
 # The shipped packs are checked on a fixed date no earlier than their latest verified.on; move it
 # forward when an entry is re-verified.
-SHIPPED_CHECKED = date(2026, 12, 11)
+SHIPPED_CHECKED = date(2026, 12, 12)
 
 
 def test_the_shipped_packs_are_valid():

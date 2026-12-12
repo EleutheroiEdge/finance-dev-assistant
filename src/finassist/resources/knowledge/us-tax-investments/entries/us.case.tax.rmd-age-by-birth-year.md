@@ -5,12 +5,17 @@
  "kind": "case",
  "authority_rank": 6,
  "authority": "Worked example",
- "citation": "26 U.S.C. 401(a)(9)(C); proposed Treas. Reg. 1.401(a)(9)-2(b)(2)(v)",
+ "citation": "26 U.S.C. 401(a)(9)(C); 26 CFR 1.401(a)(9)-2(b)(2); proposed Treas. Reg. 1.401(a)(9)-2(b)(2)(v)",
  "sources": [
   {
    "title": "26 U.S.C. 401 (including 401(a)(9))",
    "url": "https://www.law.cornell.edu/uscode/text/26/401",
    "retrieved": "2026-12-10"
+  },
+  {
+   "title": "eCFR 26 CFR 1.401(a)(9)-2",
+   "url": "https://www.ecfr.gov/current/title-26/section-1.401(a)(9)-2",
+   "retrieved": "2026-12-12"
   },
   {
    "title": "Required Minimum Distributions, proposed regulations, 89 FR 58644 (July 19, 2024)",
@@ -53,8 +58,8 @@
  "review_by": "2027-12-10",
  "status": "verified",
  "verified": {
-  "against": "Checked against the sources listed on 2026-12-10",
-  "on": "2026-12-10"
+  "against": "Checked against the sources listed on 2026-12-10; eCFR 26 CFR 1.401(a)(9)-2 as of 2026-12-12 (not an official legal edition)",
+  "on": "2026-12-12"
  },
  "related": [
   "us.irc.401a9-required-minimum-distributions"
@@ -77,11 +82,15 @@ Correct outcome:
 - Born 1951: reaches 72 in 2023 and 73 in 2024, so the applicable age is 73; first RMD year 2024; required
   beginning date 2025-04-01.
 - Born 1958: 73 in 2031; first RMD year 2031; required beginning date 2032-04-01.
-- Born 1959: reaches 73 in 2032 (clause I gives 73) and 74 in 2033 (clause II gives 75). The 2024 proposed
-  regulations would set 73 for people born in 1959 (89 FR 58644); confirm whether that has been finalized before
-  relying on it.
+- Born 1959: reaches 73 in 2032 (clause I gives 73) and 74 in 2033 (clause II gives 75). The final regulations
+  leave this open: 26 CFR 1.401(a)(9)-2(b)(2)(iv) gives 73 for people born in 1951 through 1958, (vi) gives 75
+  for people born in 1960 or later, and (v) is reserved (eCFR as of 2026-12-12; last amended by T.D. 10001, July
+  19, 2024). The 2024 proposed regulations would set 73 for people born in 1959 (89 FR 58644), which makes 2032
+  the first RMD year; they are a proposal until paragraph (v) is filled in. Check it again before relying on
+  either age.
 - Born 1960: reaches 73 only in 2033, so clause I does not apply; 74 in 2034, so the applicable age is 75; first
   RMD year 2035; required beginning date 2036-04-01.
 - Born 1950 or earlier: reached 72 before 2023, so clause (v) does not apply; earlier rules governed and
   distributions have started. Those rules are not restated here.
-Rests on: section 401(a)(9)(C)(i) and (v); the 2024 proposed regulations; IRS RMD FAQs.
+Rests on: section 401(a)(9)(C)(i) and (v); 26 CFR 1.401(a)(9)-2(b)(2); the 2024 proposed regulations; IRS RMD
+FAQs.
