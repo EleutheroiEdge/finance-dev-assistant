@@ -165,3 +165,45 @@ def test_the_model_cannot_tell_the_random_router_from_the_keyword_one(repository
     differing = {key for key in routed if routed[key] != drawn[key]}
     assert differing == {"knowledge", "packet_hash"}
     assert "acme.cash.deposits" in routed["knowledge"]["text"] and "acme.other." in drawn["knowledge"]["text"]
+
+
+def test_a_draw_at_the_budget_takes_only_what_fits_and_leaves_nothing_skipped(tmp_path):
+    """The keyword selection fills the budget, so an entry that goes over the size cannot fit: the draw
+    passes it over for one that fits, and the packing afterwards leaves nothing out."""
+    both = change("src/tax/lots.py", "wash_sale_window route_order best execution wash sale")
+    longer = [(meta(f"us.long.{number:02d}"), "## In short\nA synthetic summary, with one more sentence in it.\n")
+              for number in range(12)]
+    entries = THEMES + OTHERS[:3] + longer
+    base = load(tmp_path / "sizes", built_in={"core": entries})
+    plain = router_for(base).select(both)
+    assert chosen(plain) == ["us.irc.1091", "us.finra.5310"]
+    budget = plain.total_chars  # exactly what the two routed entries take
+    lengths = {entry.id: len(text) for entry, text in ((entry, router_for(base).rendered[entry.id])
+                                                       for entry in base.active())}
+    assert min(lengths[item[0]["id"]] for item in longer) > max(lengths[item.id] for item in plain.entries)
+    routed = router_for(load(tmp_path / "keywords", built_in={"core": entries}, settings={"budget_chars": budget}))
+    assert routed.select(both).total_chars == budget
+    sizes = set()
+    for seed in range(24):
+        drawn = random_router(tmp_path / "budget", seed, entries, budget_chars=budget).select(both)
+        assert drawn.skipped == () and 0 < drawn.total_chars <= budget
+        assert budget - drawn.total_chars < min(lengths.values())  # as near as the budget allows: no room for one more
+        sizes.add(len(drawn.entries))
+    assert sizes == {1, 2}  # a long entry alone, or two short ones with a long one passed over between them
+
+
+def test_the_draw_ends_at_the_first_entry_that_would_not_land_nearer(tmp_path):
+    """An entry more than twice what is left ends the draw: going on to shorter ones would favour them."""
+    longer = [(meta(f"us.long.{number:02d}"), "## In short\n" + "A synthetic sentence. " * 40 + "\n")
+              for number in range(30)]
+    entries = THEMES + OTHERS[:1] + longer
+    size = router_for(load(tmp_path / "keywords", built_in={"core": entries})).select(WASH_SALE).total_chars
+    empty = 0
+    for seed in range(12):
+        router = random_router(tmp_path / "ends", seed, entries)
+        assert min(len(router.rendered[f"us.long.{number:02d}"]) for number in range(30)) >= 2 * size
+        drawn = router.select(WASH_SALE)
+        assert drawn.skipped == () and len(drawn.entries) <= 1
+        assert not any(item.id.startswith("us.long.") for item in drawn.entries)
+        empty += not drawn.entries
+    assert empty  # a long entry first in the draw ends it; the draw does not go on to find a short one

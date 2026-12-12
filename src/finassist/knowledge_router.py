@@ -356,10 +356,14 @@ class RandomRouter(KeywordRouter):
     It answers whether routed knowledge helps a review beyond making the packet longer. The always-on
     entries stay. The triggered ones are replaced by a draw from the eligible entries the change does not
     trigger, to the size nearest the characters the keyword selection took: entries are taken in the order
-    of the draw while they fit that size, and one that goes over it is taken when that lands nearer the size
-    than leaving it out, which ends the draw. Taking only entries that fit would favour short entries and
-    make these packets shorter than the routed ones. The draw shares no entry with the keyword selection,
-    and a change that triggers nothing draws nothing. The budget and the packet room bound it as always.
+    of the draw while they fit that size, the one that goes over it is taken when that lands nearer the size
+    than leaving it out, and the draw ends there. Taking only entries that fit would favour short entries
+    and make these packets shorter than the routed ones. The draw shares no entry with the keyword
+    selection, and a change that triggers nothing draws nothing.
+
+    The budget and the packet room bound the draw as they bound every selection. An entry they have no room
+    for is passed over, and the next one in the draw is tried in its place, so nothing drawn is ever left
+    out afterwards and `skipped` holds only always-on entries. Only there can a shorter entry be preferred.
 
     The draw orders the entries by the SHA-256 of the seed, the change and the entry id. The same seed and
     change therefore give the same draw on every platform and Python version, and another seed or another
@@ -371,7 +375,12 @@ class RandomRouter(KeywordRouter):
 
     def select(self, context: RouteContext) -> Selection:
         triggered = self._triggered(context)
-        size = sum(item.chars for item in self._pack(triggered).entries if not item.always)
+        routed = self._pack(triggered).entries
+        size = sum(item.chars for item in routed if not item.always)
+        # What the always-on entries leave of the budget and of the packet room, as `_pack` will count it.
+        prefix = [item for item in routed if item.always]
+        room = self.budget - sum(item.chars for item in prefix)
+        room_bytes = None if self.room_bytes is None else self.room_bytes - sum(self.cost[item.id] for item in prefix)
         matched = {entry.id for entry, _score, _reasons in triggered}
         seed = self.settings.random_seed
         change = digest(canonical({"paths": sorted(context.paths), "profile": context.profile,
@@ -382,13 +391,16 @@ class RandomRouter(KeywordRouter):
                                           digest(f"{seed}:{change}:{entry.id}".encode())))
         rows, left = [], size
         for place, entry in enumerate(drawn, 1):
-            if left <= 0:
+            length, cost = len(self.rendered[entry.id]), self.cost[entry.id]
+            if left <= 0 or length - left >= left:  # the size is reached, or stopping lands nearer than this entry
                 break
-            length = len(self.rendered[entry.id])
-            if length <= left or length - left < left:  # it fits, or going over lands nearer than stopping
-                rows.append((entry, 0, [f"random draw {place} of {len(drawn)} untriggered, seed {seed}, "
-                                        f"to fill {size} characters"]))
-                left -= length
+            if length > room or (room_bytes is not None and cost > room_bytes):
+                continue
+            rows.append((entry, 0, [f"random draw {place} of {len(drawn)} untriggered, seed {seed}, "
+                                    f"to fill {size} characters"]))
+            left, room = left - length, room - length
+            if room_bytes is not None:
+                room_bytes -= cost
         return self._pack(rows)
 
 
