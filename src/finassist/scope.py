@@ -79,8 +79,9 @@ def _global_excludes(repo: Path) -> list[str]:
                                capture_output=True, env=git_environment(), timeout=10, check=False)
         if local.returncode != 1:  # set here (0), or unreadable: leave it to the repository
             return []
-        done = subprocess.run([git_path, "config", "--global", "--includes", "--type=path", "--null", "--get",
-                               "core.excludesFile"],
+        # Run in the repository, so a conditional include (includeIf "gitdir:" or "onbranch:") is judged by it.
+        done = subprocess.run([git_path, "-C", str(repo), "config", "--global", "--includes", "--type=path", "--null",
+                               "--get", "core.excludesFile"],
                               capture_output=True, env=_host_config_environment(), timeout=10, check=False)
         named = done.stdout.decode("utf-8").removesuffix("\0") if done.returncode == 0 else ""
     except (OSError, UnicodeError, subprocess.SubprocessError):

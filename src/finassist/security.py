@@ -25,7 +25,7 @@ from .errors import AssistantError
 from .hidden_text import Waiting, check_hidden, check_hidden_document, hidden
 from .markdown_python import is_markdown_path, screen_markdown_python
 from .occurrence_identity import active_allowance, allowance_in_effect
-from .platform_support import canonical_system_path
+from .platform_support import canonical_system_path, publish_new
 from .path_alias_data import ASCII_CONFUSABLES, DEFAULT_IGNORABLE_RANGES
 from .python_annotations import credential_screening_view
 from .python_source import is_python_path, python_screen
@@ -993,10 +993,6 @@ def write_private(path: Path, data: bytes, *, replace: bool = False) -> None:
                 if readonly_mode is not None and path.exists():
                     path.chmod(readonly_mode)
         else:
-            # An exclusive hard-link prevents silently overwriting concurrent output.
-            try:
-                path.hardlink_to(Path(name))
-            except FileExistsError as exc:
-                raise AssistantError("output_exists") from exc
+            publish_new(Path(name), path, "output_exists")
     finally:
         Path(name).unlink(missing_ok=True)

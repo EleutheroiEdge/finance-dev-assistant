@@ -91,6 +91,12 @@ All notable changes to finledgerpoli are documented here, following [Keep a Chan
 
 ### Changed
 
+- **Outputs can be written to a file system without hard links.** A new output file was published by
+  hard link, so on exFAT and some shared and network folders every write failed with
+  `invalid_input` and only an exception class. Where hard links are refused, the file is now
+  published by a rename on Windows, which refuses an existing name, and elsewhere by a copy into a
+  file only that write can have created. An existing output is still never replaced, and a copy
+  that fails leaves nothing behind. `evidence migrate` writes its new store the same way.
 - **A configuration saved with a byte-order mark is read, and another encoding is named.** A UTF-8
   byte-order mark at the start of the configuration file, as Windows editors write it, was refused
   as `invalid_config`. It is now taken off. A file in another encoding, such as the UTF-16 that
@@ -103,7 +109,8 @@ All notable changes to finledgerpoli are documented here, following [Keep a Chan
   ignore file stopped `apply`, `verify-gate` and `ci gate` with `clean_worktree_required`. Their
   worktree check now also honours that file (`core.excludesFile`, or Git's default place for it);
   nothing else of the global configuration is read. A repository that sets its own
-  `core.excludesFile`, in any configuration file Git reads for it, keeps it.
+  `core.excludesFile`, in any configuration file Git reads for it, keeps it. A conditional include in
+  the global configuration is judged by the repository being checked.
 - **A credential in a Python fence in Markdown is refused.** After the text rules read a `.md` or
   `.markdown` file, each fenced block marked `python`, `py`, `python3` or `py3` is read with the
   same parser rules as `.py` source, so a typed assignment such as `password: str = "..."` there
