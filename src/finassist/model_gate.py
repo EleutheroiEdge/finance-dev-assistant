@@ -460,7 +460,7 @@ def _evaluate_model_gate(repo: Path, base: str, head: str, policy_loader, state_
             packet, config, ledger_path, schema, system, network_approved=True,
             approved_packet_hash=packet["packet_hash"],
             policy_approval=PolicyRequestApproval(policy.sha256, request_hash), transport=transport,
-            token_guard=token_guard,
+            token_guard=token_guard, repo=repo,
         )
         replied = True  # from here on, a stop is about the reply, not the change
         report["usage"] = {"input_tokens": result.input_tokens, "output_tokens": result.output_tokens}

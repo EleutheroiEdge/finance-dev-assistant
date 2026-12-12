@@ -107,6 +107,7 @@ def evaluate(
                 approved_packet_hash=packet["packet_hash"],
                 transport=transport,
                 token_guard=config_token_guard(local_config, repo),
+                repo=repo,
             )
             reports.append({"id": case["id"], "expected_defect": case["expected_defect"], "report": review})
     result = {

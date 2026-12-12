@@ -70,3 +70,15 @@ def test_the_chosen_text_never_takes_more_packet_bytes_than_the_room(tmp_path):
         selection = router_for(base, room_bytes=room).select(_context())
         texts = [selection.rendered[item.id] for item in selection.entries]
         assert len(canonical("\n\n".join(texts))) - 2 <= room
+
+
+def test_entries_after_a_prefix_broken_by_bytes_carry_the_same_reason(tmp_path):
+    trigger = {"keywords": [], "paths": ["src/*"], "identifiers": []}
+    base = load(tmp_path, built_in={"core": [
+        (meta("acme.a.accented"), "## In short\n" + "é" * 600 + "\n"),
+        (meta("acme.b.plain", triggers=trigger), "## In short\nshort\n"),
+    ]}, settings={"always": ["acme.a.accented"]})
+    selection = router_for(base, room_bytes=2000).select(_context())
+    assert selection.entries == ()
+    assert list(selection.skipped) == [{"id": "acme.a.accented", "reason": "over packet room"},
+                                       {"id": "acme.b.plain", "reason": "over packet room"}]
