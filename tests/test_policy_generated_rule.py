@@ -197,7 +197,7 @@ def test_at_most_a_hundred_are_listed_and_the_rest_counted(gate_case):
 
 
 @pytest.mark.parametrize("name", ["build/odd\nname.md", "build/odd\rname.md", "build/odd\tname.md",
-                                  "build/odd\x1bname.md", "build/odd name.md", "build/odd​name.md"])
+                                  "build/odd\x1bname.md", "build/odd\u2028name.md", "build/odd\u200bname.md"])
 def test_a_name_with_a_control_or_format_character_refuses_before_any_listing(gate_case, name):
     _gate(gate_case, {name: b"# Synthetic\n"}, generated_paths=["build/"])
     report, calls = run(gate_case)
