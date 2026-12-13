@@ -816,7 +816,7 @@ def build_packet(
     }
     if withheld:
         packet["withheld"] = {"count": withheld, "reason": WITHHELD_REASON}
-    from .knowledge_review import packet_knowledge
+    from .knowledge_review import packet_knowledge, seal_knowledge
 
     # Repository packs are read at the base, never at the reviewed head. Knowledge comes before related
     # code, so the related block's room accounts for it.
@@ -824,8 +824,6 @@ def build_packet(
                                  config.max_packet_bytes - len(canonical(packet)) - 16_384)
     if knowledge is not None:
         packet["knowledge"] = knowledge
-        if guard is not None:
-            screen_text(knowledge["text"], guard.snapshot)
     if config.related_context == "related":
         # 16 KiB is kept for the block's own fields and the names of skipped candidates.
         room = config.max_packet_bytes - len(canonical(packet)) - 16_384
@@ -833,6 +831,10 @@ def build_packet(
                                      frozenset(row["path"] for row in omitted))
         if guard is not None:
             screen_related(packet, guard.snapshot)
+    # Last: the knowledge token covers everything else in the packet. Nothing may enter it after this.
+    seal_knowledge(packet)
+    if knowledge is not None and guard is not None:
+        screen_text(knowledge["text"], guard.snapshot)
     encoded = canonical(packet)
     if len(encoded) > config.max_packet_bytes:
         raise AssistantError("packet_limit_exceeded", {"limit": config.max_packet_bytes, "bytes": len(encoded)})
@@ -891,7 +893,7 @@ def verify_packet(packet: dict, config: Config | None = None, *, waiting: Waitin
     if "knowledge" in packet:
         from .knowledge_review import verify_knowledge
 
-        verify_knowledge(packet["knowledge"], config, held)
+        verify_knowledge(packet, config, held)
     if packet["generated_paths"] != list(config.generated_paths):
         raise AssistantError("packet_generated_paths_mismatch")
     if "allow_paths" not in packet:

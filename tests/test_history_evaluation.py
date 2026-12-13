@@ -89,6 +89,24 @@ def test_repeated_trials_share_exact_policy_requests_and_one_ledger(gate_case):
         assert approval["cases"][0]["request_sha256"] == runs[0]["request_sha256"]
 
 
+def test_a_case_whose_change_selects_knowledge_is_the_request_it_was_planned_as(gate_case, tmp_path, monkeypatch):
+    """The suite plans each case's request, then every trial builds the packet again; knowledge keeps them equal."""
+    from finassist.knowledge import DirectoryReader
+    from knowledge_cases import write_pack
+    from test_knowledge_review import cash_rule
+
+    built_in = tmp_path / "built-in"
+    write_pack(built_in, "core", [cash_rule()])
+    monkeypatch.setattr("finassist.knowledge_layers.ResourceReader", lambda: DirectoryReader(built_in))
+    result, calls = execute(gate_case, model_suite(gate_case))
+    assert [(run["status"], run.get("reason")) for run in result["cases"][0]["runs"] if run["status"] != "complete"] == []
+    assert len(calls) == 2
+    sent = [json.loads(json.loads(call.content)["input"])["knowledge"] for call in calls]
+    assert sent[0] == sent[1] and "Deposits increase the cash balance." in sent[0]["text"]
+    # The gate's whole request holds the token three times: the `boundary` field and the two boundary lines.
+    assert [call.content.decode().lower().count(sent[0]["boundary"]) for call in calls] == [3, 3]
+
+
 def test_whole_suite_screening_precedes_all_network_calls(gate_case):
     suite = model_suite(gate_case)
     bad = deepcopy(suite["cases"][0])
