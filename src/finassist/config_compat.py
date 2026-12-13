@@ -163,13 +163,29 @@ class ConfigMigration:
         return {"changed": self.before != self.after, "source_sha256": digest(self.before), "diff": self.diff}
 
 
-def preview_config_migration(path: Path) -> ConfigMigration:
-    from .config import load_config
-
+def _config_file(path: Path) -> tuple[Path, bytes]:
     path = regular_path(path)
     if path.stat().st_size > 2_000_000:
         raise AssistantError("config_file_too_large")
-    before = path.read_bytes()
+    return path, path.read_bytes()
+
+
+def deprecated_options(path: Path | None) -> list[dict]:
+    """The deprecated options a configuration file still names, for `doctor`. Read from the file, so the
+    answer does not depend on how the loaded configuration was copied since. Empty for no file, and for one
+    that cannot be read as a configuration: loading it is what reports that."""
+    if path is None:
+        return []
+    try:
+        return compatible_document(decode_config(_config_file(path)[1]), emit_warnings=False)[1]
+    except (AssistantError, OSError, ValueError):  # ValueError: a path the system cannot name, such as one with NUL
+        return []
+
+
+def preview_config_migration(path: Path) -> ConfigMigration:
+    from .config import load_config
+
+    path, before = _config_file(path)
     raw = decode_config(before)
     normalized, renamed = compatible_document(raw, emit_warnings=False)
     after = canonical(normalized) + b"\n" if renamed else before

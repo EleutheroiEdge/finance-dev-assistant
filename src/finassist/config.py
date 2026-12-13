@@ -610,7 +610,7 @@ def load_config(path: Path | None = None, *, content: bytes | None = None,
             raise AssistantError("config_is_gate_policy")
         if isinstance(raw, dict) and {"repository", "events", "base_branches"} <= set(raw):
             raise AssistantError("config_is_ci_policy")
-        raw, deprecated = compatible_document(raw)
+        raw, _renamed = compatible_document(raw)
         unknown = set(raw) - {
             item.name for item in fields(Config) if not item.metadata.get("internal")
         }
@@ -650,9 +650,6 @@ def load_config(path: Path | None = None, *, content: bytes | None = None,
             loaded = config.validate()
         else:
             loaded = _load_profile_files(config, path.parent)
-        # Non-semantic provenance: omitted by dataclass equality/asdict and all
-        # persisted configuration/hash documents, like resolved profile origins.
-        object.__setattr__(loaded, "_deprecated_options", tuple(deprecated))
         # Where relative knowledge.paths start: the configuration file's folder. Not part of any hash.
         object.__setattr__(loaded, "knowledge",
                            LoadedKnowledge(loaded.knowledge, directory=None if path is None else path.parent))

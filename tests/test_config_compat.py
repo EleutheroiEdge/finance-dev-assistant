@@ -1,15 +1,16 @@
 """Version floors and explicit migrations never rewrite configuration during load."""
 
-from dataclasses import asdict
+from dataclasses import asdict, replace
 import json
 from pathlib import Path
+import warnings
 
 import pytest
 
 from finassist.cli import main
 from finassist.config import Config, load_config
 from finassist.config_compat import (
-    ConfigCompatibilityError, DeprecatedOption, apply_config_migration,
+    ConfigCompatibilityError, DeprecatedOption, apply_config_migration, deprecated_options,
     preview_config_migration, unknown_option, OPTION_INTRODUCED,
 )
 from finassist.errors import AssistantError
@@ -75,9 +76,37 @@ def test_deprecated_alias_warns_and_does_not_change_file_or_semantic_document(tm
         config = load_config(path)
     assert config.profile == "general" and path.read_bytes() == before
     assert "old_profile" not in asdict(config)
-    assert doctor_report(config)["deprecated_config_options"] == [
+    listed = [{"option": "old_profile", "replacement": "profile", "remove_after": "0.7.0"}]
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")  # the report reads the file again and warns no second time
+        assert doctor_report(config, config_path=path)["deprecated_config_options"] == listed
+        # A copy of the configuration reports the same: the answer comes from the file.
+        copied = replace(config, max_output_tokens=config.max_output_tokens + 1)
+        assert doctor_report(copied, config_path=path)["deprecated_config_options"] == listed
+        assert doctor_report(config)["deprecated_config_options"] == []  # defaults: no file, nothing to rename
+
+
+@pytest.mark.parametrize("content", [b"{not json", b"[]", b'{"old_profile": "general", "profile": "general"}'])
+def test_a_file_that_is_no_configuration_lists_no_deprecated_options(tmp_path, synthetic_rename, content):
+    path = tmp_path / "config.json"
+    path.write_bytes(content)
+    assert deprecated_options(path) == [] and deprecated_options(tmp_path / "absent.json") == []
+    assert deprecated_options(None) == [] and deprecated_options(str(tmp_path / "bad\0name.json")) == []
+
+
+def test_cli_doctor_lists_the_deprecated_options_of_the_file_it_loads(tmp_path, synthetic_rename, monkeypatch, capsys):
+    monkeypatch.chdir(tmp_path)
+    path = tmp_path / "config.json"
+    path.write_bytes(b'{"old_profile": "general"}\n')
+    with pytest.warns(FutureWarning, match="old_profile"):
+        assert main(["--config", str(path), "doctor"]) == 0
+    report = json.loads(capsys.readouterr().out)
+    assert report["config_source"] == "file" and report["profile"] == "general"
+    assert report["deprecated_config_options"] == [
         {"option": "old_profile", "replacement": "profile", "remove_after": "0.7.0"},
     ]
+    # The same path given as text, as a caller outside the command line may pass it.
+    assert deprecated_options(str(path)) == report["deprecated_config_options"]
 
 
 def test_explicit_migration_shows_diff_and_keeps_exact_original_bytes(tmp_path, synthetic_rename):
