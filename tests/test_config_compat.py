@@ -94,6 +94,18 @@ def test_a_file_that_is_no_configuration_lists_no_deprecated_options(tmp_path, s
     assert deprecated_options(None) == [] and deprecated_options(str(tmp_path / "bad\0name.json")) == []
 
 
+def test_given_content_is_used_instead_of_reading_the_file_again(tmp_path, synthetic_rename):
+    path = tmp_path / "config.json"
+    listed = [{"option": "old_profile", "replacement": "profile", "remove_after": "0.7.0"}]
+    for on_disk in (b'{"profile": "general"}', None):
+        if on_disk is None:
+            path.unlink()
+        else:
+            path.write_bytes(on_disk)
+        assert deprecated_options(path, content=b'{"old_profile": "general"}') == listed
+    assert deprecated_options(None, content=b'{"old_profile": "general"}') == listed
+
+
 def test_cli_doctor_lists_the_deprecated_options_of_the_file_it_loads(tmp_path, synthetic_rename, monkeypatch, capsys):
     monkeypatch.chdir(tmp_path)
     path = tmp_path / "config.json"
@@ -107,6 +119,11 @@ def test_cli_doctor_lists_the_deprecated_options_of_the_file_it_loads(tmp_path, 
     ]
     # The same path given as text, as a caller outside the command line may pass it.
     assert deprecated_options(str(path)) == report["deprecated_config_options"]
+    # After `doctor --fix` writes the migration, the file no longer names the old option.
+    assert main(["--config", str(path), "doctor", "--fix", "--state-dir", str(tmp_path / "state")]) == 0
+    report = json.loads(capsys.readouterr().out)
+    assert report["fixes"]["configuration"]["written"] and b"old_profile" not in path.read_bytes()
+    assert report["profile"] == "general" and report["deprecated_config_options"] == []
 
 
 def test_explicit_migration_shows_diff_and_keeps_exact_original_bytes(tmp_path, synthetic_rename):

@@ -170,14 +170,16 @@ def _config_file(path: Path) -> tuple[Path, bytes]:
     return path, path.read_bytes()
 
 
-def deprecated_options(path: Path | None) -> list[dict]:
+def deprecated_options(path: str | Path | None, *, content: bytes | None = None) -> list[dict]:
     """The deprecated options a configuration file still names, for `doctor`. Read from the file, so the
-    answer does not depend on how the loaded configuration was copied since. Empty for no file, and for one
+    answer does not depend on how the loaded configuration was copied since. `content`, when given, is the
+    file as the caller already read it and is used instead of reading again. Empty for no file, and for one
     that cannot be read as a configuration: loading it is what reports that."""
-    if path is None:
+    if path is None and content is None:
         return []
     try:
-        return compatible_document(decode_config(_config_file(path)[1]), emit_warnings=False)[1]
+        document = content if content is not None else _config_file(path)[1]
+        return compatible_document(decode_config(document), emit_warnings=False)[1]
     except (AssistantError, OSError, ValueError):  # ValueError: a path the system cannot name, such as one with NUL
         return []
 
