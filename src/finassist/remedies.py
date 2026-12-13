@@ -13,7 +13,7 @@ preflight has in hand, the option is left out and the hint stands alone.
 from decimal import ROUND_UP, Decimal, InvalidOperation
 
 from .config import MAX_PACKET_BYTES
-from .scope import UNREVIEWABLE_REASONS, WITHHELD_CODES
+from .scope import GENERATED_REASON, UNREVIEWABLE_REASONS, WITHHELD_CODES
 
 MAX_FILE_BYTES = 2_000_000  # The ceiling of max_file_bytes: above it no setting clears a file refusal.
 MAX_LISTED_PATHS = 50  # A longer list is a scope question for a person, not a remedy.
@@ -80,7 +80,7 @@ def _outside_scope(rows: list[dict], valid_path) -> list[dict]:
     (``allow_partial_review`` would too, but it is a capability that CI policies and workflow packs refuse.)
     Widening the scope clears it only when every file left out is outside ``allow_paths``, and it sends more, so
     it is listed second. A file under ``generated_paths`` is outside the scope and never reaches here."""
-    omitted = [row for row in rows if row.get("status") == "omitted" and row.get("reason") != "generated_artifact_excluded"]
+    omitted = [row for row in rows if row.get("status") == "omitted" and row.get("reason") != GENERATED_REASON]
     if not omitted:
         return []
     options = []

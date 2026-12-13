@@ -462,6 +462,7 @@ class ContextFile:
 # Any other refusal, including a name that itself looks like a credential, still refuses.
 WITHHELD_CODES = frozenset({"private_path", "private_or_binary_path", "private_profile_path", "gate_private_path"})
 WITHHELD_REASON = "private_path_policy"
+GENERATED_REASON = "generated_artifact_excluded"  # under generated_paths: left out unread
 # Refusals that mean only "this file cannot be reviewed", with the reason each gets when
 # unreviewable_paths is skip-and-report: the file is left out unread and named in the packet.
 # Every route asks left_out(); none keeps its own list. Any other refusal stands.
@@ -486,7 +487,7 @@ def omission_reason(config: Config, path: str) -> str | None:
     same reason wherever it is reported: generated, then a binary asset, then the allow list.
     """
     if config.generated(path):
-        return "generated_artifact_excluded"
+        return GENERATED_REASON
     if Path(path).suffix.lower() in PUBLIC_ASSETS:
         return "binary_asset_excluded"
     if not config.allows(path):
@@ -494,14 +495,17 @@ def omission_reason(config: Config, path: str) -> str | None:
     return None
 
 
-def require_regular(repo: Path, revisions: tuple[str, str], path: str) -> None:
-    """Refuse a symbolic link, a submodule or another special entry at either revision. No blob is read."""
+def require_regular(repo: Path, revisions: tuple[str, str], path: str) -> set[str]:
+    """Refuse a symbolic link, a submodule or another special entry at either revision; else its modes. No blob is read."""
+    modes = set()
     for revision in revisions:
         entries = git(repo, "--literal-pathspecs", "ls-tree", "-z", revision, "--", path, binary=True)
         if entries:
             mode, kind, _oid = entries.split(b"\t", 1)[0].decode().split()
             if kind != "blob" or mode not in {"100644", "100755"}:
                 raise AssistantError("linked_or_special_git_object")
+            modes.add(mode)
+    return modes
 
 
 def omission_for(repo: Path, revisions: tuple[str, str], path: str, config: Config, code: str) -> str | None:
@@ -902,7 +906,7 @@ def verify_packet(packet: dict, config: Config | None = None, *, waiting: Waitin
     accounted = []
     for item in packet["omitted"]:
         accounted.append(config.check_path(item["path"], source_only=False, metadata_only=True))
-        if item["reason"] == "generated_artifact_excluded" and not config.generated(item["path"]):
+        if item["reason"] == GENERATED_REASON and not config.generated(item["path"]):
             raise AssistantError("generated_omission_invalid")
     for item in packet["files"]:
         accounted.append(config.check_path(item["path"]))
@@ -965,7 +969,7 @@ def review_omissions(packet: dict) -> list[dict]:
     Withheld private paths are an omission too, so every coverage check (readiness,
     workflows, the CI gate) stays incomplete. The row carries a count, never a name.
     """
-    rows = [row for row in packet["omitted"] if row["reason"] != "generated_artifact_excluded"]
+    rows = [row for row in packet["omitted"] if row["reason"] != GENERATED_REASON]
     if packet.get("withheld"):
         rows.append({"path": None, "reason": WITHHELD_REASON, "count": packet["withheld"]["count"]})
     return rows

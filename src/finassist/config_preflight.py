@@ -26,8 +26,8 @@ from .providers import request_payload
 from .preflight_size import largest_versions, size_warning
 from .review import ENVELOPE_ALLOWANCE, reserved_usd, review_schema, spend_estimate
 from .forbidden_tokens import screen_source
-from .scope import (MAX_CHANGED_PATHS, _private_name, build_packet, config_token_guard, git, omission_for, omission_reason, read_sides,
-                    resolve)
+from .scope import (GENERATED_REASON, MAX_CHANGED_PATHS, _private_name, build_packet, config_token_guard, git, omission_for,
+                    omission_reason, read_sides, resolve)
 from .hidden_text import Waiting
 from .security import canonical, check_name, local_name, refusal_location, regular_path
 
@@ -154,7 +154,7 @@ class _ConfigPreflight:
         rows = [self._classify(repo, (ancestor, head), name) for name in names]
         self.report["paths"] = rows
         # A file under generated_paths is outside the scope, as the review and triage count it: listed, not missing.
-        counted = [row for row in rows if row.get("reason") != "generated_artifact_excluded"]
+        counted = [row for row in rows if row.get("reason") != GENERATED_REASON]
         self.report["coverage_complete"] = all(row["status"] == "included" for row in counted)
         # Only a model call refuses omissions or an empty context: offline review answers before those checks.
         # unreviewable_paths: skip-and-report is the choice to review without the files it names.

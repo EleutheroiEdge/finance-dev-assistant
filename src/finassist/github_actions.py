@@ -61,7 +61,8 @@ def summary_markdown(report: dict) -> str:
 
         validate_model_report(report)
         # No model claims, source paths or provider response text enter Actions
-        # summaries, outputs or workflow-command-capable stdout.
+        # summaries, outputs or workflow-command-capable stdout. The summary names only the
+        # generated files the policy left out unread, for a person to check.
         lines = ["## finledgerpoli model review gate", "", "Result: **" + report["verdict"] + "**.",
                  "", "Advisory component only; findings have not been reproduced. No merge authority.",
                  "", "Report hash: `" + report["report_hash"] + "`."]
@@ -70,8 +71,12 @@ def summary_markdown(report: dict) -> str:
                       + " changed file(s) were left out by repository policy (`private_paths`,"
                       + " `unreviewable_paths`) and were not reviewed."]
         if "generated_excluded" in report:
-            lines += ["", str(report["generated_excluded"]) + " changed file(s) under the policy's `generated_paths`"
-                      + " were left out unread; they do not make coverage incomplete."]
+            excluded = report["generated_excluded"]
+            lines += ["", "Not read: " + str(excluded["count"]) + " changed file(s) under the policy's"
+                      + " `generated_paths`. They were not reviewed and need their own check, such as a rebuild.", "",
+                      *("- " + _excluded_row(row) for row in excluded["paths"])]
+            if "not_listed" in excluded:
+                lines.append("- and " + str(excluded["not_listed"]) + " more")
         if report["reasons"]:
             lines += ["", *("- `" + code + "`" for code in report["reasons"])]
         return "\n".join(lines) + "\n"
@@ -82,6 +87,12 @@ def summary_markdown(report: dict) -> str:
     if report["blocking_reasons"]:
         lines += ["", "Blocking reasons:", "", *("- `" + code + "`" for code in report["blocking_reasons"])]
     return "\n".join(lines) + "\n"
+
+
+def _excluded_row(row: dict) -> str:
+    """One listed generated file; [redacted] when a backtick could end its code span early."""
+    name = "[redacted]" if "`" in row["path"] or row["path"] == "[redacted]" else "`" + row["path"] + "`"
+    return name + (" (deleted)" if row.get("deleted") else " (" + str(row["bytes"]) + " bytes)")
 
 
 def publish_action_report(report: dict, report_path: Path, summary_path: Path, outputs_path: Path) -> None:

@@ -78,7 +78,8 @@ def test_the_schema_refuses_a_value_that_is_not_a_short_unique_list_of_names(gat
 
 
 @pytest.mark.parametrize("entry", ["build/*", "build/[ab].md", "../build/", "/build/", "build\\plan.md", ".git/",
-                                   ".env.generated", "config/credentials/", "build//plan.md"])
+                                   ".env.generated", "config/credentials/", "build//plan.md",
+                                   " build/", "build/ ", "build/plan.md\t"])  # surrounding whitespace matches nothing
 def test_each_entry_meets_the_configuration_rule_with_the_configuration_error(gate_case, entry):
     with pytest.raises(AssistantError) as configured:  # The configuration's own check is the judge.
         replace(Config(), generated_paths=(entry,)).validate()
@@ -104,7 +105,9 @@ def test_a_generated_file_is_left_out_unread_and_counted_and_coverage_stays_comp
     read = _blob_reads(monkeypatch, gate_case["repo"], gate_case["head"], GENERATED)
     report, calls = run(gate_case)
     assert report["verdict"] == "PASS", report["reasons"]
-    assert report["generated_excluded"] == 2 and "coverage" not in report
+    assert report["generated_excluded"] == {"count": 2, "paths": [  # by name and size at head, for a person to check
+        {"path": PLAN, "bytes": len(GENERATED[PLAN])}, {"path": MAP, "bytes": len(GENERATED[MAP])}]}
+    assert "coverage" not in report
     assert not read and len(calls) == 1
     body = calls[0].content.decode()
     assert "GENERATED-MARKER" not in body and "synthetic entry" not in body
@@ -117,8 +120,9 @@ def test_a_generated_file_is_left_out_unread_and_counted_and_coverage_stays_comp
     policy = _policy(gate_case)
     verify_packet(prepare_model_source(gate_case["repo"], gate_case["base"], gate_case["head"], policy), policy.config)
     summary = summary_markdown(report)
-    assert "Coverage: **incomplete**" not in summary and "2 changed file(s) under the policy's `generated_paths`" in summary
-    assert not any(name in summary or name in canonical(report).decode() for name in GENERATED)
+    assert "Coverage: **incomplete**" not in summary and "do not make coverage incomplete" not in summary
+    assert "Not read: 2 changed file(s) under the policy's `generated_paths`" in summary
+    assert f"- `{PLAN}` ({len(GENERATED[PLAN])} bytes)" in summary and f"- `{MAP}` (" in summary
 
 
 def test_another_omission_still_makes_coverage_incomplete(gate_case):
@@ -126,7 +130,7 @@ def test_another_omission_still_makes_coverage_incomplete(gate_case):
           unreviewable_paths="skip-and-report")
     report, calls = run(gate_case)
     assert report["verdict"] == "PASS", report["reasons"]
-    assert report["coverage"] == {"complete": False, "withheld": 1} and report["generated_excluded"] == 2
+    assert report["coverage"] == {"complete": False, "withheld": 1} and report["generated_excluded"]["count"] == 2
     assert {row["path"]: row["reason"] for row in _sent(calls[0])["omitted"]} == {
         MAP: "generated_artifact_excluded", PLAN: "generated_artifact_excluded", "src/events.jsonl": "unsupported_file_type"}
 
@@ -136,7 +140,9 @@ def test_a_withheld_private_file_still_makes_coverage_incomplete(gate_case):
           private_paths="skip-and-report")
     report, _calls = run(gate_case)
     assert report["verdict"] == "PASS", report["reasons"]
-    assert report["coverage"] == {"complete": False, "withheld": 1} and report["generated_excluded"] == 2
+    assert report["coverage"] == {"complete": False, "withheld": 1} and report["generated_excluded"]["count"] == 2
+    # Only generated rows are listed: a withheld private name never appears in the report or its summary.
+    assert "notes.md" not in canonical(report).decode() and "notes.md" not in summary_markdown(report)
 
 
 @pytest.mark.parametrize("policy", [{}, {"out_of_scope_ranges": "not-applicable", "unreviewable_paths": "skip-and-report"}])
@@ -224,12 +230,21 @@ def test_the_preflight_lists_them_and_counts_coverage_as_the_gate_does(gate_case
     assert "unreviewable_paths_left_out" not in [warning["code"] for warning in report["warnings"]]
 
 
-@pytest.mark.parametrize("value", [0, -1, 2001, "2", None, True])
-def test_the_report_schema_takes_a_positive_count_only(gate_case, value):
+@pytest.mark.parametrize("change", [
+    {"count": 0}, {"count": -1}, {"count": 2001}, {"count": "2"}, {"count": True},
+    {"count": 3},  # more than are listed, with none counted as not listed
+    {"not_listed": 1},  # a count that does not add up
+    {"paths": []}, {"paths": [{"path": PLAN}]}, {"paths": [{"path": PLAN, "bytes": 1, "deleted": True}]},
+    {"paths": [{"path": PLAN, "bytes": -1}]}, {"paths": [{"path": PLAN, "deleted": False}]},
+    {"paths": [{"path": PLAN, "bytes": 1, "reason": "x"}]}, {"extra": 1},
+])
+def test_the_report_schema_takes_a_consistent_listing_only(gate_case, change):
     _gate(gate_case, GENERATED, generated_paths=LISTED)
     report, _calls = run(gate_case)
     validate_model_report(report)
-    report["generated_excluded"] = value
+    report["generated_excluded"].update(change)
+    if "paths" in change:
+        report["generated_excluded"]["count"] = len(change["paths"]) or 1
     report["report_hash"] = digest(canonical({k: v for k, v in report.items() if k != "report_hash"}))
     with pytest.raises(AssistantError, match="^gate_report_invalid$"):
         validate_model_report(report)

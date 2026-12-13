@@ -23,6 +23,7 @@ import tomllib
 from urllib.parse import urlsplit
 
 from .config import MAX_PACKET_BYTES, Config, call_limits
+from .generated_files import LOCKFILES, PROTECTED_CANDIDATES
 from .errors import AssistantError, prices_required
 from .model_policy import missing_fields
 from .review import ENVELOPE_ALLOWANCE, reserved_usd
@@ -37,10 +38,6 @@ TEST_DIRECTORIES = ("tests/", "test/")
 DOC_DIRECTORIES = ("docs/", "doc/")
 NOT_SOURCE = {"build", "dist", "out", "site", "htmlcov", "vendor", "third_party", "third-party", "node_modules",
               "data", "tests", "test", "docs", "doc", "examples", "fixtures"}
-LOCKFILES = {"poetry.lock", "uv.lock", "Pipfile.lock", "pdm.lock", "package-lock.json", "yarn.lock",
-             "pnpm-lock.yaml", "Cargo.lock", "go.sum", "composer.lock", "Gemfile.lock"}
-PROTECTED_CANDIDATES = ("AGENTS.md", "CLAUDE.md", "CODEOWNERS", "LICENSE", "SECURITY.md", "pyproject.toml",
-                        "setup.cfg", "setup.py", "tox.ini", "noxfile.py", "Makefile", "package.json")
 AGENT_DOCS = ("AGENTS.md", "CLAUDE.md", ".github/copilot-instructions.md")
 RUNNERS = {"pytest", "tox", "nox", "make", "npm", "pnpm", "yarn", "go", "cargo", "uv", "hatch", "poetry"}
 # Data and credential formats are private: never read, and denied if they sit inside a

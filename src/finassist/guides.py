@@ -20,6 +20,7 @@ GUIDES = {
     "workflow-timelines": ("Workflow audit timelines", "docs/workflow-timelines.md", "workflow-timelines-guide.md"),
     "ci-gates": ("GitHub Actions check gates", "docs/ci-gates.md", "ci-gates-guide.md"),
     "pre-merge-gate": ("Using finledgerpoli as a pre-merge gate", "docs/pre-merge-gate.md", "pre-merge-gate-guide.md"),
+    "finding-traces": ("Finding identities and human trace tables", "docs/finding-traces.md", "finding-traces-guide.md"),
     "providers": ("Providers", "docs/providers.md", "provider-guide.md"),
     "readiness": ("Auditing and readiness", "docs/readiness-and-auditing.md", "readiness-guide.md"),
     "platforms": ("Supported platforms", "docs/platforms.md", "platform-guide.md"),

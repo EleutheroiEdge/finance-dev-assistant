@@ -27,14 +27,16 @@ from .outcome_class import model_outcome_class
 from .placeholder_occurrences import build_allowance
 from .providers import HTTP_ERROR_CODES, reply_json, request_identity, request_shape
 from .review import PolicyRequestApproval, call_model, review_schema, validate_review
-from .scope import (WITHHELD_CODES, build_packet, checkout_roots, git, left_out, omission_reason, require_regular,
-                    resolve, review_omissions)
+from .scope import (GENERATED_REASON, WITHHELD_CODES, build_packet, checkout_roots, git, left_out, omission_reason,
+                    require_regular, resolve, review_omissions)
+from .generated_files import excludable
 from .policy_ignores import ignored_paths, only_appends_patterns, screen_ignores as _screen_ignores
-from .security import canonical, check_model_path as _scope_path, digest, regular_path
+from .security import canonical, check_model_path as _scope_path, digest, local_name, regular_path
 
 # NOT_APPLICABLE exits 0 only because a base-pinned policy opted in to it; it is never a review or a pass.
 EXIT_CODES = {"PASS": 0, "FAIL": 1, "BLOCKED": 2, "NOT_APPLICABLE": 0}
 NOT_APPLICABLE_MODE = "model-review-not-applicable"
+GENERATED_LISTED = 100  # generated files a report names; any more are counted
 _NOT_APPLICABLE_DOMAIN = "finledgerpoli/model-gate-not-applicable/v1"
 
 
@@ -107,6 +109,10 @@ def validate_model_report(report: dict) -> None:
             report["verdict"], report["reasons"], report.get("outcome_phase")):
         raise AssistantError("gate_report_invalid")
 
+    excluded = report.get("generated_excluded")
+    if excluded is not None and excluded["count"] != len(excluded["paths"]) + excluded.get("not_listed", 0):
+        raise AssistantError("gate_report_invalid")
+
     if report["schema_version"] == 2:
         try:
             if any(finding["id"] != finding_identifier(report["request_sha256"], index, finding)
@@ -169,8 +175,9 @@ def name_outcome(path: str, config, deny_paths) -> tuple[str, str | None]:
     ("review", None), ("withheld", None) or ("left-out", reason); any other refusal is raised.
     The gate and its preflight both ask here. Privacy is decided before reviewability, so a
     private name is withheld, or refused, whatever its suffix, and is never listed as left out.
-    A file under the policy's generated_paths is left out after privacy and deny_paths, whatever its
-    suffix or allow_paths say, because it is never read.
+    A file under the policy's generated_paths is left out after privacy and deny_paths, whatever
+    allow_paths says, because it is never read; so only a file that cannot run or steer a build is
+    (generated_files), and anything else under a listed path refuses.
     """
     roots = getattr(config, "fixture_roots", ())
     private, reason = False, None
@@ -195,6 +202,8 @@ def name_outcome(path: str, config, deny_paths) -> tuple[str, str | None]:
         # entry there, as in plan and review.
         return "withheld", None
     if generated:
+        if not excludable(path):  # A listed path that holds code: a contradiction for a person to look at.
+            raise AssistantError("gate_generated_source_path")
         return "left-out", omission_reason(config, path)
     if reason is None and not config.allows(path):
         reason = left_out(config, "gate_path_not_allowed")
@@ -202,6 +211,13 @@ def name_outcome(path: str, config, deny_paths) -> tuple[str, str | None]:
             raise AssistantError("gate_path_not_allowed")
     # The reason shown is the one the packet will carry for this path.
     return ("left-out", omission_reason(config, path) or reason) if reason else ("review", None)
+
+
+def require_left_out(repo: Path, revisions: tuple[str, str], path: str, config) -> None:
+    """Only an ordinary file is left out: a link or submodule refuses, and so does a generated file with an
+    executable mode at either revision, which is code whatever its name. No blob is read."""
+    if "100755" in require_regular(repo, revisions, path) and config.generated(path):
+        raise AssistantError("gate_generated_source_path")
 
 
 def ignore_change_needs_review(repo: Path, revisions: set[str], head: str, path: str, config, deny_paths) -> bool:
@@ -251,7 +267,7 @@ def prepare_model_source(repo: Path, base: str, head: str, policy, *,
         elif outcome == "left-out":
             # Never read; the packet names it with the reason. Only an ordinary file is left out:
             # a link or submodule refuses here, as it does when it is inside the reviewed scope.
-            require_regular(repo, (ancestor, head), path)
+            require_left_out(repo, (ancestor, head), path, config)
             left.add(path)
     reviewed = [path for path in paths if path not in withhold and path not in left]
     _screen_ignores(repo, {base, ancestor}, reviewed + source_profile_paths + (marker_paths if same_source else []))
@@ -350,6 +366,21 @@ def _no_review_scope(rules: dict, paths: list[str], packet: dict, guarded: set[s
         return None
     manifest = [{"path": path, "reason": omitted[path]} for path in sorted(paths)]
     return NoReviewScope(changed=len(paths), manifest_sha256=digest(canonical(manifest)))
+
+
+def generated_listing(repo: Path, head: str, paths: list[str], config) -> dict:
+    """The generated files left out, by name and size at head or as deleted, for a person to check: none was
+    read or reviewed. Sizes come from the tree; names are screened as local output screens them."""
+    listed = sorted(paths)[:GENERATED_LISTED]
+    sizes = {}
+    for entry in filter(None, git(repo, "--literal-pathspecs", "ls-tree", "-l", "-z", head, "--", *listed,
+                                  binary=True).split(b"\0")):
+        meta, name = entry.split(b"\t", 1)
+        sizes[name.decode()] = int(meta.split()[3])
+    rows = [{"path": local_name(path, config.extra_sensitive_patterns),
+             **({"bytes": sizes[path]} if path in sizes else {"deleted": True})} for path in listed]
+    return {"count": len(paths), "paths": rows,
+            **({"not_listed": len(paths) - len(listed)} if len(paths) > len(listed) else {})}
 
 
 def _check_retained_audit(state_dir: Path) -> None:
@@ -455,11 +486,11 @@ def _evaluate_model_gate(repo: Path, base: str, head: str, policy_loader, state_
             # name and ones that cannot be reviewed. Names stay in local output. Coverage is never
             # complete here.
             report["coverage"] = {"complete": False, "withheld": not_reviewed}
-        generated = sum(row["reason"] == "generated_artifact_excluded" for row in packet["omitted"])
+        generated = [row["path"] for row in packet["omitted"] if row["reason"] == GENERATED_REASON]
         if generated:
-            # A count only, of changed files under the policy's generated_paths: outside the review's
-            # scope, as in the configuration, so they leave coverage as the other files leave it.
-            report["generated_excluded"] = generated
+            # Outside the review's scope, as in the configuration, so they leave coverage as the other files
+            # leave it; named, with their sizes, because none was read. Private names are never among them.
+            report["generated_excluded"] = generated_listing(repo, head, generated, config)
         # Keys are first accessed here, after identity, scope and screening.
         token_guard = prepare_token_guard(policy, repo)
         request_hash, schema, system = prepare_model_request(policy, packet, source_repo=repo, token_guard=token_guard)

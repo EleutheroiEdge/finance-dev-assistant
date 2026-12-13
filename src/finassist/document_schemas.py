@@ -34,7 +34,7 @@ SCHEMA_IDS = {
     # 5: to config:5; 6: to config:6; 7: to config:7; 8: to config:8
     "workflow-template": "urn:finledgerpoli:schema:workflow-template:1",
     "packet": "urn:finledgerpoli:schema:packet:3",  # 3: an optional knowledge block
-    "gate-report": "urn:finledgerpoli:schema:gate-report:3",  # 3: an optional generated_excluded count
+    "gate-report": "urn:finledgerpoli:schema:gate-report:3",  # 3: optional generated_excluded listing
     "gate-report-v1": "urn:finledgerpoli:schema:gate-report:1",
     "gate-report-not-applicable": "urn:finledgerpoli:schema:gate-report-not-applicable:1",
     "review-report": "urn:finledgerpoli:schema:review-report:3",  # 2: an optional knowledge trace; 3: schema_version
