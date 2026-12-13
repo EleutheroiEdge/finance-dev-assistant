@@ -108,7 +108,9 @@ def _usage(value) -> int | None:
 
 def request_payload(config: Config, system: str, packet: dict, schema: dict) -> dict:
     """The exact request body for one provider. It never reads a credential."""
-    content = json.dumps(packet, sort_keys=True, allow_nan=False)
+    from .knowledge_review import model_packet
+
+    content = json.dumps(model_packet(packet), sort_keys=True, allow_nan=False)
     model = config.model
     if config.provider == "openai":
         return {
