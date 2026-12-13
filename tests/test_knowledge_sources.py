@@ -16,7 +16,7 @@ from finassist.security import digest
 
 from conftest import command
 from knowledge_cases import write_pack
-from test_knowledge_review import cash_rule, configured, envelope, finding, model_config, no_shipped_packs, rehash  # noqa: F401
+from test_knowledge_review import cash_rule, configured, envelope, finding, model_config, no_shipped_packs, reseal  # noqa: F401
 from test_readiness import make_gate_bundle
 
 
@@ -43,7 +43,7 @@ def _edit(packet, old, new):
     assert old in block["text"]
     block["text"] = block["text"].replace(old, new)
     block["text_sha256"] = digest(block["text"].encode())
-    return rehash({**packet, "knowledge": block})
+    return reseal({**packet, "knowledge": block})
 
 
 def test_entry_text_edited_inside_the_packet_is_refused_before_anything_is_sent(repository, tmp_path, monkeypatch):

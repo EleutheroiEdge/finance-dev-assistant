@@ -95,7 +95,9 @@ All notable changes to finledgerpoli are documented here, following [Keep a Chan
   or holds an entry since disabled, replaced or no longer eligible, is refused with `packet_knowledge_changed`, or `packet_knowledge_source_unavailable` when a pack
   cannot be read; `verify-gate` reports the same comparison as `knowledge_sources` and never blocks
   on it. The chosen entries travel
-  in the packet's new optional `knowledge` block between two boundary lines with a random token, so the
+  in the packet's new optional `knowledge` block between two boundary lines with a token derived from the
+  chosen entries and the rest of the packet, so the change under review cannot carry a block of its own
+  and a packet built twice for one change is the same request, and the
   packet hash, request hash, spend estimate and every screen cover them; the review report and the
   `review_requested` audit event record the selection. New `finassist knowledge` commands (`list`, `show`,
   `search`, `validate`, `check`, `route`, `propose`) and the guide `finassist guide knowledge`. A
