@@ -11,7 +11,10 @@ import re
 
 from .errors import AssistantError
 
-ROUTERS = ("keywords", "model")  # "model" is reserved for a later router behind the same interface
+# "random" is a control for measurement, never a way to review: a seeded draw of entries to the size the
+# keyword router would have chosen. "model" is reserved for a later router behind the same interface.
+ROUTERS = ("keywords", "random", "model")
+MAX_RANDOM_SEED = 2**63 - 1
 DEFAULT_BUDGET_CHARS = 8_000  # well under a tenth of the default 120,000-byte packet
 DEFAULT_MIN_SCORE = 2  # one stray keyword (weight 1) selects nothing
 MAX_MIN_SCORE = 1_000
@@ -33,6 +36,7 @@ SETTINGS_SCHEMA = {
         "budget_chars": {"type": "integer", "default": DEFAULT_BUDGET_CHARS, "minimum": 1,
                          "maximum": MAX_BUDGET_CHARS},
         "router": {"enum": list(ROUTERS), "default": "keywords"},
+        "random_seed": {"type": ["integer", "null"], "default": None, "minimum": 0, "maximum": MAX_RANDOM_SEED},
         "min_score": {"type": "integer", "default": DEFAULT_MIN_SCORE, "minimum": 1, "maximum": MAX_MIN_SCORE},
         "always": {"type": "array", "default": [], "maxItems": MAX_LIST, "uniqueItems": True,
                    "items": {"type": "string", "pattern": "^" + _ID + "$", "maxLength": 128}},
@@ -52,6 +56,7 @@ class KnowledgeSettings:
     disabled: tuple[str, ...] = ()
     budget_chars: int = DEFAULT_BUDGET_CHARS
     router: str = "keywords"
+    random_seed: int | None = None
     min_score: int = DEFAULT_MIN_SCORE
     always: tuple[str, ...] = ()
     repository_path: str | None = None
@@ -121,6 +126,12 @@ def knowledge_settings(raw) -> KnowledgeSettings:
                                                "maximum": MAX_MIN_SCORE})
     if values.get("router", "keywords") not in ROUTERS:
         raise _invalid("router")
+    seed = values.get("random_seed")
+    # The seed belongs to the random router: one without the other would be a draw nobody can repeat, or a
+    # setting that silently does nothing.
+    if (seed is not None and (type(seed) is not int or not 0 <= seed <= MAX_RANDOM_SEED)
+            or (seed is not None) != (values.get("router", "keywords") == "random")):
+        raise _invalid("random_seed")
     location = values.get("repository_path")
     if location is not None and (not isinstance(location, str) or not location or len(location) > 512
                                  or "\0" in location):

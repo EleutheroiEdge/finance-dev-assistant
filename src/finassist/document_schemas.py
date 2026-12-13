@@ -30,8 +30,8 @@ SCHEMA_IDS = {
     # 18: thinking_level; 19: control_character_paths; 20: timeout_seconds up to 1800;
     # 21: thinking_level only with the google provider
     "gate-policy": "urn:finledgerpoli:schema:gate-policy:21",
-    "ci-policy": "urn:finledgerpoli:schema:ci-policy:7",  # 2: it refers to config:2; 3: to config:3; 4: to config:4;
-    # 5: to config:5; 6: to config:6; 7: to config:7
+    "ci-policy": "urn:finledgerpoli:schema:ci-policy:8",  # 2: it refers to config:2; 3: to config:3; 4: to config:4;
+    # 5: to config:5; 6: to config:6; 7: to config:7; 8: to config:8
     "workflow-template": "urn:finledgerpoli:schema:workflow-template:1",
     "packet": "urn:finledgerpoli:schema:packet:3",  # 3: an optional knowledge block
     "gate-report": "urn:finledgerpoli:schema:gate-report:2",
