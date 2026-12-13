@@ -90,8 +90,8 @@ def test_matching_knowledge_travels_as_bounded_reference_data(repository, tmp_pa
     assert block["total_chars"] <= block["budget_chars"] == 8000
     assert block["packs"][0]["id"] == "house" and block["packs"][0]["layer"] == "organisation"
     verify_packet(packet, config)
-    # Each packet gets a fresh token; the packet hash binds the one it got.
-    assert build_packet(repo, base, head, config)["knowledge"]["boundary"] != block["boundary"]
+    # The token follows from the chosen entries, so the same change gets the same one; the packet hash binds it.
+    assert build_packet(repo, base, head, config)["knowledge"]["boundary"] == block["boundary"]
 
 
 @pytest.mark.parametrize("damage", [
@@ -375,14 +375,24 @@ def test_path_triggers_use_the_allow_list_glob_rules(tmp_path):
     assert chosen("rmd.py") == ["acme.anywhere"]
 
 
-def _forge(packet, inner, entries):
+def reseal(packet):
+    """The packet with its knowledge token, text hash and packet hash redone, as a careful forger would:
+    the derivation is public, so only the checks behind the token can refuse what is left."""
+    from finassist.knowledge_review import seal_knowledge
+
+    body = {key: value for key, value in packet.items() if key != "packet_hash"}
+    seal_knowledge(body)
+    return rehash(body)
+
+
+def _forge(packet, inner, entries, *, seal=True):
     block = packet["knowledge"]
     begin, end = boundaries(block["boundary"])
     block["entries"] = entries
     block["total_chars"] = sum(item["chars"] for item in entries)
     block["text"] = begin + "\n" + inner + "\n" + end if entries else begin + "\n" + end
     block["text_sha256"] = digest(block["text"].encode())
-    return rehash(packet)
+    return reseal(packet) if seal else rehash(packet)
 
 
 def test_the_text_length_is_bound_to_the_recorded_entries(repository, tmp_path):
@@ -403,7 +413,7 @@ def test_the_text_length_is_bound_to_the_recorded_entries(repository, tmp_path):
     from finassist.knowledge_review import verify_knowledge
 
     with pytest.raises(AssistantError, match="packet_knowledge_invalid"):  # and so does the check itself
-        verify_knowledge(empty["knowledge"], config, Waiting())
+        verify_knowledge(empty, config, Waiting())
     exact = _forge(json.loads(json.dumps(packet)), "a" * 10 + "\n\n" + "b" * 10,
                    [{**entry, "chars": 10}, {**entry, "id": "acme.cash.other", "chars": 10}])
     verify_packet(exact, config)  # the same rule accepts a block whose lengths add up
