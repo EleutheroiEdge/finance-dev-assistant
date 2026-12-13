@@ -26,9 +26,9 @@ from .errors import AssistantError
 from .knowledge_review import knowledge_instructions
 from .forbidden_tokens import screen_packet, screen_source
 from .model_gate import (NoReviewScope, ignore_change_needs_review, name_outcome, placeholder_occurrence_allowance,
-                         prepare_model_source, prepare_token_guard)
+                         prepare_model_source, prepare_token_guard, require_left_out)
 from .model_policy import (_PROPERTIES, _SCHEMA, ModelGatePolicy, _prefix, _profile, coverage_issues,
-                           load_model_policy, policy_config_fields, source_rule_issue, stated_source_rule)
+                           check_generated_entries, load_model_policy, policy_config_fields, source_rule_issue, stated_source_rule)
 from .occurrence_identity import allowance_in_effect, occurrence_notes
 from .policy_fixtures import fixture_settings, load_policy_config
 from .policy_ignores import ignored_paths, screen_ignores
@@ -37,7 +37,7 @@ from .preflight_size import largest_versions, size_warning
 from .review import review_schema, spend_estimate
 from .error_hints import error_fields
 from .remedies import applied, attach_remedies
-from .scope import WITHHELD_REASON, git, omission_for, read_entry, read_sides, require_regular, resolve
+from .scope import GENERATED_REASON, WITHHELD_REASON, git, omission_for, read_entry, read_sides, resolve
 from . import figure_source_entries
 from .figure_source_entries import EXPERIMENTAL_WARNING, OPT_IN, check_opt_in, check_opted_in
 from .hidden_text import Waiting
@@ -75,6 +75,8 @@ HINTS = {
                                           "Land that change on its own first.",
     "gate_path_not_allowed": "Add a prefix covering this path to allow_paths, or keep the file out of the range.",
     "gate_denied_path": "deny_paths excludes this path. Keep the file out of the range.",
+    "gate_generated_source_path": "This file is under generated_paths but could run or steer a build, so it is "
+                                  "never left out unread.",
     "private_or_binary_path": "Data and binary formats are always refused, whatever text_suffixes says.",
     "gate_private_path": "Paths with a private component (data, private, client, household) are never reviewed.",
     "private_path": "This path is always private and is never reviewed.",
@@ -486,6 +488,7 @@ class _Preflight:
             return self.failed(exc, field="/model_review/profile_path")  # Nothing later is read.
         try:
             config = load_policy_config(policy_config_fields(model, profile_text), settings)
+            check_generated_entries(repo, base, config.generated_paths)
         except AssistantError as exc:
             return self.failed(exc)
         key = config.key_name
@@ -605,12 +608,14 @@ class _Preflight:
         self.report["paths"] = rows
         if len(paths) > _MAX_ROWS:
             self.report["paths_not_listed"] = len(paths) - _MAX_ROWS
+        # A file under generated_paths is outside the scope, as the gate counts it: listed, not missing.
+        counted = [row for row in rows if row.get("reason") != GENERATED_REASON]
         self.report["coverage_complete"] = (not names_not_utf8 and len(paths) <= _MAX_ROWS
-                                            and all(row["status"] == "included" for row in rows))
+                                            and all(row["status"] == "included" for row in counted))
         withheld = sum(row["status"] == "withheld" for row in rows)
         if withheld:
             self.warn("private_paths_withheld", count=withheld)
-        left = sum(row["status"] == "omitted" for row in rows)
+        left = sum(row["status"] == "omitted" for row in counted)
         if left:
             self.warn("unreviewable_paths_left_out", count=left)
         placeholders = sum("credential_labels" in row for row in rows)
@@ -660,7 +665,7 @@ class _Preflight:
                 check_name(path, extra_patterns=config.extra_sensitive_patterns)
                 if outcome == "withheld":
                     return {**row, "status": "withheld", "reason": WITHHELD_REASON}
-                require_regular(repo, revisions, path)  # Only an ordinary file is left out, as in the gate.
+                require_left_out(repo, revisions, path, config)  # Only an ordinary file is left out, as in the gate.
                 return {**row, "status": "omitted", "reason": reason}
             if path in ignored:
                 raise AssistantError("gate_ignored_path")

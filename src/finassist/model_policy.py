@@ -14,7 +14,8 @@ from .config import LONGEST_CALL_SECONDS, MAX_PACKET_BYTES, Config
 from .errors import AssistantError, prices_required
 from .policy_fixtures import FIXTURE_PROPERTIES, fixture_settings, load_policy_config
 from .profiles import PROFILES
-from .scope import read_entry
+from .scope import git, read_entry
+from .generated_files import never_excludable
 from .figure_source_entries import OPT_IN, SOURCE_ENTRY_SCHEMA, check_opt_in, check_opted_in
 from .figure_sources import ROUND_OPTIONS, ROUND_RULE, SOURCE_RULE, source_rule
 from .forbidden_tokens import MATCHES, MAX_MIN_DIGITS, MAX_SOURCE_FILES, MAX_TOKENS, MIN_DIGITS
@@ -93,6 +94,9 @@ _COVERAGE_PROPERTIES = {"private_paths": {"enum": ["refuse", "skip-and-report"]}
                                           "occurrence_sha256": {"type": "string",
                                                                 "pattern": r"^[0-9a-f]{64}$"}}}},
                         "related_context": {"enum": ["none", "related"]},
+                        # Exact files or directory prefixes ending in /, as in the configuration, which judges
+                        # each entry: such a changed file is left out unread and counted, never reviewed.
+                        "generated_paths": _PATHS,
                         # block (the default) refuses a range with nothing in scope; not-applicable is the
                         # policy author's statement that such a range needs no review (an explicit opt-in).
                         "out_of_scope_ranges": {"enum": ["block", "not-applicable"]},
@@ -161,6 +165,17 @@ def coverage_issues(model: dict) -> list[tuple[AssistantError, str]]:
             issues.append((AssistantError("invalid_placeholder_credential_occurrences"),
                            f"/model_review/placeholder_credential_occurrences/{index}"))
     return issues
+
+
+def check_generated_entries(repo: Path, base: str, entries) -> None:
+    """After the configuration's own rule: an entry that could only name code (the gate would refuse every file it
+    lists), then an exact entry that names a directory at base, which would match nothing."""
+    if any(never_excludable(entry) for entry in entries):
+        raise AssistantError("gate_generated_source_path")
+    exact = [entry for entry in entries if not entry.endswith("/")]
+    listing = git(repo, "--literal-pathspecs", "ls-tree", "-z", base, "--", *exact, binary=True) if exact else b""
+    if any(entry.split(b"\t", 1)[0].split()[1] == b"tree" for entry in listing.split(b"\0") if entry):
+        raise AssistantError("invalid_generated_paths")
 
 
 def check_draft(document: dict) -> None:
@@ -298,6 +313,7 @@ def load_model_policy(repo: Path, base: str, path: str, pin: str) -> ModelGatePo
         raise prices_required(prices)
     profile_text, profile_path = _profile(repo, base, model)
     config = load_policy_config(policy_config_fields(model, profile_text), settings)
+    check_generated_entries(repo, base, config.generated_paths)
     return ModelGatePolicy(document, config, path, pin, base, profile_path, repo)
 
 
@@ -312,7 +328,7 @@ def policy_config_fields(model: dict, profile_text: list[str] | None) -> dict:
                          max_packet_bytes=max(2_000_000, model["max_request_bytes"]),
                          monthly_budget_usd=1_000_000)
     for key in ("private_paths", "unreviewable_paths", "placeholder_credential_paths", "control_character_paths",
-                "related_context",
+                "related_context", "generated_paths",
                 "related_max_bytes", "text_suffixes", "thinking_level"):
         if key in model:
             config_fields[key] = model[key]

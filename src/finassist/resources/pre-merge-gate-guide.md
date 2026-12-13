@@ -462,6 +462,35 @@ left out instead of refusing the run. The default, `refuse`, keeps the run block
 
 See [leaving out files that cannot be reviewed](configuration.md#leaving-out-files-that-cannot-be-reviewed).
 
+## Generated files
+
+`generated_paths` in `model_review` lists exact files or directory prefixes ending in `/`, as
+in the configuration, and is set in the reviewed policy only. A changed file under one is left
+out unread: it is not sent, screened or reviewed, and it does not make coverage incomplete.
+- **Only documents, data and lock files are left out:** Markdown, `.txt`, `.rst`, `.json` and
+  `.lock` files, and lock files such as `pnpm-lock.yaml` and `go.sum`.
+- **Anything else refuses** with `gate_generated_source_path`: a source or script suffix, no
+  suffix, an executable file, a manifest that can run scripts (`package.json`, `pyproject.toml`,
+  `setup.cfg`, `Makefile` and similar), agent instructions (`AGENTS.md`, `CLAUDE.md`, `GEMINI.md`),
+  names that set up installs, builds or tools (`requirements*.txt`, `CMakeLists.txt`,
+  `tsconfig*.json`, `*.config.json`, `*rc.json`) and any path with a part that starts with a dot,
+  such as `.github/` or `.vscode/`. Names compare without case. A policy entry that can only name
+  such files is refused when the policy is loaded.
+- **Other names are an accepted residue:** other `.json`, `.txt` and `.md` files, such as a project
+  manifest or a hosting configuration, remain excludable; they are listed in the report and need
+  their own check. Lock files are left out as an accepted risk that a rebuild or lock check covers.
+- **One refused file blocks its whole prefix:** a listed folder that also holds a file the rule
+  refuses, such as an `.html` page beside a generated map, blocks every change to that file. List
+  the generated files of such a folder as exact entries instead.
+- **They are listed:** the report's `generated_excluded` holds the count and, for up to 100 files,
+  each path with its size at head or `deleted`, the rest counted in `not_listed`. The Actions
+  summary prints the same list. These files were not read and need their own check, such as a
+  rebuild. A private path is never among them.
+- **What comes first:** privacy, `deny_paths` and the policy, profile and `.gitignore` guards. A
+  range of only such files stays blocked.
+- **Entries are exact:** an entry with surrounding spaces, or one naming a directory at the base
+  without its trailing `/`, is refused.
+
 ## A range with nothing in scope
 
 A policy can also set `"out_of_scope_ranges": "not-applicable"` in `model_review`, with
@@ -529,8 +558,8 @@ zeros. Structured findings contain severity, file, line, bounded screened claim
 and `source-reference-validated-not-reproduced`. Citations identify supplied
 source; they do not prove the claim. Full provider response, proposed
 reproductions and source blobs are omitted. The summary is fixed text; Actions
-summaries/stdout/outputs contain only verdict, fixed reason codes and report
-identity, never claims, source or provider text. Private report findings remain
+summaries/stdout/outputs contain only verdict, fixed reason codes, report
+identity and the generated files left out unread, never claims, source or provider text. Private report findings remain
 untrusted model content; do not execute them or render them as workflow commands.
 Output paths must be new. Invalid CLI syntax or unwritable/existing outputs also
 exit 2; these failures may prevent creation of a report file.
@@ -563,66 +592,8 @@ to ordinary files in a v1 checks snapshot; all original screening still applies.
 
 ## Finding identities and human trace tables
 
-New model gate reports use `schema_version: 2` with a required `id` on each
-finding. Both `gate run` and the Action use the same report core. An ID is
-`f-` followed by SHA256 of canonical JSON containing `request_sha256`, the
-zero-based `index` and the public `finding` projection (severity, file, line,
-claim and evidence_status, excluding id). This preserves the history ID format
-while binding new IDs to the exact request. Identical requests and ordered
-findings have identical IDs; reordered, changed or duplicate findings have
-position-specific IDs. A model may produce different findings on a rerun.
-
-New history evaluations copy the gate IDs. Archived history evaluations and
-labels remain valid as stored; they are not rewritten. The validator also reads
-strict legacy v1 gate reports, which have no id. The trace command derives new
-request-bound IDs for those reports and marks this conversion in its output.
-Older readers that only support v1 need updating before consuming v2 reports.
-The strict legacy schema is published as `schemas/model-gate-report-v1.schema.json`
-and included at that path in `finassist export-kit`.
-Report hashes remain hashes of the exact complete report, including new IDs.
-
-Use a private local JSON mapping from full finding ID to outcome and note:
-
-```json
-{
-  "f-REPLACE_WITH_THE_FULL_FINDING_SHA256": {
-    "outcome": "Confirmed",
-    "note": "Reproduced with the reviewed synthetic check."
-  }
-}
-```
-
-Allowed outcomes are `Confirmed`, `Partly right` and `Refuted`. Notes are limited
-to 2,000 characters. Omit a mapping entry to leave a finding `Unresolved`.
-Unknown IDs, invalid outcomes, extra fields and duplicate JSON keys are refused;
-a mapping for another request cannot silently adjudicate this report. Input
-files are bounded to 1 MB. Hashes bind bytes, not reviewer identity or truth.
-
-```sh
-finassist report trace --report .finassist/model-gate.json \
-  --adjudications .finassist/adjudications.json --output .finassist/trace.md
-finassist score --report .finassist/model-gate.json \
-  --adjudications .finassist/adjudications.json --output .finassist/dispositions.json
-```
-
-Both commands are offline; `--adjudications` is optional. The Markdown table has
-columns `#`, `Reviewer claim`, `Trace` and `Result`, including the full finding
-ID and file:line. Model text and notes are escaped as plain table text and line
-breaks are flattened. Mentions, `#<n>` references and case-insensitive `GH-<n>`
-references are separated with generated zero-width entities to prevent rendered
-autolinks. Invisible control characters are refused. Output paths
-must be new. No PR comment is posted and no source is executed. The Action still
-publishes metadata-only summaries; claims and notes remain in private artifacts.
-Inspect content for confidentiality before choosing to share a generated trace;
-escaping markup does not remove private information from human notes.
-
-`score --report` returns disposition counts and a completeness flag, never
-precision or recall. Missing judgments remain unresolved; a blocked review is
-never complete even if it returned no findings. Human dispositions do not change
-the original gate verdict or grant merge/deployment authority. Existing
-`score --evaluation --labels` contracts are unchanged; evaluation/compare flags
-cannot be mixed with report/adjudication mode. Supplying `--adjudications` with
-`--evaluation --labels` returns `score_input_mode_conflict` before reading inputs.
+Finding IDs, `finassist report trace` and `finassist score --report` are described in
+[finding identities and human trace tables](finding-traces.md).
 
 ## Confidential numeric tokens (policy-approved model gate)
 

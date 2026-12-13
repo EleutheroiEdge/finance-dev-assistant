@@ -21,7 +21,7 @@ REFUSED = frozenset({
     "sensitive_content", "hidden_characters", "project_content_blocked", "forbidden_token_present",
     "gate_key_in_source_context", "private_path", "private_or_binary_path", "private_profile_path",
     "gate_private_path", "review_scope_entirely_withheld", "gate_denied_path", "gate_path_not_allowed",
-    "gate_ignored_path", "unsafe_path",
+    "gate_ignored_path", "unsafe_path", "gate_generated_source_path",
     # governance files the change edits, and the fork rule
     "gate_policy_change_requires_review", "gate_ignore_change_requires_review", "gate_profile_change_requires_review",
     "gate_fixture_marker_change_requires_review", "gate_fork_not_allowed",

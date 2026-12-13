@@ -18,6 +18,25 @@ All notable changes to finledgerpoli are documented here, following [Keep a Chan
 
 ### Added
 
+- **A gate policy can list generated files.** `generated_paths` in `model_review` takes exact files or
+  directory prefixes ending in `/`, judged by the configuration's own rule. A changed document, data or
+  lock file under one is left out unread, named in the packet as `generated_artifact_excluded` and
+  listed in the new report field `generated_excluded` with its size at head or as deleted (up to 100,
+  the rest counted); the Actions summary prints the same list. As in the configuration, it does not make
+  coverage incomplete. Anything else under a listed path, such as source, a script, a file with no
+  suffix, an executable file, a script-carrying manifest, agent instructions, a name that sets up
+  installs, builds or tools (`requirements*.txt`, `CMakeLists.txt`, `tsconfig*.json`, `*.config.json`,
+  `*rc.json`) or any path with a part that starts with a dot, compared without case, refuses with
+  `gate_generated_source_path`, and so does a policy entry that can only name such files. Other
+  `.json`, `.txt` and `.md` names stay excludable, listed for their own check. `GEMINI.md` joins the
+  agent instruction files detection proposes as protected paths. Privacy,
+  `deny_paths` and the policy, profile and `.gitignore` guards still come first, and a range of only
+  generated files stays blocked with `empty_model_context`. The `doctor --policy` preflight classifies
+  them the same way. A `generated_paths` entry with surrounding spaces, which never matched a file, is
+  now refused with `invalid_generated_paths` in the configuration and the policy alike, as is a policy
+  entry naming a directory at the base without its trailing `/`. Finding identities and trace tables
+  move to their own guide, `finding-traces`. The gate policy schema identifier moves to `gate-policy:22` and the gate report's to
+  `gate-report:3`; absent, the field changes nothing.
 - **A large packet limit comes with the time and output it needs.** `init --detect` raised
   `max_packet_bytes` to megabytes but left `timeout_seconds` at 60 and `max_output_tokens` at 4096,
   so the first large review could time out with its billing unknown. Above the default 120,000
