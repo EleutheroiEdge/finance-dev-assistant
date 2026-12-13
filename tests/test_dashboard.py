@@ -135,6 +135,30 @@ def test_python_serves_prebuilt_assets_and_offline_health(dashboard):
     assert request("GET", "/%2e%2e/config.py", token=False)[0] == 404
 
 
+@pytest.mark.filterwarnings("ignore:Configuration option old_profile:FutureWarning")  # raised in the server thread
+def test_health_route_lists_the_deprecated_options_of_the_validated_file(dashboard, monkeypatch):
+    from finassist.config_compat import DEPRECATED_OPTIONS, DeprecatedOption
+
+    monkeypatch.setitem(DEPRECATED_OPTIONS, "old_profile", DeprecatedOption("profile", "0.5.0", "0.7.0"))
+    state, _, request = dashboard
+    state.config_path.write_bytes(b'{"old_profile": "general"}\n')
+    health = request("GET", "/api/health")[1]
+    listed = [{"option": "old_profile", "replacement": "profile", "remove_after": "0.7.0"}]
+    assert health["configuration"]["valid"] and health["doctor"]["profile"] == "general"
+    assert health["doctor"]["deprecated_config_options"] == listed
+    # An edit right after validation does not reach the report: it lists what was validated.
+    validate = state._configuration_snapshot
+
+    def validate_then_edit():
+        snapshot = validate()
+        state.config_path.write_bytes(b'{"profile": "general"}\n')
+        return snapshot
+
+    monkeypatch.setattr(state, "_configuration_snapshot", validate_then_edit)
+    with pytest.warns(FutureWarning, match="old_profile"):
+        assert state.health()["doctor"]["deprecated_config_options"] == listed
+
+
 @pytest.mark.parametrize(
     "method,path,headers,token,origin",
     [

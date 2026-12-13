@@ -206,10 +206,12 @@ class DashboardState:
             status = {"valid": True, "code": None}
             source = self.config_path if raw is not None else None
         except (AssistantError, OSError, ValueError, TypeError):
-            config, source = Config(), None  # The defaults are shown, so they are named as such.
+            config, source, raw = Config(), None, None  # The defaults are shown, so they are named as such.
             status = {"valid": False, "code": "configuration_invalid"}
-        # The dashboard always selects a file, so it never asks for one to be passed.
-        return {"doctor": doctor_report(config, config_path=source, file_selected=True), "configuration": status}
+        # The dashboard always selects a file, so it never asks for one to be passed. The report lists the
+        # deprecated options of the bytes validated above, not of a second read an edit could change.
+        return {"doctor": doctor_report(config, config_path=source, config_content=raw, file_selected=True),
+                "configuration": status}
 
 
 class DashboardServer(ThreadingHTTPServer):
