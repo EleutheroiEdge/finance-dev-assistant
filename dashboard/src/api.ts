@@ -92,7 +92,8 @@ export function explain(error: unknown): string {
     session_token_required: "This session expired. Reload the page.",
     run_status_invalid: "The run status file is damaged. Delete run-status.json in the state folder; the next model call writes a new one.",
     knowledge_entry_unknown: "No knowledge entry has that id. Refresh local data: the packs may have changed.",
-    request_target_invalid: "That search text is too long for this page. Use finassist knowledge search for longer text.",
+    knowledge_pack_unavailable: "A knowledge pack named in the configuration cannot be read. Check knowledge.paths, then refresh local data.",
+    request_target_invalid: "The dashboard could not use that request address. If you were searching, shorten the text or use finassist knowledge search.",
   };
   return messages[code] || `Unable to complete the request: ${code.replaceAll("_", " ")}.`;
 }

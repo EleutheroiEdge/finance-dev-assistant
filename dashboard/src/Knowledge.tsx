@@ -1,11 +1,12 @@
 import { type FormEvent, useEffect, useMemo, useRef, useState } from "react";
-import { explain, request, type KnowledgeEntry, type KnowledgeOverview, type KnowledgeSearch, type KnowledgeSummary } from "./api";
+import { ApiError, explain, request, type KnowledgeEntry, type KnowledgeOverview, type KnowledgeSearch, type KnowledgeSummary } from "./api";
 
 /** Why `finassist knowledge check` lists an entry; an unknown reason is shown as its code. */
 const reasons: Record<string, string> = {review_by_passed: "review date passed", effective_expired: "no longer in effect",
   official_source_missing: "no official source", draft: "draft, not verified"};
 const text = (value: unknown) => value === null || value === undefined || value === "" ? "—" : typeof value === "object" ? JSON.stringify(value) : String(value);
 const unique = (values: string[]) => [...new Set(values)].sort();
+const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
 
 type Filters = {kind: string; pack: string; layer: string; status: string; stale: boolean};
 const noFilters: Filters = {kind: "", pack: "", layer: "", status: "", stale: false};
@@ -19,7 +20,10 @@ export function Knowledge({token}: {token: string}) {
   const [matches, setMatches] = useState<{text: string; ids: Set<string>} | null>(null);
   const [filters, setFilters] = useState<Filters>(noFilters);
   const [selected, setSelected] = useState<KnowledgeEntry | null>(null);
-  useEffect(() => { request<KnowledgeOverview>("/api/knowledge", token).then(setData).catch(failure => setError(explain(failure))); }, [token]);
+  // An invalid configuration file is already reported above every page: this page says only what it waits for.
+  const [waiting, setWaiting] = useState(false);
+  useEffect(() => { request<KnowledgeOverview>("/api/knowledge", token).then(setData)
+    .catch(failure => failure instanceof ApiError && failure.kind === "configuration" ? setWaiting(true) : setError(explain(failure))); }, [token]);
   const choices = useMemo(() => ({
     pack: unique(data?.entries.map(entry => entry.pack) ?? []),
     layer: unique(data?.entries.map(entry => entry.layer) ?? []),
@@ -30,10 +34,11 @@ export function Knowledge({token}: {token: string}) {
     && (!filters.stale || entry.stale)), [data, matches, filters]);
   const set = (name: keyof Filters, value: string | boolean) => setFilters(current => ({...current, [name]: value}));
 
+  function clear() { setQuery(""); setMatches(null); setError(""); }
   async function search(event: FormEvent) {
     event.preventDefault();
     const words = query.trim();
-    if (!words) { setMatches(null); return; }
+    if (!words) { clear(); return; }
     try {
       const found = await request<KnowledgeSearch>(`/api/knowledge/search/${encodeURIComponent(words)}`, token);
       setMatches({text: words, ids: new Set(found.entries.map(entry => entry.id))}); setError("");
@@ -41,10 +46,11 @@ export function Knowledge({token}: {token: string}) {
   }
   async function open(entry: KnowledgeSummary) {
     try { setSelected(await request<KnowledgeEntry>(`/api/knowledge/entries/${encodeURIComponent(entry.id)}`, token)); setError(""); }
-    catch (failure) { setError(explain(failure)); }
+    catch (failure) { setSelected(null); setError(explain(failure)); }
   }
 
-  if (!data) return error ? <div role="alert" className="alert">{error}</div> : <p>Loading local data…</p>;
+  if (!data) return waiting ? <p role="status">Knowledge is shown once the configuration file is valid.</p>
+    : error ? <div role="alert" className="alert">{error}</div> : <p>Loading local data…</p>;
   const listing = data.listing;
   return <>
     {error && <div role="alert" className="alert">{error}</div>}
@@ -59,7 +65,7 @@ export function Knowledge({token}: {token: string}) {
       <form className="search" role="search" onSubmit={event => void search(event)}>
         <label className="field" htmlFor="knowledge-search">Search titles, citations, keywords and text
           <input id="knowledge-search" type="search" value={query} maxLength={200} onChange={event => setQuery(event.target.value)} /></label>
-        <div className="actions"><button type="submit">Search</button>{matches && <button type="button" className="secondary" onClick={() => { setQuery(""); setMatches(null); }}>Clear search</button>}</div>
+        <div className="actions"><button type="submit">Search</button>{matches && <button type="button" className="secondary" onClick={clear}>Clear search</button>}</div>
       </form>
       <div className="grid filters">
         <Choice id="knowledge-kind" label="Kind" any="Any kind" value={filters.kind} options={data.format.kinds} onChange={value => set("kind", value)} />
@@ -87,7 +93,7 @@ function Choice({id, label, any, value, options, onChange}: {id: string; label: 
 }
 
 function EntryDetail({entry, onClose}: {entry: KnowledgeEntry; onClose: () => void}) {
-  const sources = Array.isArray(entry.meta.sources) ? entry.meta.sources as Record<string, unknown>[] : [];
+  const sources = Array.isArray(entry.meta.sources) ? entry.meta.sources.filter(isRecord) : [];
   const heading = useRef<HTMLHeadingElement>(null);
   // The entry opens below the list: move focus there, so a keyboard or a phone user lands on it.
   useEffect(() => { heading.current?.focus(); }, [entry.id]);
