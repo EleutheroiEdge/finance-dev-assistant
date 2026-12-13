@@ -21,8 +21,13 @@ LOCKFILES = frozenset({"poetry.lock", "uv.lock", "Pipfile.lock", "pdm.lock", "pa
 # protected_paths.
 PROTECTED_CANDIDATES = ("AGENTS.md", "CLAUDE.md", "GEMINI.md", "CODEOWNERS", "LICENSE", "SECURITY.md",
                         "pyproject.toml", "setup.cfg", "setup.py", "tox.ini", "noxfile.py", "Makefile", "package.json")
-# Package manifests that can run scripts beside those, with a suffix the rule would otherwise let through.
-_SCRIPT_MANIFESTS = ("composer.json", "deno.json")
+# Package and workspace manifests that can run commands beside those, with a suffix the rule would otherwise let
+# through (Nx runs commands from project.json and nx.json).
+_SCRIPT_MANIFESTS = ("composer.json", "deno.json", "project.json", "nx.json")
+# Stems of the instruction files coding agents load from any folder, with or without a variant part such as .local
+# or .override (CLAUDE.local.md, AGENTS.override.md). Not exhaustive: a folder that may hold another tool's file
+# belongs in exact entries. Instruction files under a dot folder are refused by the dot rule.
+AGENT_FILE_STEMS = ("agent", "agents", "claude", "gemini", "qwen", "crush", "warp")
 _REFUSED_NAMES = frozenset(name.casefold() for name in (*PROTECTED_CANDIDATES, *_SCRIPT_MANIFESTS))
 _LOCK_NAMES = frozenset(name.casefold() for name in LOCKFILES)
 EXCLUDABLE_SUFFIXES = frozenset({*MARKDOWN_SUFFIXES, ".txt", ".rst", ".json", ".lock"})
@@ -30,7 +35,7 @@ EXCLUDABLE_SUFFIXES = frozenset({*MARKDOWN_SUFFIXES, ".txt", ".rst", ".json", ".
 # the whole casefolded file name.
 _STEERING_NAMES = tuple(re.compile(pattern) for pattern in (
     r"[^/]*(requirements|constraints)[^/]*\.txt",  # pip requirements and constraints, such as dev-requirements.txt
-    r"(agents|claude|gemini)(\.[^/]*)?\.(md|markdown)",  # agent instructions and variants, such as CLAUDE.local.md
+    "(" + "|".join(AGENT_FILE_STEMS) + r")(\.[^/]*)?\.(md|markdown)",  # agent instructions and their variants
     r"cmakelists\.txt",  # a CMake build script
     r"[tj]sconfig[^/]*\.json",  # TypeScript and JavaScript compiler settings, including tsconfig.base.json
     r"[^/]*\.config\.json",  # tool settings such as babel.config.json

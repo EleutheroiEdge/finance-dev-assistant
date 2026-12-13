@@ -24,8 +24,9 @@ All notable changes to finledgerpoli are documented here, following [Keep a Chan
   listed in the new report field `generated_excluded` with its size at head or as deleted (up to 100,
   the rest counted); the Actions summary prints the same list. As in the configuration, it does not make
   coverage incomplete. Anything else under a listed path, such as source, a script, a file with no
-  suffix, an executable file, a script-carrying manifest, agent instructions and their variants such as
-  `CLAUDE.local.md`, a name that sets up installs, builds or tools (`*requirements*.txt`,
+  suffix, an executable file, a script-carrying manifest (including Nx's `project.json` and `nx.json`),
+  the instruction files of common coding agents and their variants such as `CLAUDE.local.md`, a name
+  that sets up installs, builds or tools (`*requirements*.txt`,
   `*constraints*.txt`, `CMakeLists.txt`, `tsconfig*.json`, `*.config.json`,
   `*rc.json`) or any path with a part that starts with a dot, compared without case, refuses with
   `gate_generated_source_path`, and so does a policy entry that can only name such files. Other

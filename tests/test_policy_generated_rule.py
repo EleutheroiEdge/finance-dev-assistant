@@ -102,6 +102,9 @@ def _blocked(case, code=SOURCE):
     ("build/dev-requirements.txt", False), ("build/test-requirements.txt", False),
     ("build/pip-constraints.txt", False), ("build/Dev-Requirements.TXT", False), ("build/AGENTS.override.md", False),
     ("build/CLAUDE.local.md", False), ("build/gemini.notes.markdown", False), ("build/Claude.Local.MD", False),
+    ("build/AGENT.md", False), ("build/QWEN.md", False), ("build/CRUSH.md", False), ("build/WARP.md", False),
+    ("build/Agent.Local.md", False), ("build/project.json", False), ("build/NX.json", False),
+    ("build/agentic.md", True), ("build/projects.json", True),
     # and their neighbours stay documents and data
     ("build/requirements.md", True), ("build/config.json", True), ("build/map.config.md", True),
     ("build/agents-overview.md", True), ("build/claude-notes.md", True), ("build/requirements-notes.md", True),
@@ -160,7 +163,8 @@ def test_a_build_file_under_a_listed_prefix_refuses(gate_case, name):
     "build/.github/notes.md", "build/.vscode/tasks.json", "build/.claude/settings.json", "build/.mcp.json",
     "build/.cursor/rules/x.md", "build/AGENTS.MD", "build/claude.md", "build/requirements-dev.txt",
     "build/tsconfig.base.json", "build/babel.config.json", "build/CMakeLists.txt", "build/dev-requirements.txt",
-    "build/pip-constraints.txt", "build/AGENTS.override.md", "build/CLAUDE.local.md",
+    "build/pip-constraints.txt", "build/AGENTS.override.md", "build/CLAUDE.local.md", "build/AGENT.md",
+    "build/QWEN.md", "build/project.json",
 ])
 def test_settings_and_instructions_under_a_listed_prefix_refuse_at_the_gate(gate_case, path):
     _gate(gate_case, {path: b'{"synthetic": true}\n'}, generated_paths=["build/"])
