@@ -24,8 +24,12 @@ All notable changes to finledgerpoli are documented here, following [Keep a Chan
   listed in the new report field `generated_excluded` with its size at head or as deleted (up to 100,
   the rest counted); the Actions summary prints the same list. As in the configuration, it does not make
   coverage incomplete. Anything else under a listed path, such as source, a script, a file with no
-  suffix, an executable file, a script-carrying manifest or anything under `.github/`, refuses with
-  `gate_generated_source_path`, and so does a policy entry that can only name such files. Privacy,
+  suffix, an executable file, a script-carrying manifest, agent instructions, a name that sets up
+  installs, builds or tools (`requirements*.txt`, `CMakeLists.txt`, `tsconfig*.json`, `*.config.json`,
+  `*rc.json`) or any path with a part that starts with a dot, compared without case, refuses with
+  `gate_generated_source_path`, and so does a policy entry that can only name such files. Other
+  `.json`, `.txt` and `.md` names stay excludable, listed for their own check. `GEMINI.md` joins the
+  agent instruction files detection proposes as protected paths. Privacy,
   `deny_paths` and the policy, profile and `.gitignore` guards still come first, and a range of only
   generated files stays blocked with `empty_model_context`. The `doctor --policy` preflight classifies
   them the same way. A `generated_paths` entry with surrounding spaces, which never matched a file, is

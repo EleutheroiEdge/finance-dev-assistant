@@ -471,8 +471,17 @@ out unread: it is not sent, screened or reviewed, and it does not make coverage 
   `.lock` files, and lock files such as `pnpm-lock.yaml` and `go.sum`.
 - **Anything else refuses** with `gate_generated_source_path`: a source or script suffix, no
   suffix, an executable file, a manifest that can run scripts (`package.json`, `pyproject.toml`,
-  `setup.cfg`, `Makefile` and similar) and anything under `.github/`. A policy entry that can only
-  name such files is refused when the policy is loaded.
+  `setup.cfg`, `Makefile` and similar), agent instructions (`AGENTS.md`, `CLAUDE.md`, `GEMINI.md`),
+  names that set up installs, builds or tools (`requirements*.txt`, `CMakeLists.txt`,
+  `tsconfig*.json`, `*.config.json`, `*rc.json`) and any path with a part that starts with a dot,
+  such as `.github/` or `.vscode/`. Names compare without case. A policy entry that can only name
+  such files is refused when the policy is loaded.
+- **Other names are an accepted residue:** other `.json`, `.txt` and `.md` files, such as a project
+  manifest or a hosting configuration, remain excludable; they are listed in the report and need
+  their own check. Lock files are left out as an accepted risk that a rebuild or lock check covers.
+- **One refused file blocks its whole prefix:** a listed folder that also holds a file the rule
+  refuses, such as an `.html` page beside a generated map, blocks every change to that file. List
+  the generated files of such a folder as exact entries instead.
 - **They are listed:** the report's `generated_excluded` holds the count and, for up to 100 files,
   each path with its size at head or `deleted`, the rest counted in `not_listed`. The Actions
   summary prints the same list. These files were not read and need their own check, such as a

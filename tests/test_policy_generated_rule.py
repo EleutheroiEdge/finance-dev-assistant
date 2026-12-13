@@ -14,6 +14,7 @@ from test_model_gate import change_policy, run
 from test_providers_review import envelope, response
 from test_unreviewable_paths import _commit
 from finassist.errors import AssistantError
+from finassist.security import canonical, digest
 from finassist.github_actions import summary_markdown
 from finassist.model_gate import validate_model_report
 from finassist.model_policy import load_model_policy
@@ -66,6 +67,22 @@ def _blocked(case, code=SOURCE):
     ("build/Makefile", False), ("build/composer.json", False),
     # anything under .github/, at any depth
     (".github/notes.md", False), ("build/.github/workflows/notes.md", False), ("build/.github/map.json", False),
+    # names compare without case, as a case-insensitive checkout loads them
+    ("build/AGENTS.MD", False), ("build/claude.md", False), ("build/Gemini.md", False), ("build/GEMINI.md", False),
+    ("build/.GitHub/copilot-instructions.md", False), ("build/PACKAGE.JSON", False), ("build/Composer.Json", False),
+    ("build/makefile", False), ("build/PLAN.MARKDOWN", True), ("build/NOTES.TXT", True), ("build/POETRY.LOCK", True),
+    ("build/pnpm-lock.YAML", True), ("build/Go.Sum", True),
+    # any directory or file name that starts with a dot, at any depth: tool and editor settings
+    ("build/.claude/settings.json", False), (".vscode/tasks.json", False), ("build/.vscode/launch.json", False),
+    (".devcontainer/devcontainer.json", False), ("build/.cursor/rules/x.md", False), (".mcp.json", False),
+    ("build/.mcp.json", False), ("a/b/.hidden/c/map.json", False), ("build/.notes.md", False),
+    # data-suffixed names that decide installs, builds or tool behaviour
+    ("build/requirements.txt", False), ("build/requirements-dev.txt", False), ("build/Constraints.txt", False),
+    ("build/CMakeLists.txt", False), ("build/tsconfig.json", False), ("build/tsconfig.base.json", False),
+    ("build/jsconfig.json", False), ("build/babel.config.json", False), ("build/.eslintrc.json", False),
+    ("build/eslintrc.json", False), ("build/babelrc.json", False), ("build/TSConfig.JSON", False),
+    # and their neighbours stay documents and data
+    ("build/requirements.md", True), ("build/config.json", True), ("build/map.config.md", True),
 ])
 def test_only_documents_data_and_lock_files_may_be_left_out(path, allowed):
     from finassist.generated_files import excludable
@@ -117,6 +134,16 @@ def test_a_build_file_under_a_listed_prefix_refuses(gate_case, name):
     _blocked(gate_case)
 
 
+@pytest.mark.parametrize("path", [
+    "build/.github/notes.md", "build/.vscode/tasks.json", "build/.claude/settings.json", "build/.mcp.json",
+    "build/.cursor/rules/x.md", "build/AGENTS.MD", "build/claude.md", "build/requirements-dev.txt",
+    "build/tsconfig.base.json", "build/babel.config.json", "build/CMakeLists.txt",
+])
+def test_settings_and_instructions_under_a_listed_prefix_refuse_at_the_gate(gate_case, path):
+    _gate(gate_case, {path: b'{"synthetic": true}\n'}, generated_paths=["build/"])
+    _blocked(gate_case)
+
+
 def test_the_preflight_refuses_the_same_path(gate_case):
     _gate(gate_case, {"src/generated/tool.py": b"VALUE = 1\n"}, generated_paths=["src/generated/"])
     report = policy_preflight(gate_case["repo"], gate_case["base"], gate_case["head"], "gate-policy.json",
@@ -142,7 +169,9 @@ def test_documents_data_and_lock_files_are_still_left_out(gate_case, files):
 
 
 @pytest.mark.parametrize("entry", [".github/", ".github/workflows/", "build/.github/", "src/generated/client.py",
-                                   "build/Makefile", "build/package.json", "build/run"])
+                                   "build/Makefile", "build/package.json", "build/run", "build/.vscode/",
+                                   "docs/.cursor/rules/", ".devcontainer/", "build/AGENTS.MD", "build/tsconfig.json",
+                                   "build/.mcp.json"])
 def test_an_entry_that_can_never_be_left_out_is_refused_with_the_policy(gate_case, entry):
     change_policy(gate_case, generated_paths=[entry])
     with pytest.raises(AssistantError, match="^" + SOURCE + "$"):
@@ -194,6 +223,11 @@ def test_at_most_a_hundred_are_listed_and_the_rest_counted(gate_case):
     assert excluded["paths"][0] == {"path": "build/part-000.md", "bytes": 12}
     validate_model_report(report)
     assert "- and 3 more" in summary_markdown(report)
+    # A listing that stops short of the cap counts nothing as not listed.
+    excluded["paths"], excluded["not_listed"] = excluded["paths"][:5], 98
+    report["report_hash"] = digest(canonical({key: value for key, value in report.items() if key != "report_hash"}))
+    with pytest.raises(AssistantError, match="^gate_report_invalid$"):
+        validate_model_report(report)
 
 
 @pytest.mark.parametrize("name", ["build/odd\nname.md", "build/odd\rname.md", "build/odd\tname.md",

@@ -110,7 +110,9 @@ def validate_model_report(report: dict) -> None:
         raise AssistantError("gate_report_invalid")
 
     excluded = report.get("generated_excluded")
-    if excluded is not None and excluded["count"] != len(excluded["paths"]) + excluded.get("not_listed", 0):
+    # The listing stops at GENERATED_LISTED rows, and only then counts the rest as not listed.
+    if excluded is not None and (excluded["count"] != len(excluded["paths"]) + excluded.get("not_listed", 0)
+                                 or "not_listed" in excluded and len(excluded["paths"]) != GENERATED_LISTED):
         raise AssistantError("gate_report_invalid")
 
     if report["schema_version"] == 2:
