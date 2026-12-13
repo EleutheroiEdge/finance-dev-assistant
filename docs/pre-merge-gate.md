@@ -471,8 +471,10 @@ out unread: it is not sent, screened or reviewed, and it does not make coverage 
   `.lock` files, and lock files such as `pnpm-lock.yaml` and `go.sum`.
 - **Anything else refuses** with `gate_generated_source_path`: a source or script suffix, no
   suffix, an executable file, a manifest that can run scripts (`package.json`, `pyproject.toml`,
-  `setup.cfg`, `Makefile` and similar), agent instructions (`AGENTS.md`, `CLAUDE.md`, `GEMINI.md`),
-  names that set up installs, builds or tools (`requirements*.txt`, `CMakeLists.txt`,
+  `setup.cfg`, `Makefile`, Nx's `project.json` and similar), agent instructions (`AGENTS.md`,
+  `AGENT.md`, `CLAUDE.md`, `GEMINI.md` and a few other tools' files, with variants such as
+  `CLAUDE.local.md`; the list is not exhaustive), names that set up installs, builds or tools
+  (`*requirements*.txt`, `*constraints*.txt`, `CMakeLists.txt`,
   `tsconfig*.json`, `*.config.json`, `*rc.json`) and any path with a part that starts with a dot,
   such as `.github/` or `.vscode/`. Names compare without case. A policy entry that can only name
   such files is refused when the policy is loaded.

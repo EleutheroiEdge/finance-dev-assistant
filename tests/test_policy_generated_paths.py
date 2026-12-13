@@ -78,7 +78,8 @@ def test_the_schema_refuses_a_value_that_is_not_a_short_unique_list_of_names(gat
 
 
 @pytest.mark.parametrize("entry", ["build/*", "build/[ab].md", "../build/", "/build/", "build\\plan.md", ".git/",
-                                   ".env.generated", "config/credentials/", "build//plan.md",
+                                   ".env.generated", "config/credentials/", "build//plan.md", "build//",
+                                   "build//sub/",
                                    " build/", "build/ ", "build/plan.md\t"])  # surrounding whitespace matches nothing
 def test_each_entry_meets_the_configuration_rule_with_the_configuration_error(gate_case, entry):
     with pytest.raises(AssistantError) as configured:  # The configuration's own check is the judge.

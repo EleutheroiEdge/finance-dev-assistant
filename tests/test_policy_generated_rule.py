@@ -98,8 +98,16 @@ def _blocked(case, code=SOURCE):
     ("build/CMakeLists.txt", False), ("build/tsconfig.json", False), ("build/tsconfig.base.json", False),
     ("build/jsconfig.json", False), ("build/babel.config.json", False), ("build/.eslintrc.json", False),
     ("build/eslintrc.json", False), ("build/babelrc.json", False), ("build/TSConfig.JSON", False),
+    # requirement names with the word anywhere, and agent instruction variants
+    ("build/dev-requirements.txt", False), ("build/test-requirements.txt", False),
+    ("build/pip-constraints.txt", False), ("build/Dev-Requirements.TXT", False), ("build/AGENTS.override.md", False),
+    ("build/CLAUDE.local.md", False), ("build/gemini.notes.markdown", False), ("build/Claude.Local.MD", False),
+    ("build/AGENT.md", False), ("build/QWEN.md", False), ("build/CRUSH.md", False), ("build/WARP.md", False),
+    ("build/Agent.Local.md", False), ("build/project.json", False), ("build/NX.json", False),
+    ("build/agentic.md", True), ("build/projects.json", True),
     # and their neighbours stay documents and data
     ("build/requirements.md", True), ("build/config.json", True), ("build/map.config.md", True),
+    ("build/agents-overview.md", True), ("build/claude-notes.md", True), ("build/requirements-notes.md", True),
 ])
 def test_only_documents_data_and_lock_files_may_be_left_out(path, allowed):
     from finassist.generated_files import excludable
@@ -154,7 +162,9 @@ def test_a_build_file_under_a_listed_prefix_refuses(gate_case, name):
 @pytest.mark.parametrize("path", [
     "build/.github/notes.md", "build/.vscode/tasks.json", "build/.claude/settings.json", "build/.mcp.json",
     "build/.cursor/rules/x.md", "build/AGENTS.MD", "build/claude.md", "build/requirements-dev.txt",
-    "build/tsconfig.base.json", "build/babel.config.json", "build/CMakeLists.txt",
+    "build/tsconfig.base.json", "build/babel.config.json", "build/CMakeLists.txt", "build/dev-requirements.txt",
+    "build/pip-constraints.txt", "build/AGENTS.override.md", "build/CLAUDE.local.md", "build/AGENT.md",
+    "build/QWEN.md", "build/project.json",
 ])
 def test_settings_and_instructions_under_a_listed_prefix_refuse_at_the_gate(gate_case, path):
     _gate(gate_case, {path: b'{"synthetic": true}\n'}, generated_paths=["build/"])
@@ -245,6 +255,22 @@ def test_at_most_a_hundred_are_listed_and_the_rest_counted(gate_case):
     report["report_hash"] = digest(canonical({key: value for key, value in report.items() if key != "report_hash"}))
     with pytest.raises(AssistantError, match="^gate_report_invalid$"):
         validate_model_report(report)
+
+
+@pytest.mark.parametrize("change", ["line break", "format character", "duplicate"])
+def test_a_report_read_from_elsewhere_holds_its_listed_names_to_the_screen(gate_case, change):
+    _gate(gate_case, {"build/a.md": b"# Synthetic\n", "build/b.md": b"# Synthetic\n"}, generated_paths=["build/"])
+    report, _calls = run(gate_case)
+    assert report["verdict"] == "PASS", report["reasons"]
+    validate_model_report(report)
+    rows = report["generated_excluded"]["paths"]
+    rows[1]["path"] = {"line break": "build/b\nname.md", "format character": "build/b\u202ename.md",
+                       "duplicate": rows[0]["path"]}[change]
+    report["report_hash"] = digest(canonical({key: value for key, value in report.items() if key != "report_hash"}))
+    with pytest.raises(AssistantError, match="^gate_report_invalid$"):
+        validate_model_report(report)
+    with pytest.raises(AssistantError, match="^gate_report_invalid$"):  # The summary validates before it prints.
+        summary_markdown(report)
 
 
 @pytest.mark.parametrize("name", ["build/odd\nname.md", "build/odd\rname.md", "build/odd\tname.md",

@@ -434,7 +434,8 @@ class Config:
         if len(self.generated_paths) > 128 or len(set(self.generated_paths)) != len(self.generated_paths):
             raise AssistantError("invalid_generated_paths")
         for prefix in self.generated_paths:
-            if any(character in prefix for character in "*?[]") or prefix != prefix.strip():  # Spaces match nothing.
+            # Spaces and a doubled slash match nothing.
+            if any(character in prefix for character in "*?[]") or prefix != prefix.strip() or "//" in prefix:
                 raise AssistantError("invalid_generated_paths")
             self.check_path(prefix.rstrip("/"), source_only=False)
         if not self._safe_path_list(self.placeholder_credential_paths):
