@@ -6,6 +6,7 @@ import platform
 
 from . import installed_version
 from .config import Config, config_hash, short_call_limits
+from .config_compat import deprecated_options
 from .platform_support import tool_present, private_state_protection
 
 
@@ -89,7 +90,8 @@ def evidence_status(state_dir: Path, config: Config) -> tuple[dict | None, list[
 
 
 def doctor_report(config: Config, *, update_check: dict | None = None, config_path: Path | None = None,
-                  file_selected: bool = False, state_dir: Path | None = None, include_key_read: bool = False) -> dict:
+                  config_content: bytes | None = None, file_selected: bool = False, state_dir: Path | None = None,
+                  include_key_read: bool = False) -> dict:
     from .updater import update_status
     from .doctor_environment import key_state
 
@@ -112,7 +114,7 @@ def doctor_report(config: Config, *, update_check: dict | None = None, config_pa
         "container_daemon_checked": False,
         "recipes": sorted(config.recipes),
         "profile": config.profile,
-        "deprecated_config_options": list(getattr(config, "_deprecated_options", ())),
+        "deprecated_config_options": deprecated_options(config_path, content=config_content),
         "config_source": "defaults" if config_path is None else "file",
         "config_warnings": config_warnings(config, config_path, file_selected=file_selected) + stale,
         **({"evidence": evidence} if evidence is not None else {}),
