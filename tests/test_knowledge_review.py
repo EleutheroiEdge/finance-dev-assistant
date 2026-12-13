@@ -229,6 +229,17 @@ def test_the_spend_estimate_counts_what_is_sent(repository, tmp_path):
     bound, _estimate = spend_estimate(packet, "system", b"", config, policy_bound=False)
     assert bound == len(canonical(model_packet(packet))) + len(b"system") + ENVELOPE_ALLOWANCE
     assert bound < len(canonical(packet)) + len(b"system") + ENVELOPE_ALLOWANCE
+    # Under a gate policy the bound is at least the request body, which is built from the same view.
+    from finassist.providers import request_payload
+    from finassist.review import review_schema
+
+    payload = request_payload(config, "system", packet, review_schema())
+    assert json.loads(payload["input"]) == model_packet(packet)  # the trace is not in it
+    body = canonical(payload)
+    gated, _estimate = spend_estimate(packet, "system", body, config, policy_bound=True)
+    assert gated == max(bound, len(body) + ENVELOPE_ALLOWANCE)
+    larger, _estimate = spend_estimate(packet, "system", body + b" " * len(canonical(packet)), config, policy_bound=True)
+    assert larger == len(body) + len(canonical(packet)) + ENVELOPE_ALLOWANCE
 
 
 def test_an_instruction_inside_knowledge_changes_no_gate(repository, tmp_path, monkeypatch):

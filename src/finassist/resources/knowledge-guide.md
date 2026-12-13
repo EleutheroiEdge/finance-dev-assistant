@@ -21,8 +21,8 @@ finassist knowledge check                 # entries that need updating
    changed lines with three lines around them, and the profile.
 2. It picks the entries whose triggers match, within a character budget, and records why.
 3. The packet gets a `knowledge` block holding those entries between two boundary lines, plus the
-   trace of the choice. The reviewer's instructions gain one fixed line saying the block is
-   reference data. A packet with no matching entries has no block and no extra line, so it is
+   trace of the choice, which stays in the packet and is not sent. The reviewer's instructions gain
+   one fixed line saying the block is reference data. A packet with no matching entries has no block and no extra line, so it is
    exactly what it was before knowledge existed.
 4. The model is sent the block's notice, boundary token and text, and nothing of the trace: not the
    router, the scores, the reasons or the entries left out. How an entry was chosen should not
@@ -164,7 +164,8 @@ before knowledge existed keeps working, and its configuration hash does not chan
 | `always` | `[]` | Entry ids sent with every review, in this order. |
 | `budget_chars` | `8000` | Characters of knowledge per packet, 1 to 400,000. The default is well under a tenth of the default packet limit. |
 | `min_score` | `2` | The score a triggered entry needs; see [the router](#the-router). |
-| `router` | `"keywords"` | The router. `"model"` is reserved for a later model-based router and refused for now (`knowledge_router_unavailable`). |
+| `router` | `"keywords"` | The router. `"random"` is a control for measurement, not for reviews; see [a random selection](#a-random-selection-for-measurement). `"model"` is reserved for a later model-based router and refused for now (`knowledge_router_unavailable`). |
+| `random_seed` | `null` | The seed of the `"random"` router, 0 to 9,223,372,036,854,775,807. It is required with that router and refused with any other. |
 | `repository_path` | `null` | A folder of packs inside the reviewed repository, read at the base revision. |
 | `source_domains` | `[]` | Domains added to the official list, for built-in and organisation packs. |
 | `include_drafts` | `false` | Let `draft` entries be chosen. They are then marked DRAFT in the block and the trace. |
@@ -223,6 +224,42 @@ finassist knowledge route --text "required minimum distribution" --as-of 2027-01
 
 `--diff` takes a unified diff as `git diff` writes it. `--repo DIR --base REV` also reads the
 repository's packs at that revision.
+
+## A random selection, for measurement
+
+`"router": "random"` is a control for measuring what routed knowledge adds to a review. It is never
+a way to review, and it is off unless the operator's configuration names it with a seed. While it
+is on, `finassist doctor`, `init` and `plan` warn with `knowledge_router_random`, so a
+configuration copied from a measurement does not go on reviewing with it unnoticed:
+
+```json
+{"knowledge": {"router": "random", "random_seed": 20261212}}
+```
+
+It keeps the always-on entries. In place of the triggered ones it draws from the eligible entries
+the change does not trigger, to the size nearest the number of characters the keyword router
+would have chosen for the same change. Entries are taken in the order of the draw while they fit
+that size; the one that goes over it is taken when that lands nearer the size than leaving it
+out, and the draw ends there. The result is within half an entry of the routed size, over or
+under, and shares no entry with the keyword selection. A change that triggers nothing draws
+nothing. So a packet is about as long as it would have been with routed knowledge, and a
+comparison of the two tells the effect of the right entries from the effect of a longer packet.
+
+The budget and the packet room bound the draw as they bound every selection. An entry they have
+no room for is passed over and the next one in the draw is tried in its place; nothing drawn is
+listed under `skipped`. So when the keyword selection fills the budget, the random one can be
+shorter by up to the room left, and only there can it prefer a shorter entry. The size reached
+is the sum of `chars` over the drawn entries; a measurement should report it beside the size
+aimed at, for each case.
+
+The draw orders the entries by the SHA-256 of the seed, the change (its paths, changed text,
+profile and request) and the entry id. The same seed and change give the same draw on every
+platform; another seed or another change gives another. Repository entries are drawn only after
+every other entry. The trace says `"router": "random"`, and each drawn entry has a score of 0 and
+one reason such as `random draw 3 of 68 untriggered, seed 20261212, to fill 1840 characters`.
+
+A repository-level configuration cannot choose it, like every other knowledge option. The block's
+wording and every packet check are the same as for the keyword router.
 
 ## Reading a trace
 

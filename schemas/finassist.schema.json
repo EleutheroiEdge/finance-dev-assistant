@@ -1,5 +1,5 @@
 {
-  "$id": "urn:finledgerpoli:schema:config:7",
+  "$id": "urn:finledgerpoli:schema:config:8",
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "additionalProperties": false,
   "allOf": [
@@ -447,6 +447,15 @@
           "type": "array",
           "uniqueItems": true
         },
+        "random_seed": {
+          "default": null,
+          "maximum": 9223372036854775807,
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
         "repository_path": {
           "default": null,
           "maxLength": 512,
@@ -460,6 +469,7 @@
           "default": "keywords",
           "enum": [
             "keywords",
+            "random",
             "model"
           ]
         },
