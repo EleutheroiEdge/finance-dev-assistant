@@ -78,7 +78,8 @@ def test_the_schema_identifiers_are_this_releases():
     for path in RESOURCES.glob("*.schema.json"):
         identifier = json.loads(path.read_text(encoding="utf-8")).get("$id", "")
         match = re.fullmatch(r"urn:finledgerpoli:schema:([a-z-]+):(\d+)", identifier)
-        if match:
+        # The legacy gate report schema (gate-report:1) is published beside the current one: the newest is current.
+        if match and int(match.group(2)) > int(current.get(match.group(1), ":0").rsplit(":", 1)[1]):
             current[match.group(1)] = identifier
     stated = re.findall(r"urn:finledgerpoli:schema:[a-z-]+:\d+", _section())
     assert {"config", "gate-policy", "ci-policy"} <= {name.split(":")[3] for name in stated}
