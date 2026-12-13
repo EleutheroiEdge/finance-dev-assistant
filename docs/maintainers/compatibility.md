@@ -17,7 +17,8 @@ Register a real rename in `DEPRECATED_OPTIONS` only after review. The old name
 must retain the same meaning, warn with its exact replacement and keep working
 for at least two minor releases. The registry enforces that minimum window.
 Do not invent production renames just to test the framework. Doctor lists the
-deprecated options observed while loading the configuration.
+deprecated options that the configuration file it reports on still names, and
+none when it reports the defaults.
 
 `finassist config migrate --path FILE --dry-run` reports the exact unified diff
 in its JSON `diff` field and writes nothing. Without `--dry-run`, it validates
