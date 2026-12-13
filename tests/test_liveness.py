@@ -245,6 +245,29 @@ def test_the_reader_refuses_a_file_it_did_not_write(tmp_path, change):
         run_status.read_status(tmp_path)
 
 
+@pytest.mark.parametrize("state", ["running", "completed"])
+@pytest.mark.parametrize("field", ["bytes_received", "updated_at", "provider", "model", "started_at", "last_activity_at"])
+def test_a_field_the_writer_always_writes_cannot_be_null(tmp_path, capsys, field, state):
+    """A null there made the text view fail on arithmetic; it is a damaged file, in both formats."""
+    written = _write_status(tmp_path, state=state)
+    assert all(written[key] is not None for key in ("bytes_received", "updated_at", "provider", "model"))
+    (tmp_path / liveness.STATUS_FILE).write_text(json.dumps({**written, field: None}), encoding="utf-8")
+    with pytest.raises(AssistantError, match="run_status_invalid"):
+        run_status.read_status(tmp_path)
+    for style in ("text", "json"):
+        assert main(["status", "--state-dir", str(tmp_path), "--format", style]) == 2
+        captured = capsys.readouterr()
+        assert json.loads(captured.err)["code"] == "run_status_invalid" and not captured.out
+
+
+@pytest.mark.parametrize("field", ["command", "code", "run_id", "input_tokens", "output_tokens"])
+def test_a_field_not_yet_known_may_be_null(tmp_path, field):
+    written = _write_status(tmp_path)
+    (tmp_path / liveness.STATUS_FILE).write_text(json.dumps({**written, field: None}), encoding="utf-8")
+    report = run_status.read_status(tmp_path)
+    assert report["call"][field] is None and run_status.status_text(report)
+
+
 def test_status_command_prints_json_or_text_and_creates_nothing(tmp_path, capsys):
     folder = tmp_path / "state"
     assert main(["status", "--state-dir", str(folder)]) == 0
