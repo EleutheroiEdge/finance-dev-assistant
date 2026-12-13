@@ -177,7 +177,11 @@ All notable changes to finledgerpoli are documented here, following [Keep a Chan
   answer is judged; the refusal and its code are unchanged. A gate report for such a call no
   longer lists `unreconciled_model_usage` or counts the call in `reserved_usd`, and shows the
   reported `usage` and the settled `actual_usd`, which a history evaluation records for the trial.
-  A reply without a usable usage report, or with usage above the limits, stays reserved as before.
+  A google reply cut off while thinking reports its thought tokens and no candidate count; that
+  now counts as no candidate tokens, so the commonest billed stop settles too. A failure while
+  settling now surfaces as itself, not as `provider_transport_failed`, which is kept for a reply
+  that cannot be read. A reply without a usable usage report, or with usage above the limits,
+  stays reserved as before.
 - **Thinking tokens are recorded on their own.** Where the provider reports them (google's
   `thoughtsTokenCount`, `reasoning_tokens` in openai and compatible usage details), the
   `model_usage` audit event carries them as `thinking_tokens`. They stay part of `output_tokens`,

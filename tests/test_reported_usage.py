@@ -16,12 +16,14 @@ import pytest
 from finassist.config import Config
 from finassist.errors import AssistantError
 from finassist.ledger import Ledger
-from finassist.providers import parse_response
-from finassist.review import review_packet
+from finassist.error_hints import hints
+from finassist.model_gate import model_gate
+from finassist.providers import Usage, parse_response, read_usage
+from finassist.review import call_model, review_packet, review_schema
 from finassist.scope import build_packet
 from finassist.statistics import statistics
 from test_history_evaluation import execute, model_suite
-from test_model_gate import gate_case, run  # noqa: F401 - fixture registration
+from test_model_gate import change_policy, gate_case, run  # noqa: F401 - fixture registration
 from test_model_policy import model_policy, policy_case  # noqa: F401 - fixture registration
 from test_providers_review import envelope, model_config, response
 
@@ -253,3 +255,154 @@ def test_a_ledger_from_before_thinking_tokens_still_reads(tmp_path):
         assert ledger.verify() == 6
     day, = statistics(path, Config())["daily"]
     assert (day["input"], day["output"], day["unknown"], Decimal(day["usd"])) == (200, 200, 0, 2 * COST)
+
+
+# A google reply cut off while thinking reports its thoughts and no candidate tokens: nothing was written.
+THOUGHT_ONLY = {"promptTokenCount": 100, "thoughtsTokenCount": 4096}
+THOUGHT_COST = Decimal("0.008292")  # 100 input tokens at 1 and 4096 output tokens at 2 per million
+
+
+def thought_cut(usage=THOUGHT_ONLY):
+    return {"candidates": [{"finishReason": "MAX_TOKENS", "content": {"role": "model"}}], "usageMetadata": usage}
+
+
+@pytest.mark.parametrize("usage,expected", [
+    (THOUGHT_ONLY, Usage(100, 4096, 4096)),
+    ({"promptTokenCount": 100}, Usage(100, None, None)),
+    ({"promptTokenCount": 100, "thoughtsTokenCount": 0}, Usage(100, None, None)),
+    ({"promptTokenCount": 100, "thoughtsTokenCount": -1}, Usage(100, None, None)),
+    ({"promptTokenCount": 100, "candidatesTokenCount": "4096", "thoughtsTokenCount": 60}, Usage(100, None, None)),
+    ({"promptTokenCount": 100, "candidatesTokenCount": None, "thoughtsTokenCount": 60}, Usage(100, None, None)),
+], ids=["thoughts-only", "neither", "zero-thoughts", "invalid-thoughts", "malformed-candidates", "null-candidates"])
+def test_absent_candidate_tokens_count_as_none_written_only_beside_a_thought_count(usage, expected):
+    assert read_usage("google", {"usageMetadata": usage}) == expected
+
+
+@pytest.mark.parametrize("thoughts,held", [(4096, False), (4097, True)])
+def test_a_reply_cut_off_while_thinking_settles_up_to_the_output_limit(
+        repository, tmp_path, monkeypatch, thoughts, held):
+    usage = {**THOUGHT_ONLY, "thoughtsTokenCount": thoughts}
+    refused, open_rows, events = review(repository, tmp_path, monkeypatch, "google", thought_cut(usage))
+    assert refused == "provider_incomplete" and len(open_rows) == int(held)
+    assert settled(events) == ([] if held else [THOUGHT_COST])
+    if not held:
+        recorded, = (event for event in events if event["event"] == "model_usage")
+        assert (recorded["input_tokens"], recorded["output_tokens"], recorded["thinking_tokens"]) == (100, 4096, 4096)
+
+
+def test_a_reply_cut_off_while_thinking_with_malformed_candidates_stays_held(repository, tmp_path, monkeypatch):
+    usage = {**THOUGHT_ONLY, "candidatesTokenCount": -5}
+    refused, open_rows, events = review(repository, tmp_path, monkeypatch, "google", thought_cut(usage))
+    assert refused == "provider_incomplete" and len(open_rows) == 1 and settled(events) == []
+
+
+def test_a_gate_reply_cut_off_while_thinking_settles(gate_case, monkeypatch):  # noqa: F811
+    monkeypatch.setenv("GEMINI_API_KEY", "fictional-provider-value")
+    change_policy(gate_case, provider="google", endpoint="https://generativelanguage.googleapis.com/v1beta",
+                  allowed_host="generativelanguage.googleapis.com", api_key_env="GEMINI_API_KEY")
+    calls = []
+
+    def transport(request):
+        calls.append(request)
+        return httpx.Response(200, json=thought_cut())
+
+    report = model_gate(gate_case["repo"], gate_case["base"], gate_case["head"], "gate-policy.json",
+                        gate_case["pin"], gate_case["state"], transport=httpx.MockTransport(transport))
+    assert len(calls) == 1 and report["verdict"] == "BLOCKED" and report["reasons"] == ["provider_incomplete"]
+    assert report["usage"] == {"input_tokens": 100, "output_tokens": 4096}
+    assert Decimal(report["spend"]["actual_usd"]) == THOUGHT_COST and report["spend"]["reserved_usd"] == "0"
+
+
+# read_usage never raises: whatever the body, it gives a Usage or None.
+NOT_OBJECTS = [None, [], [1], "usage", 7, 1.5, True]
+
+
+@pytest.mark.parametrize("provider", ["openai", "anthropic", "google", "compatible", "ollama"])
+def test_reading_usage_never_raises(provider):
+    block = "usageMetadata" if provider == "google" else "usage"
+    for body in NOT_OBJECTS:
+        assert read_usage(provider, body) is None
+    if provider != "ollama":  # Ollama's counts sit in the body itself.
+        for value in ([1], "usage", 7, 1.5, True):
+            assert read_usage(provider, {block: value}) is None
+        assert read_usage(provider, {block: {}}) == Usage()
+    assert read_usage(provider, {}) == Usage()
+    odd = {name: value for name, value in zip(
+        ("input_tokens", "output_tokens", "promptTokenCount", "candidatesTokenCount", "thoughtsTokenCount",
+         "prompt_tokens", "completion_tokens", "prompt_eval_count", "eval_count", "output_tokens_details",
+         "completion_tokens_details"),
+        ("1", 1.5, True, [1], {"a": 1}, None, -1, 2_000_001, float("nan"), [70], "70"), strict=True)}
+    assert read_usage(provider, odd if provider == "ollama" else {block: odd}) == Usage()
+
+
+# A failure while settling keeps its own error; only reading the reply is the transport's.
+def call(repository, tmp_path, monkeypatch, body, **kwargs):
+    monkeypatch.setenv("OPENAI_API_KEY", "fictional")
+    repo, base, head = repository
+    packet = build_packet(repo, base, head, Config())
+    transport = httpx.MockTransport(lambda _: httpx.Response(200, **body(packet)))
+    return call_model(packet, model_config(), tmp_path / "audit.db", review_schema(), "system",
+                      network_approved=True, approved_packet_hash=packet["packet_hash"], transport=transport,
+                      **kwargs)
+
+
+def ledger_state(tmp_path):
+    with Ledger(tmp_path / "audit.db") as ledger:
+        ledger.verify()
+        events = [row["payload"] for row in ledger.events()]
+        finished, = (event for event in events if event["event"] == "model_call_finished")
+        return ledger.open_reservations(), settled(events), finished
+
+
+def good(packet):
+    return {"json": envelope(json.dumps(response(packet)))}
+
+
+def test_a_failure_after_settling_is_its_own_error(repository, tmp_path, monkeypatch):
+    def failing(_reservation, _usage):
+        raise ValueError("synthetic failure after settling")
+
+    with pytest.raises(ValueError, match="synthetic failure after settling"):
+        call(repository, tmp_path, monkeypatch, good, on_usage=failing)
+    open_rows, costs, finished = ledger_state(tmp_path)
+    assert open_rows == [] and costs == [COST]
+    assert finished["billing"] == "settled" and finished["code"] == "operation_failed"
+
+
+def test_a_failed_settlement_keeps_its_own_error_and_its_reservation(repository, tmp_path, monkeypatch):
+    def failing(_ledger, _identifier, _actual):
+        raise ValueError("synthetic settlement failure")
+
+    monkeypatch.setattr(Ledger, "settle", failing)
+    with pytest.raises(ValueError, match="synthetic settlement failure"):
+        call(repository, tmp_path, monkeypatch, good)
+    monkeypatch.undo()
+    open_rows, costs, finished = ledger_state(tmp_path)
+    assert len(open_rows) == 1 and costs == []
+    assert finished["billing"] == "unknown" and finished["code"] == "operation_failed"
+
+
+def test_a_body_that_is_not_json_is_still_a_transport_failure(repository, tmp_path, monkeypatch):
+    with pytest.raises(AssistantError, match="provider_transport_failed"):
+        call(repository, tmp_path, monkeypatch, lambda _packet: {"content": b'{"usage": {"input_tokens": 1'})
+    open_rows, costs, finished = ledger_state(tmp_path)
+    assert len(open_rows) == 1 and costs == [] and finished["code"] == "provider_transport_failed"
+
+
+# A reply that kept one count: the gate report shows the count it had, as before, and the spend stays held.
+def test_a_gate_report_keeps_the_one_count_a_reply_gave(gate_case):  # noqa: F811
+    def one_count(packet):
+        value = envelope(json.dumps(response(packet)))
+        value["usage"] = {"input_tokens": 100}
+        return value
+
+    report, _ = run(gate_case, one_count)
+    assert report["reasons"] == ["unreconciled_model_usage"]
+    assert report["usage"] == {"input_tokens": 100, "output_tokens": None} and report["spend"]["actual_usd"] is None
+
+
+@pytest.mark.parametrize("code", ["provider_empty_output", "provider_incomplete", "invalid_provider_response"])
+def test_the_hint_sends_to_reconciliation_only_while_the_reservation_is_open(code):
+    fix = hints()[code]["fix"]
+    assert "`finassist audit`" in fix and "`unresolved`" in fix and "`finassist reconcile-budget`" in fix
+    assert "reported no usage" not in fix

@@ -140,9 +140,14 @@ def read_usage(provider: str, data) -> Usage | None:
         return None
     if provider == "google":
         # Include thought tokens when supplied; missing usage remains unreconciled.
-        output = _usage(usage.get("candidatesTokenCount"))
         thoughts_raw = usage.get("thoughtsTokenCount", 0)
         thoughts = 0 if thoughts_raw == 0 and type(thoughts_raw) is int else _usage(thoughts_raw)
+        if "candidatesTokenCount" in usage:
+            output = _usage(usage["candidatesTokenCount"])
+        else:
+            # A reply cut off while thinking reports its thoughts and no candidate count: it wrote none.
+            # With no thought count either, nothing is known.
+            output = 0 if thoughts else None
         total = output + thoughts if output is not None and thoughts is not None else None
         return Usage(_usage(usage.get("promptTokenCount")), total,
                      _thinking(thoughts, total) if "thoughtsTokenCount" in usage else None)
@@ -359,18 +364,6 @@ def invoke(
                     progress.received(len(block))
         progress.phase("validating")
         data = reply_json(b"".join(chunks))
-        usage = read_usage(config.provider, data)
-        exceeded = usage is not None and usage.output_tokens is not None and usage.output_tokens > config.max_output_tokens
-        if usage is not None and not exceeded:  # More output than was allowed is not a usage report to settle.
-            progress.usage(usage.input_tokens, usage.output_tokens)
-            if on_usage is not None:
-                on_usage(usage)
-        result = parse_response(config.provider, data)
-        if exceeded:
-            raise AssistantError("provider_usage_exceeds_limit")
-        if not isinstance(result.text, str) or not result.text.strip():
-            raise AssistantError("provider_empty_output")
-        return result
     except httpx.TimeoutException as exc:
         # The system timing out an established connection (keep-alive probes unanswered) arrives here too: since
         # Python 3.10 an OSError with ETIMEDOUT is a TimeoutError, and httpcore maps that to ReadTimeout or
@@ -384,3 +377,17 @@ def invoke(
         raise AssistantError("provider_connection_failed") from exc
     except (httpx.HTTPError, ValueError) as exc:
         raise AssistantError("provider_transport_failed") from exc
+    # The reply has been read. What follows keeps its own errors: a failure while settling is not the transport's.
+    usage = read_usage(config.provider, data)
+    limit = config.max_output_tokens
+    exceeded = usage is not None and usage.output_tokens is not None and usage.output_tokens > limit
+    if usage is not None and not exceeded:  # More output than was allowed is not a usage report to settle.
+        progress.usage(usage.input_tokens, usage.output_tokens)
+        if on_usage is not None:
+            on_usage(usage)
+    result = parse_response(config.provider, data)
+    if exceeded:
+        raise AssistantError("provider_usage_exceeds_limit")
+    if not isinstance(result.text, str) or not result.text.strip():
+        raise AssistantError("provider_empty_output")
+    return result
