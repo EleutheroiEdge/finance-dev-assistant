@@ -84,17 +84,18 @@ def test_a_contradictory_or_incomplete_check_result_never_passes_the_ci_gate(ci_
 
 
 @pytest.mark.parametrize("text,reasons", [
-    ("", ["provider_empty_output", "unreconciled_model_usage"]),
-    ("   \n\t ", ["provider_empty_output", "unreconciled_model_usage"]),
+    ("", ["provider_empty_output"]),
+    ("   \n\t ", ["provider_empty_output"]),
     ("{}", ["review_schema_invalid"]),
     ("[]", ["review_schema_invalid"]),
     ("null", ["review_schema_invalid"]),
 ], ids=["empty", "blank", "object", "list", "null"])
 def test_an_empty_or_shapeless_reply_blocks_the_model_gate(gate_case, text, reasons):  # noqa: F811
-    # An empty reply leaves its spend held as not reconciled, so the next run blocks before any request.
+    # An empty reply that reports its usage is settled from that usage; it still blocks, with its own reason.
     report, calls = run(gate_case, lambda _packet: envelope(text))
     assert report["verdict"] == "BLOCKED" and EXIT_CODES[report["verdict"]] == 2 and len(calls) == 1
     assert report["reasons"] == reasons and report["findings"] == []
+    assert report["spend"]["reserved_usd"] == "0" and report["spend"]["actual_usd"] is not None
 
 
 def test_a_reply_that_did_not_review_every_file_blocks_the_model_gate(gate_case):  # noqa: F811

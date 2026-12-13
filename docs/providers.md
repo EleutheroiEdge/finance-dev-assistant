@@ -46,11 +46,21 @@ Primary protocol references:
 The transport uses bounded HTTP reads and response size, no automatic retries,
 no redirects and no environment-proxy trust. HTTP phase timeouts can each consume
 time; the streaming deadline is checked between chunks. Remote service work may
-continue after a client disconnects. Failed or unknown billable attempts remain
+continue after a client disconnects. A reply that reports its token usage
+settles its reservation from that usage as soon as the reply is read, before
+its answer is judged: a reply then refused as cut off (`provider_incomplete`),
+empty (`provider_empty_output`) or of the wrong shape (`invalid_provider_response`)
+is settled too, and still refused with that code. Attempts whose cost is unknown
+(a failed transport, a reply that is not JSON, or one without usage) remain
 reserved until `reconcile-budget --reservation ID --actual-usd AMOUNT` records
 user-verified cost. Missing, zero or implausibly large usage also remains
 reserved. Self-hosted Ollama with zero configured rates settles at zero; that is
 your cost assumption, not a promise that hosting is free.
+
+Where a provider reports thinking tokens on their own (google's
+`thoughtsTokenCount`, `reasoning_tokens` in openai and compatible usage details),
+the `model_usage` audit event records them as `thinking_tokens`. They are part of
+`output_tokens` and paid at the output price, so the charge does not change.
 
 Examples in `examples` are templates with model placeholders, not live credentials.
 For Azure-style deployments, configure the appropriate deployment endpoint,
