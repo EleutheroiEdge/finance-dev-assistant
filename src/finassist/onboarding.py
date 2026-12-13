@@ -605,12 +605,14 @@ class _Preflight:
         self.report["paths"] = rows
         if len(paths) > _MAX_ROWS:
             self.report["paths_not_listed"] = len(paths) - _MAX_ROWS
+        # A file under generated_paths is outside the scope, as the gate counts it: listed, not missing.
+        counted = [row for row in rows if row.get("reason") != "generated_artifact_excluded"]
         self.report["coverage_complete"] = (not names_not_utf8 and len(paths) <= _MAX_ROWS
-                                            and all(row["status"] == "included" for row in rows))
+                                            and all(row["status"] == "included" for row in counted))
         withheld = sum(row["status"] == "withheld" for row in rows)
         if withheld:
             self.warn("private_paths_withheld", count=withheld)
-        left = sum(row["status"] == "omitted" for row in rows)
+        left = sum(row["status"] == "omitted" for row in counted)
         if left:
             self.warn("unreviewable_paths_left_out", count=left)
         placeholders = sum("credential_labels" in row for row in rows)

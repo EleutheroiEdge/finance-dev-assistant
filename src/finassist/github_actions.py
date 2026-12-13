@@ -69,6 +69,9 @@ def summary_markdown(report: dict) -> str:
             lines += ["", "Coverage: **incomplete**. " + str(report["coverage"]["withheld"])
                       + " changed file(s) were left out by repository policy (`private_paths`,"
                       + " `unreviewable_paths`) and were not reviewed."]
+        if "generated_excluded" in report:
+            lines += ["", str(report["generated_excluded"]) + " changed file(s) under the policy's `generated_paths`"
+                      + " were left out unread; they do not make coverage incomplete."]
         if report["reasons"]:
             lines += ["", *("- `" + code + "`" for code in report["reasons"])]
         return "\n".join(lines) + "\n"

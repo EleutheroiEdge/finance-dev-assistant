@@ -30,7 +30,7 @@
       ]
     }
   },
-  "$id": "urn:finledgerpoli:schema:gate-report:2",
+  "$id": "urn:finledgerpoli:schema:gate-report:3",
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "additionalProperties": false,
   "properties": {
@@ -105,6 +105,11 @@
       },
       "maxItems": 50,
       "type": "array"
+    },
+    "generated_excluded": {
+      "maximum": 2000,
+      "minimum": 1,
+      "type": "integer"
     },
     "head": {
       "$ref": "#/$defs/revision"

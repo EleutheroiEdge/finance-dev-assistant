@@ -18,6 +18,14 @@ All notable changes to finledgerpoli are documented here, following [Keep a Chan
 
 ### Added
 
+- **A gate policy can list generated files.** `generated_paths` in `model_review` takes exact files or
+  directory prefixes ending in `/`, judged by the configuration's own rule. A changed file under one is
+  left out unread, named in the packet as `generated_artifact_excluded` and counted in the new report
+  field `generated_excluded`; as in the configuration, it does not make coverage incomplete. Privacy,
+  `deny_paths` and the policy, profile and `.gitignore` guards still come first, and a range of only
+  generated files stays blocked with `empty_model_context`. The `doctor --policy` preflight counts them
+  the same way. The gate policy schema identifier moves to `gate-policy:22` and the gate report's to
+  `gate-report:3`; absent, the field changes nothing.
 - **A large packet limit comes with the time and output it needs.** `init --detect` raised
   `max_packet_bytes` to megabytes but left `timeout_seconds` at 60 and `max_output_tokens` at 4096,
   so the first large review could time out with its billing unknown. Above the default 120,000

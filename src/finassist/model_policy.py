@@ -93,6 +93,9 @@ _COVERAGE_PROPERTIES = {"private_paths": {"enum": ["refuse", "skip-and-report"]}
                                           "occurrence_sha256": {"type": "string",
                                                                 "pattern": r"^[0-9a-f]{64}$"}}}},
                         "related_context": {"enum": ["none", "related"]},
+                        # Exact files or directory prefixes ending in /, as in the configuration, which judges
+                        # each entry: such a changed file is left out unread and counted, never reviewed.
+                        "generated_paths": _PATHS,
                         # block (the default) refuses a range with nothing in scope; not-applicable is the
                         # policy author's statement that such a range needs no review (an explicit opt-in).
                         "out_of_scope_ranges": {"enum": ["block", "not-applicable"]},
@@ -312,7 +315,7 @@ def policy_config_fields(model: dict, profile_text: list[str] | None) -> dict:
                          max_packet_bytes=max(2_000_000, model["max_request_bytes"]),
                          monthly_budget_usd=1_000_000)
     for key in ("private_paths", "unreviewable_paths", "placeholder_credential_paths", "control_character_paths",
-                "related_context",
+                "related_context", "generated_paths",
                 "related_max_bytes", "text_suffixes", "thinking_level"):
         if key in model:
             config_fields[key] = model[key]

@@ -58,7 +58,7 @@ The v2 `model_review` object keeps the required `profile` name. With no custom
 text it selects a shipped built-in checklist (`general`, `finance-saas`,
 `investment-research` or `quant-review`). To own the checklist, use either
 `profile_text` or the pair `profile_path` / `profile_sha256` in that same object.
-Do not supply both forms. Other required policy fields remain unchanged.
+Do not supply both forms.
 
 For example, add these fields to your reviewed `model_review` object:
 
@@ -92,11 +92,9 @@ git cat-file blob BASE:docs/review-checklist.txt | shasum -a 256
 
 Copy only the 64 hexadecimal digest characters into `profile_sha256`. These
 stdin commands also print a filename field (`-`, shown as a trailing ` -` after
-the digest/spacing); that suffix is not part of the hash. Hash exact Git blob
-bytes, not a working-tree copy with potentially different line endings.
+the digest/spacing); that suffix is not part of the hash.
 
-Replace `BASE` with the reviewed full commit SHA. Do not hash a CRLF-converted
-working copy. The policy pin similarly binds its exact committed blob bytes.
+Replace `BASE` with the reviewed full commit SHA.
 
 Both forms accept 1–64 nonblank instruction lines, at most 2,000 characters per
 line. Each inline string must be exactly one line, including no trailing newline
@@ -299,8 +297,8 @@ It reports every blocker the gate would hit for that range in one run, each with
 - **Whether the key variable is set.** The preflight checks presence and emptiness, never reports the value.
 - **Settings that have no effect,** such as a prefix that matches no file.
 
-The preflight makes no network call, checks only selected key presence and emptiness, never reports its value, opens no ledger and spends
-nothing. Path names appear only in its local output, and a name that fails
+The preflight makes no network call, opens no ledger and spends nothing. Path names
+appear only in its local output, and a name that fails
 screening is shown as `[redacted]`. They never enter a packet, gate report or audit
 row.
 
@@ -461,6 +459,13 @@ left out instead of refusing the run. The default, `refuse`, keeps the run block
   `unreviewable_paths_left_out`, and doesn't treat them as blockers.
 
 See [leaving out files that cannot be reviewed](configuration.md#leaving-out-files-that-cannot-be-reviewed).
+
+## Generated files
+
+`generated_paths` in `model_review` lists exact files or directory prefixes ending in `/`, as
+in the configuration. A changed file under one is left out unread and counted in the
+report's `generated_excluded`; coverage stays complete. Privacy and `deny_paths` come first, and a
+range of only such files stays blocked.
 
 ## A range with nothing in scope
 

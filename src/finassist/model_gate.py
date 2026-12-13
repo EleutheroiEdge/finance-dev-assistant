@@ -28,7 +28,7 @@ from .placeholder_occurrences import build_allowance
 from .providers import HTTP_ERROR_CODES, reply_json, request_identity, request_shape
 from .review import PolicyRequestApproval, call_model, review_schema, validate_review
 from .scope import (WITHHELD_CODES, build_packet, checkout_roots, git, left_out, omission_reason, require_regular,
-                    resolve)
+                    resolve, review_omissions)
 from .policy_ignores import ignored_paths, only_appends_patterns, screen_ignores as _screen_ignores
 from .security import canonical, check_model_path as _scope_path, digest, regular_path
 
@@ -169,6 +169,8 @@ def name_outcome(path: str, config, deny_paths) -> tuple[str, str | None]:
     ("review", None), ("withheld", None) or ("left-out", reason); any other refusal is raised.
     The gate and its preflight both ask here. Privacy is decided before reviewability, so a
     private name is withheld, or refused, whatever its suffix, and is never listed as left out.
+    A file under the policy's generated_paths is left out after privacy and deny_paths, whatever its
+    suffix or allow_paths say, because it is never read.
     """
     roots = getattr(config, "fixture_roots", ())
     private, reason = False, None
@@ -178,7 +180,8 @@ def name_outcome(path: str, config, deny_paths) -> tuple[str, str | None]:
         if not (config.private_paths == "skip-and-report" and exc.code in WITHHELD_CODES):
             raise
         private = True  # skip-and-report: withheld by name and never read.
-    if not private:
+    generated = config.generated(path)
+    if not private and not generated:
         try:
             _scope_path(path, fixture_roots=roots, text_suffixes=getattr(config, "text_suffixes", None))
         except AssistantError as exc:
@@ -191,6 +194,8 @@ def name_outcome(path: str, config, deny_paths) -> tuple[str, str | None]:
         # allow_paths admits files for review. A withheld file is not reviewed, so it needs no
         # entry there, as in plan and review.
         return "withheld", None
+    if generated:
+        return "left-out", omission_reason(config, path)
     if reason is None and not config.allows(path):
         reason = left_out(config, "gate_path_not_allowed")
         if reason is None:
@@ -278,9 +283,10 @@ def prepare_model_source(repo: Path, base: str, head: str, policy, *,
     withheld = packet.get("withheld", {}).get("count", 0)
     omitted = {row["path"] for row in packet["omitted"]}
     # Every changed path is accounted for exactly once: reviewed, withheld by name, or left out
-    # because it cannot be reviewed. Nothing is left out unless the policy says to leave it out.
+    # because it cannot be reviewed or is generated. Nothing is left out unless the policy says to.
+    unreviewable = {row["path"] for row in review_omissions({"omitted": packet["omitted"]})}
     if (withheld != len(withhold) or not left <= omitted
-            or (omitted and config.unreviewable_paths != "skip-and-report")
+            or (unreviewable and config.unreviewable_paths != "skip-and-report")
             or len(packet["files"]) + len(omitted) != len(paths) - len(withhold)):
         raise AssistantError("scope_incomplete")
     if not packet["files"]:
@@ -443,12 +449,17 @@ def _evaluate_model_gate(repo: Path, base: str, head: str, policy_loader, state_
                 raise AssistantError("gate_request_hash_mismatch")
             _check_retained_audit(Path(state_dir))
             return _not_applicable_report(base, head, policy.sha256, packet)
-        not_reviewed = packet.get("withheld", {}).get("count", 0) + len(packet["omitted"])
+        not_reviewed = sum(row.get("count", 1) for row in review_omissions(packet))
         if not_reviewed:
             # A count only, of every changed file left out of the review: private ones withheld by
             # name and ones that cannot be reviewed. Names stay in local output. Coverage is never
             # complete here.
             report["coverage"] = {"complete": False, "withheld": not_reviewed}
+        generated = sum(row["reason"] == "generated_artifact_excluded" for row in packet["omitted"])
+        if generated:
+            # A count only, of changed files under the policy's generated_paths: outside the review's
+            # scope, as in the configuration, so they leave coverage as the other files leave it.
+            report["generated_excluded"] = generated
         # Keys are first accessed here, after identity, scope and screening.
         token_guard = prepare_token_guard(policy, repo)
         request_hash, schema, system = prepare_model_request(policy, packet, source_repo=repo, token_guard=token_guard)
