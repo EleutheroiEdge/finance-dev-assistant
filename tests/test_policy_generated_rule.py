@@ -6,6 +6,7 @@ Every repository, file and value here is synthetic.
 """
 
 import json
+import subprocess
 
 import pytest
 
@@ -19,6 +20,8 @@ from finassist.github_actions import summary_markdown
 from finassist.model_gate import validate_model_report
 from finassist.model_policy import load_model_policy
 from finassist.onboarding import policy_preflight
+from finassist.platform_support import find_tool
+from finassist.scope import git_environment
 
 pytest_plugins = ("test_model_gate", "test_model_policy")
 
@@ -31,6 +34,15 @@ def _gate(case, files, *, before=None, **policy):
     change_policy(case, **policy)
     if files:
         case["head"] = _commit(case["repo"], files, "Synthetic gate candidate")
+
+
+def _commit_name(repo, path: str, content: bytes) -> str:
+    """Commit a file through the index only: some systems cannot create a name with a control character."""
+    oid = subprocess.run([find_tool("git"), "-C", str(repo), "hash-object", "-w", "--stdin"], input=content,
+                         capture_output=True, check=True, env=git_environment()).stdout.decode().strip()
+    command(repo, "update-index", "--add", "--cacheinfo", f"100644,{oid},{path}")
+    command(repo, "commit", "-q", "-m", "Synthetic gate candidate")
+    return command(repo, "rev-parse", "HEAD")
 
 
 def _policy(case):
@@ -233,7 +245,8 @@ def test_at_most_a_hundred_are_listed_and_the_rest_counted(gate_case):
 @pytest.mark.parametrize("name", ["build/odd\nname.md", "build/odd\rname.md", "build/odd\tname.md",
                                   "build/odd\x1bname.md", "build/odd\u2028name.md", "build/odd\u200bname.md"])
 def test_a_name_with_a_control_or_format_character_refuses_before_any_listing(gate_case, name):
-    _gate(gate_case, {name: b"# Synthetic\n"}, generated_paths=["build/"])
+    _gate(gate_case, {}, generated_paths=["build/"])
+    gate_case["head"] = _commit_name(gate_case["repo"], name, b"# Synthetic\n")
     report, calls = run(gate_case)
     # The name rules refuse it first, so it never reaches the report's listing or the line-based summary.
     assert report["verdict"] == "BLOCKED" and report["reasons"] == ["unsafe_path"] and not calls
