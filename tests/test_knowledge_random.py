@@ -207,3 +207,19 @@ def test_the_draw_ends_at_the_first_entry_that_would_not_land_nearer(tmp_path):
         assert not any(item.id.startswith("us.long.") for item in drawn.entries)
         empty += not drawn.entries
     assert empty  # a long entry first in the draw ends it; the draw does not go on to find a short one
+
+
+def test_a_configured_random_router_is_warned_about_wherever_settings_are_checked(tmp_path, capsys):
+    from finassist.cli import main
+    from finassist.config import save_config
+    from finassist.health import config_warnings
+
+    assert not config_warnings(Config())
+    assert not config_warnings(replace(Config(), knowledge={"router": "keywords", "budget_chars": 4000}))
+    control = replace(Config(), knowledge={"router": "random", "random_seed": 7})
+    (warning,) = config_warnings(control)
+    assert warning["code"] == "knowledge_router_random" and "knowledge.random_seed" in warning["hint"]
+    path = tmp_path / "finassist.json"
+    save_config(path, control)
+    assert main(["--config", str(path), "doctor"]) == 0
+    assert [row["code"] for row in json.loads(capsys.readouterr().out)["config_warnings"]] == ["knowledge_router_random"]

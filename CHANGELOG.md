@@ -35,6 +35,7 @@ All notable changes to finledgerpoli are documented here, following [Keep a Chan
   from the effect of a longer packet, never a way to review: it is off by default, needs a seed, and a repository-level
   configuration cannot choose it. The trace names the router, the seed and each entry's place in the
   draw. The configuration schema identifier moves to `config:8` and the CI policy's to `ci-policy:8`.
+  While it is configured, `doctor`, `init` and `plan` warn with `knowledge_router_random`.
 - **The model reads the knowledge, not how it was chosen.** A packet's `knowledge` block still holds
   the whole trace of the selection, and the report and the audit record it. The request to the model
   now carries only the block's notice, boundary token and text: no router name, scores, reasons or
