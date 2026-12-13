@@ -18,6 +18,8 @@ _TEXT = (("provider", 40), ("command", 40), ("code", 81))
 _STAMPS = ("started_at", "updated_at", "last_activity_at")
 _NUMBERS = ("elapsed_seconds", "idle_seconds", "status_write_seconds")
 _COUNTS = ("bytes_received", "input_tokens", "output_tokens")
+# What liveness.Monitor writes in every file. The other texts and counts are null until they are known.
+_ALWAYS = frozenset({"provider", "model", "bytes_received"})
 _KEYS = frozenset({"schema", "run_id", "state", "phase", "billing", "model", *(key for key, _ in _TEXT), *_STAMPS,
                    *_NUMBERS, *_COUNTS})
 
@@ -43,17 +45,18 @@ def _checked(document) -> dict:
         run = document["run_id"]
         if run is not None and (not isinstance(run, str) or not re.fullmatch(r"[0-9a-f]{32}", run)):
             raise ValueError("run")
+        if any(document[key] is None for key in _ALWAYS):
+            raise ValueError("missing")
         for key, limit in _TEXT:
             value = document[key]
             if value is not None and (not isinstance(value, str) or len(value) > limit
                                       or not re.fullmatch(r"[A-Za-z0-9._:/-]*", value)):
                 raise ValueError(key)
         model = document["model"]
-        if model is not None and (not isinstance(model, str) or (model and not valid_model(model))):
+        if not isinstance(model, str) or (model and not valid_model(model)):
             raise ValueError("model")
         for key in _STAMPS:
-            if document[key] is not None or key != "updated_at":
-                _stamp(document[key])
+            _stamp(document[key])
         for key in _NUMBERS:
             value = document[key]
             if isinstance(value, bool) or not isinstance(value, (int, float)) or not 0 <= value < 10**9:
@@ -85,13 +88,12 @@ def read_status(state_dir: Path, *, now: datetime | None = None) -> dict:
     except (UnicodeDecodeError, ValueError, RecursionError) as exc:
         raise AssistantError("run_status_invalid") from exc
     call = _checked(document)
-    since = None if call["updated_at"] is None else max(0.0, (now - _stamp(call["updated_at"])).total_seconds())
+    since = max(0.0, (now - _stamp(call["updated_at"])).total_seconds())
     responding = None
     if call["state"] == "running":
         allowed = call["status_write_seconds"] * defaults()["missed_writes_before_silent"]
-        responding = since is not None and since <= allowed + 1
-    return {"schema": REPORT_SCHEMA, "call": call, "responding": responding,
-            "seconds_since_update": None if since is None else round(since, 1)}
+        responding = since <= allowed + 1
+    return {"schema": REPORT_SCHEMA, "call": call, "responding": responding, "seconds_since_update": round(since, 1)}
 
 
 def recent_calls(ledger_path: Path, limit: int = RECENT_CALLS) -> list[dict]:
