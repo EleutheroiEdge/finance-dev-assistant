@@ -103,7 +103,8 @@ def test_given_content_is_used_instead_of_reading_the_file_again(tmp_path, synth
         else:
             path.write_bytes(on_disk)
         assert deprecated_options(path, content=b'{"old_profile": "general"}') == listed
-    assert deprecated_options(None, content=b'{"old_profile": "general"}') == listed
+    # No file is reported on, so nothing is listed: the report names its source as the defaults.
+    assert deprecated_options(None, content=b'{"old_profile": "general"}') == []
 
 
 def test_cli_doctor_lists_the_deprecated_options_of_the_file_it_loads(tmp_path, synthetic_rename, monkeypatch, capsys):

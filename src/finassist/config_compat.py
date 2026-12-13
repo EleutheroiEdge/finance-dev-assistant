@@ -175,7 +175,7 @@ def deprecated_options(path: str | Path | None, *, content: bytes | None = None)
     answer does not depend on how the loaded configuration was copied since. `content`, when given, is the
     file as the caller already read it and is used instead of reading again. Empty for no file, and for one
     that cannot be read as a configuration: loading it is what reports that."""
-    if path is None and content is None:
+    if path is None:
         return []
     try:
         document = content if content is not None else _config_file(path)[1]
