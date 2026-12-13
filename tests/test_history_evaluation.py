@@ -103,6 +103,8 @@ def test_a_case_whose_change_selects_knowledge_is_the_request_it_was_planned_as(
     assert len(calls) == 2
     sent = [json.loads(json.loads(call.content)["input"])["knowledge"] for call in calls]
     assert sent[0] == sent[1] and "Deposits increase the cash balance." in sent[0]["text"]
+    # The gate's whole request holds the token three times: the `boundary` field and the two boundary lines.
+    assert [call.content.decode().lower().count(sent[0]["boundary"]) for call in calls] == [3, 3]
 
 
 def test_whole_suite_screening_precedes_all_network_calls(gate_case):

@@ -108,6 +108,14 @@ def _usage(value) -> int | None:
 
 def request_payload(config: Config, system: str, packet: dict, schema: dict) -> dict:
     """The exact request body for one provider. It never reads a credential."""
+    from .knowledge_review import require_token_in_block
+
+    payload = _payload(config, system, packet, schema)
+    require_token_in_block(payload, packet)
+    return payload
+
+
+def _payload(config: Config, system: str, packet: dict, schema: dict) -> dict:
     from .knowledge_review import model_packet
 
     content = json.dumps(model_packet(packet), sort_keys=True, allow_nan=False)
