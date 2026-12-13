@@ -28,6 +28,11 @@ All notable changes to finledgerpoli are documented here, following [Keep a Chan
   `provider_timeout` and `provider_deadline_exceeded` now carry the `timeout_seconds` in force. A
   gate policy's `timeout_seconds` may now be up to 1800 (it was 300), and the gate policy schema
   identifier moves to `gate-policy:20`.
+- **The model reads the knowledge, not how it was chosen.** A packet's `knowledge` block still holds
+  the whole trace of the selection, and the report and the audit record it. The request to the model
+  now carries only the block's notice, boundary token and text: no router name, scores, reasons or
+  list of entries left out. The request hash and the spend estimate follow what is sent, and the
+  reviewer's instruction line says the entries were chosen for the change, without saying how.
 - **The dashboard has a Knowledge page.** It shows the packs in each configured layer, their entries
   with search and filters by kind, pack, layer, status and whether an entry needs updating, one entry's
   metadata, sources and text, and every effective `knowledge.*` setting with whether it comes from the
@@ -92,8 +97,11 @@ All notable changes to finledgerpoli are documented here, following [Keep a Chan
   `us-investment-advisers`, `us-investment-companies`, `us-sro-trading`, `us-tax-investments` and
   `us-estate-planning`, with 53 reference entries and 19 worked cases (wash sales, lot identification,
   RMD ages, inherited IRAs, options assignment, negative cash weights and others). Each entry cites
-  official sources and was checked against them on 2026-12-10; one entry whose sources could not be
-  retrieved stays a draft and is not used by default. Year-specific figures (2026 and 2027 retirement
+  official sources and was checked against them between 2026-12-10 and 2026-12-12. The basis-reporting
+  and transfer-statement entries say that no transfer statement is required for digital assets, and
+  the RMD case records that the age for people born in 1959 is still reserved in the regulations. Path
+  triggers start at a name boundary, so `tools/rmdir.py` or `ui/slot_selection.py` no longer selects a
+  tax entry. Year-specific figures (2026 and 2027 retirement
   limits and gift and estate amounts) are separate entries with effective dates. The guide lists the
   packs under "Built-in packs". These are reference notes for reviewers, not legal or tax advice.
 - For knowledge packs, schema identifiers move again: the configuration schema to `config:5`, the CI policy

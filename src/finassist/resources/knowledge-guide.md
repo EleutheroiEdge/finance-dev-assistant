@@ -24,10 +24,14 @@ finassist knowledge check                 # entries that need updating
    trace of the choice. The reviewer's instructions gain one fixed line saying the block is
    reference data. A packet with no matching entries has no block and no extra line, so it is
    exactly what it was before knowledge existed.
-4. The approved packet hash, the request hash, the spend estimate and every screen (credentials,
-   your sensitive patterns, hidden characters, confidential figures) cover the block, because it
-   is part of the packet.
-5. The review report and the audit event `review_requested` record the trace: pack ids, versions
+4. The model is sent the block's notice, boundary token and text, and nothing of the trace: not the
+   router, the scores, the reasons or the entries left out. How an entry was chosen should not
+   colour how it is read. Each entry's own header line (its id, pack, kind, authority and status)
+   is part of the text and is sent.
+5. The approved packet hash and every screen (credentials, your sensitive patterns, hidden
+   characters, confidential figures) cover the whole block, because it is part of the packet. The
+   request hash and the spend estimate cover what is sent.
+6. The review report and the audit event `review_requested` record the trace: pack ids, versions
    and hashes, entry ids and hashes, scores and reasons. Every review states which knowledge it
    used.
 
@@ -184,7 +188,10 @@ Version 1 is deterministic: the same change and the same packs always give the s
 - **Matching:** a path glob uses shell-style matching on the whole changed path (`*` also matches
   `/`, as in `allow_paths`, so `src/*` matches `src/tax/lots.py`; a pattern that starts with `*/`
   or `**/` needs a folder, so cover a root-level file with its own pattern, such as `rmd.py` or
-  `*rmd*.py`). An identifier matches a whole name in the changed lines, ignoring case. A keyword matches
+  `*rmd*.py`). A path glob weighs enough to choose an entry on its own, so start a word at a name
+  boundary with a character class: `*[/_-]rmd[._/-]*` matches `src/rmd.py` and `tax/client_rmd_rules.py`
+  but not `tools/rmdir.py` or `src/warmdata/load.py`, which `*rmd*` would match. An identifier matches a
+  whole name in the changed lines, ignoring case. A keyword matches
   whole words: case, `_`, `-`, punctuation and camelCase are ignored, so `wash sale` matches
   `wash_sale`, `WashSale` and `wash-sale`.
 - **Order:** always-on entries first, as a fixed block (in `always` order, then `philosophy`

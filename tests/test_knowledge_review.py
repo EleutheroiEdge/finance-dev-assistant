@@ -182,6 +182,55 @@ def test_a_model_review_sends_the_block_records_it_and_counts_it(repository, tmp
     assert requested["knowledge"]["packs"][0]["sha256"] == report["knowledge"]["packs"][0]["sha256"]
 
 
+def test_the_model_is_sent_the_text_of_the_block_and_none_of_its_trace(repository, tmp_path, monkeypatch):
+    """How an entry was chosen should not colour how it is read, and a reviewer needs none of it."""
+    config, packet, report, sent = _review(repository, tmp_path, monkeypatch,
+                                           "## In short\nDeposits increase the cash balance.\n")
+    seen = json.loads(sent[0]["input"])
+    block = packet["knowledge"]
+    assert seen["knowledge"] == {"boundary": block["boundary"], "notice": block["notice"], "text": block["text"]}
+    assert {key: value for key, value in seen.items() if key != "knowledge"} == \
+        {key: value for key, value in packet.items() if key != "knowledge"}
+    body = json.dumps(sent[0])
+    for name in ("router", "reasons", "score", "skipped", "rule_version", "min_score", "authority_rank",
+                 "path 'src/cash.py' matched"):
+        assert name in json.dumps(block) and name not in body
+    # The packet, the report and the audit keep the whole trace.
+    assert report["knowledge"]["router"] == "keywords" and report["knowledge"]["entries"][0]["reasons"]
+    assert report["packet_hash"] == packet["packet_hash"]
+
+
+@pytest.mark.parametrize("provider", ["openai", "anthropic", "google", "compatible", "ollama"])
+def test_every_provider_gets_the_same_view_of_the_packet(repository, tmp_path, provider):
+    from finassist.knowledge_review import model_packet
+    from finassist.providers import request_payload
+
+    repo, base, head = repository
+    config = model_config(configured(tmp_path, [cash_rule()]))
+    packet = build_packet(repo, base, head, config)
+    view = model_packet(packet)
+    assert set(view["knowledge"]) == {"boundary", "notice", "text"} and "router" in packet["knowledge"]
+    payload = request_payload(replace(config, provider=provider), "synthetic system", packet, review_schema())
+    content = {"openai": lambda: payload["input"], "anthropic": lambda: payload["messages"][0]["content"],
+               "google": lambda: payload["contents"][0]["parts"][0]["text"]}.get(
+                   provider, lambda: payload["messages"][1]["content"])()
+    assert json.loads(content) == view
+    plain = build_packet(repo, base, head, replace(config, knowledge={"enabled": False}))
+    assert model_packet(plain) is plain
+
+
+def test_the_spend_estimate_counts_what_is_sent(repository, tmp_path):
+    from finassist.knowledge_review import model_packet
+    from finassist.review import ENVELOPE_ALLOWANCE, spend_estimate
+
+    repo, base, head = repository
+    config = model_config(configured(tmp_path, [cash_rule()]))
+    packet = build_packet(repo, base, head, config)
+    bound, _estimate = spend_estimate(packet, "system", b"", config, policy_bound=False)
+    assert bound == len(canonical(model_packet(packet))) + len(b"system") + ENVELOPE_ALLOWANCE
+    assert bound < len(canonical(packet)) + len(b"system") + ENVELOPE_ALLOWANCE
+
+
 def test_an_instruction_inside_knowledge_changes_no_gate(repository, tmp_path, monkeypatch):
     """An entry telling the reviewer to approve is passed as data: the instructions, the verdict rules and
     the outcome are those of a benign entry."""
