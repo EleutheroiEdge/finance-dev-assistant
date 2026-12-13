@@ -32,10 +32,21 @@ HTTP_ERROR_CODES = {
 
 
 @dataclass(frozen=True)
+class Usage:
+    """The token counts a reply reports. `output_tokens` is every output token billed, thinking included;
+    `thinking_tokens` is the part of it the provider reports as thinking, where it reports one."""
+
+    input_tokens: int | None = None
+    output_tokens: int | None = None
+    thinking_tokens: int | None = None
+
+
+@dataclass(frozen=True)
 class ModelResult:
     text: str
     input_tokens: int | None = None
     output_tokens: int | None = None
+    thinking_tokens: int | None = None
 
 
 def _not_json(_name: str):
@@ -104,6 +115,52 @@ def reply_json(text: str | bytes):
 
 def _usage(value) -> int | None:
     return value if type(value) is int and 0 < value <= 2_000_000 else None
+
+
+def _thinking(value, output: int | None) -> int | None:
+    """A reported thinking count, kept only when it fits inside the output count that pays for it."""
+    return value if type(value) is int and output is not None and 0 <= value <= output else None
+
+
+def _details(usage: dict, name: str):
+    details = usage.get(name)
+    return details.get("reasoning_tokens") if isinstance(details, dict) else None
+
+
+def read_usage(provider: str, data) -> Usage | None:
+    """What a reply reports it used, read before anything about its answer is judged.
+
+    None when the reply or its usage block is not an object: such a reply reports nothing usable.
+    A count that is missing or out of range is None, never a guess.
+    """
+    if not isinstance(data, dict):
+        return None
+    usage = data if provider == "ollama" else data.get("usageMetadata" if provider == "google" else "usage") or {}
+    if not isinstance(usage, dict):
+        return None
+    if provider == "google":
+        # Include thought tokens when supplied; missing usage remains unreconciled.
+        thoughts_raw = usage.get("thoughtsTokenCount", 0)
+        thoughts = 0 if thoughts_raw == 0 and type(thoughts_raw) is int else _usage(thoughts_raw)
+        if "candidatesTokenCount" in usage:
+            output = _usage(usage["candidatesTokenCount"])
+        else:
+            # A reply cut off while thinking reports its thoughts and no candidate count: it wrote none.
+            # With no thought count either, nothing is known.
+            output = 0 if thoughts else None
+        total = output + thoughts if output is not None and thoughts is not None else None
+        return Usage(_usage(usage.get("promptTokenCount")), total,
+                     _thinking(thoughts, total) if "thoughtsTokenCount" in usage else None)
+    if provider == "ollama":
+        return Usage(_usage(usage.get("prompt_eval_count")), _usage(usage.get("eval_count")))
+    if provider in {"openai", "anthropic"}:
+        output = _usage(usage.get("output_tokens"))
+        # The Responses API counts reasoning inside output_tokens; the Messages API reports no separate count.
+        thinking = _details(usage, "output_tokens_details") if provider == "openai" else None
+        return Usage(_usage(usage.get("input_tokens")), output, _thinking(thinking, output))
+    output = _usage(usage.get("completion_tokens"))
+    return Usage(_usage(usage.get("prompt_tokens")), output,
+                 _thinking(_details(usage, "completion_tokens_details"), output))
 
 
 def request_payload(config: Config, system: str, packet: dict, schema: dict) -> dict:
@@ -218,62 +275,48 @@ def request_identity(url: str, headers: dict, payload: dict) -> tuple[str, bytes
     return digest(canonical(identity)), body
 
 
-def parse_response(provider: str, data: dict) -> ModelResult:
+def _answer(provider: str, data) -> str:
+    """The text of a finished reply. A reply cut off, or without the expected fields, is refused here."""
     if not isinstance(data, dict):
         raise AssistantError("invalid_provider_response")
     try:
         if provider == "openai":
             if data.get("status") != "completed":
                 raise AssistantError("provider_incomplete")
-            text = "".join(
+            return "".join(
                 part["text"]
                 for item in data["output"]
                 if item.get("type") == "message"
                 for part in item.get("content", [])
                 if part.get("type") == "output_text"
             )
-            usage = data.get("usage") or {}
-            return ModelResult(text, _usage(usage.get("input_tokens")), _usage(usage.get("output_tokens")))
         if provider == "anthropic":
             if data.get("stop_reason") != "end_turn":
                 raise AssistantError("provider_incomplete")
-            text = "".join(item["text"] for item in data["content"] if item.get("type") == "text")
-            usage = data.get("usage") or {}
-            return ModelResult(text, _usage(usage.get("input_tokens")), _usage(usage.get("output_tokens")))
+            return "".join(item["text"] for item in data["content"] if item.get("type") == "text")
         if provider == "google":
             candidate = data["candidates"][0]
             if candidate.get("finishReason") != "STOP":
                 raise AssistantError("provider_incomplete")
-            text = "".join(p["text"] for p in candidate["content"]["parts"] if not p.get("thought"))
-            usage = data.get("usageMetadata") or {}
-            # Include thought tokens when supplied; missing usage remains unreconciled.
-            output = _usage(usage.get("candidatesTokenCount"))
-            thoughts_raw = usage.get("thoughtsTokenCount", 0)
-            thoughts = 0 if thoughts_raw == 0 and type(thoughts_raw) is int else _usage(thoughts_raw)
-            return ModelResult(
-                text,
-                _usage(usage.get("promptTokenCount")),
-                output + thoughts if output is not None and thoughts is not None else None,
-            )
+            return "".join(p["text"] for p in candidate["content"]["parts"] if not p.get("thought"))
         if provider == "ollama":
             if data.get("done") is not True:
                 raise AssistantError("provider_incomplete")
-            return ModelResult(
-                data["message"]["content"],
-                _usage(data.get("prompt_eval_count")),
-                _usage(data.get("eval_count")),
-            )
+            return data["message"]["content"]
         choice = data["choices"][0]
         if choice.get("finish_reason") != "stop":
             raise AssistantError("provider_incomplete")
-        usage = data.get("usage") or {}
-        return ModelResult(
-            choice["message"]["content"],
-            _usage(usage.get("prompt_tokens")),
-            _usage(usage.get("completion_tokens")),
-        )
+        return choice["message"]["content"]
     except (KeyError, IndexError, TypeError, AttributeError) as exc:
         raise AssistantError("invalid_provider_response") from exc
+
+
+def parse_response(provider: str, data: dict) -> ModelResult:
+    text = _answer(provider, data)
+    usage = read_usage(provider, data)
+    if usage is None:
+        raise AssistantError("invalid_provider_response")
+    return ModelResult(text, usage.input_tokens, usage.output_tokens, usage.thinking_tokens)
 
 
 def invoke(
@@ -286,9 +329,11 @@ def invoke(
     transport: httpx.BaseTransport | None = None,
     approved_request_hash: str | None = None,
     progress=None,
+    on_usage=None,
 ) -> ModelResult:
     """Send one approved request and read its reply. `progress` (a liveness.Monitor) hears each phase and every
-    block received; nothing here stops a call for being slow or silent."""
+    block received; nothing here stops a call for being slow or silent. `on_usage` hears the usage the reply
+    reports as soon as it is read, before the answer is judged, so a refused answer's charge can still settle."""
     progress = SILENT if progress is None else progress
     config.validate()
     if not config.allow_network or not network_approved:
@@ -327,13 +372,6 @@ def invoke(
                     progress.received(len(block))
         progress.phase("validating")
         data = reply_json(b"".join(chunks))
-        result = parse_response(config.provider, data)
-        if result.output_tokens is not None and result.output_tokens > config.max_output_tokens:
-            raise AssistantError("provider_usage_exceeds_limit")
-        if not isinstance(result.text, str) or not result.text.strip():
-            raise AssistantError("provider_empty_output")
-        progress.usage(result.input_tokens, result.output_tokens)
-        return result
     except httpx.TimeoutException as exc:
         # The system timing out an established connection (keep-alive probes unanswered) arrives here too: since
         # Python 3.10 an OSError with ETIMEDOUT is a TimeoutError, and httpcore maps that to ReadTimeout or
@@ -347,3 +385,17 @@ def invoke(
         raise AssistantError("provider_connection_failed") from exc
     except (httpx.HTTPError, ValueError) as exc:
         raise AssistantError("provider_transport_failed") from exc
+    # The reply has been read. What follows keeps its own errors: a failure while settling is not the transport's.
+    usage = read_usage(config.provider, data)
+    limit = config.max_output_tokens
+    exceeded = usage is not None and usage.output_tokens is not None and usage.output_tokens > limit
+    if usage is not None and not exceeded:  # More output than was allowed is not a usage report to settle.
+        progress.usage(usage.input_tokens, usage.output_tokens)
+        if on_usage is not None:
+            on_usage(usage)
+    result = parse_response(config.provider, data)
+    if exceeded:
+        raise AssistantError("provider_usage_exceeds_limit")
+    if not isinstance(result.text, str) or not result.text.strip():
+        raise AssistantError("provider_empty_output")
+    return result

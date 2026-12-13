@@ -500,14 +500,24 @@ def _evaluate_model_gate(repo: Path, base: str, head: str, policy_loader, state_
             raise AssistantError("gate_request_hash_mismatch")
         report["request_sha256"] = request_hash
         ledger_path = regular_path(Path(state_dir) / "audit.sqlite")
+
+        def counts(usage) -> dict:
+            return {"input_tokens": usage.input_tokens, "output_tokens": usage.output_tokens}
+
+        def reported(identifier: str, usage) -> None:
+            # The usage that settled the call, and its reservation: also when the answer is refused next.
+            nonlocal reservation
+            reservation = identifier
+            report["usage"] = counts(usage)
+
         result, reservation = call_model(
             packet, config, ledger_path, schema, system, network_approved=True,
             approved_packet_hash=packet["packet_hash"],
             policy_approval=PolicyRequestApproval(policy.sha256, request_hash), transport=transport,
-            token_guard=token_guard, repo=repo,
+            token_guard=token_guard, repo=repo, on_usage=reported,
         )
         replied = True  # from here on, a stop is about the reply, not the change
-        report["usage"] = {"input_tokens": result.input_tokens, "output_tokens": result.output_tokens}
+        report["usage"] = counts(result)  # also the one count of a reply that gave only one
         if result.input_tokens is None or result.output_tokens is None:
             raise AssistantError("unreconciled_model_usage")
         key = os.environ.get(config.key_name, "")

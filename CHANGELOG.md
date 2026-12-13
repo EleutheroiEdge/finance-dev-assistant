@@ -187,6 +187,28 @@ All notable changes to finledgerpoli are documented here, following [Keep a Chan
   is refused with `sensitive_content`, as it is in a Python file. A block that does not parse is
   read line by line. Plain Markdown and fences of other languages keep the text rules.
 
+### Fixed
+
+- **A refused reply's reported usage settles its reservation.** A reply that reported its token
+  usage but was refused before its answer was read (cut off, `provider_incomplete`; no text,
+  `provider_empty_output`; without the expected fields, `invalid_provider_response`) left its
+  reservation open. A gate run then ended BLOCKED with `unreconciled_model_usage` beside its own
+  reason, and the next policy-approved call was refused until the charge was reconciled by hand.
+  The usage a reply reports now settles the reservation as soon as the reply is read, before its
+  answer is judged; the refusal and its code are unchanged. A gate report for such a call no
+  longer lists `unreconciled_model_usage` or counts the call in `reserved_usd`, and shows the
+  reported `usage` and the settled `actual_usd`, which a history evaluation records for the trial.
+  A google reply cut off while thinking reports its thought tokens and no candidate count; that
+  now counts as no candidate tokens, so the commonest billed stop settles too. A failure while
+  settling now surfaces as itself, not as `provider_transport_failed`, which is kept for a reply
+  that cannot be read. A reply without a usable usage report, or with usage above the limits,
+  stays reserved as before.
+- **Thinking tokens are recorded on their own.** Where the provider reports them (google's
+  `thoughtsTokenCount`, `reasoning_tokens` in openai and compatible usage details), the
+  `model_usage` audit event carries them as `thinking_tokens`. They stay part of `output_tokens`,
+  so the charge is unchanged; an event without them has the earlier shape, and earlier ledgers
+  read as before.
+
 ## 0.13.0 - 2026-12-06
 
 ### Upgrading
