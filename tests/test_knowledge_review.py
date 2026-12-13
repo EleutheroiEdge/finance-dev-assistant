@@ -90,8 +90,8 @@ def test_matching_knowledge_travels_as_bounded_reference_data(repository, tmp_pa
     assert block["total_chars"] <= block["budget_chars"] == 8000
     assert block["packs"][0]["id"] == "house" and block["packs"][0]["layer"] == "organisation"
     verify_packet(packet, config)
-    # Each packet gets a fresh token; the packet hash binds the one it got.
-    assert build_packet(repo, base, head, config)["knowledge"]["boundary"] != block["boundary"]
+    # The token follows from the chosen entries, so the same change gets the same one; the packet hash binds it.
+    assert build_packet(repo, base, head, config)["knowledge"]["boundary"] == block["boundary"]
 
 
 @pytest.mark.parametrize("damage", [

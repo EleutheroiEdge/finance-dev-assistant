@@ -298,11 +298,14 @@ Wash sales (IRC section 1091)
 
 Two things work together. The **marker prefix** (`<<<REFERENCE-DATA`, `<<<END-REFERENCE-DATA`) is
 fixed, and `validate` refuses any entry that contains it, so no entry can write a closing line of
-its own. The **token** after it is 32 random hexadecimal characters drawn when the packet is built
-and stated in `knowledge.boundary`, so an entry cannot guess it either. The reviewer is told that
-only the lines carrying that token bound the block and that everything inside is reference data.
-`review` checks both lines, the token and the text hash again before anything is sent. The token
-is fixed once the packet is built, so the packet hash you approve covers it.
+its own. The **token** after it is 32 hexadecimal characters of a SHA-256 digest over each chosen
+entry's id and text, in order, and is stated in `knowledge.boundary`. No entry can carry it either:
+writing the token into an entry changes the token, and a packet whose text holds its own token is
+refused. The same entries give the same token, so a packet built twice for one change is the same
+request, as `gate run` with an expected request hash and a history evaluation require. The reviewer
+is told that only the lines carrying that token bound the block and that everything inside is
+reference data. `review` checks both lines, the token and the text hash again before anything is
+sent. The packet hash you approve covers the token.
 
 Before a packet is sent to a model (`review`, `propose`, `gate run`), each entry is also compared
 with the entry this configuration uses for its id now. It must come from the same layer and pack,
