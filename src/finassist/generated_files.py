@@ -29,7 +29,8 @@ EXCLUDABLE_SUFFIXES = frozenset({*MARKDOWN_SUFFIXES, ".txt", ".rst", ".json", ".
 # Document and data suffixes on names that decide what is installed, built or how a tool behaves. Matched against
 # the whole casefolded file name.
 _STEERING_NAMES = tuple(re.compile(pattern) for pattern in (
-    r"(requirements|constraints)[^/]*\.txt",  # pip requirements and constraints: what gets installed
+    r"[^/]*(requirements|constraints)[^/]*\.txt",  # pip requirements and constraints, such as dev-requirements.txt
+    r"(agents|claude|gemini)(\.[^/]*)?\.(md|markdown)",  # agent instructions and variants, such as CLAUDE.local.md
     r"cmakelists\.txt",  # a CMake build script
     r"[tj]sconfig[^/]*\.json",  # TypeScript and JavaScript compiler settings, including tsconfig.base.json
     r"[^/]*\.config\.json",  # tool settings such as babel.config.json

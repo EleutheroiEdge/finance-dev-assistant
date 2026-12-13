@@ -114,6 +114,11 @@ def validate_model_report(report: dict) -> None:
     if excluded is not None and (excluded["count"] != len(excluded["paths"]) + excluded.get("not_listed", 0)
                                  or "not_listed" in excluded and len(excluded["paths"]) != GENERATED_LISTED):
         raise AssistantError("gate_report_invalid")
+    # Listed names were screened as local output when the report was made: a report read from elsewhere is held to
+    # the same screen, and a name is listed once.
+    listed = [row["path"] for row in (excluded or {}).get("paths", []) if row["path"] != "[redacted]"]
+    if any(local_name(name) != name for name in listed) or len(set(listed)) != len(listed):
+        raise AssistantError("gate_report_invalid")
 
     if report["schema_version"] == 2:
         try:

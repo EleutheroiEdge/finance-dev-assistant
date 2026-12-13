@@ -24,8 +24,9 @@ All notable changes to finledgerpoli are documented here, following [Keep a Chan
   listed in the new report field `generated_excluded` with its size at head or as deleted (up to 100,
   the rest counted); the Actions summary prints the same list. As in the configuration, it does not make
   coverage incomplete. Anything else under a listed path, such as source, a script, a file with no
-  suffix, an executable file, a script-carrying manifest, agent instructions, a name that sets up
-  installs, builds or tools (`requirements*.txt`, `CMakeLists.txt`, `tsconfig*.json`, `*.config.json`,
+  suffix, an executable file, a script-carrying manifest, agent instructions and their variants such as
+  `CLAUDE.local.md`, a name that sets up installs, builds or tools (`*requirements*.txt`,
+  `*constraints*.txt`, `CMakeLists.txt`, `tsconfig*.json`, `*.config.json`,
   `*rc.json`) or any path with a part that starts with a dot, compared without case, refuses with
   `gate_generated_source_path`, and so does a policy entry that can only name such files. Other
   `.json`, `.txt` and `.md` names stay excludable, listed for their own check. `GEMINI.md` joins the
@@ -33,8 +34,9 @@ All notable changes to finledgerpoli are documented here, following [Keep a Chan
   `deny_paths` and the policy, profile and `.gitignore` guards still come first, and a range of only
   generated files stays blocked with `empty_model_context`. The `doctor --policy` preflight classifies
   them the same way. A `generated_paths` entry with surrounding spaces, which never matched a file, is
-  now refused with `invalid_generated_paths` in the configuration and the policy alike, as is a policy
-  entry naming a directory at the base without its trailing `/`. Finding identities and trace tables
+  now refused with `invalid_generated_paths` in the configuration and the policy alike, as are an entry
+  with a doubled `/` and a policy entry naming a directory at the base without its trailing `/`. A
+  report whose listed names fail the screen for local output, or list one twice, is invalid. Finding identities and trace tables
   move to their own guide, `finding-traces`. The gate policy schema identifier moves to `gate-policy:22` and the gate report's to
   `gate-report:3`; absent, the field changes nothing.
 - **A large packet limit comes with the time and output it needs.** `init --detect` raised
