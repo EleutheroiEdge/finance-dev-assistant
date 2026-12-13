@@ -228,7 +228,9 @@ repository's packs at that revision.
 ## A random selection, for measurement
 
 `"router": "random"` is a control for measuring what routed knowledge adds to a review. It is never
-a way to review, and it is off unless the operator's configuration names it with a seed:
+a way to review, and it is off unless the operator's configuration names it with a seed. While it
+is on, `finassist doctor`, `init` and `plan` warn with `knowledge_router_random`, so a
+configuration copied from a measurement does not go on reviewing with it unnoticed:
 
 ```json
 {"knowledge": {"router": "random", "random_seed": 20261212}}

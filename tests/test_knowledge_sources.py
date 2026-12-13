@@ -186,6 +186,11 @@ def test_the_command_line_review_and_propose_read_repository_packs_from_their_re
     with pytest.raises(AssistantError) as caught:
         proposal(repo=repo)  # the empty reply is refused as a proposal, after the call
     assert len(calls) == 1 and caught.value.code != "packet_knowledge_source_unavailable"
+    # A proposal request, like a review request, carries the knowledge text and nothing of how it was chosen.
+    sent = json.loads(json.loads(calls[0].content)["input"])
+    assert set(sent["knowledge"]) == {"boundary", "notice", "text"}
+    assert sent["knowledge"]["text"] == packet["knowledge"]["text"] and packet["knowledge"]["entries"][0]["reasons"]
+    assert not {"router", "reasons", "skipped", "min_score"} & set(json.dumps(sent["knowledge"]).replace('"', " ").split())
 
 
 def test_verify_gate_still_passes_after_a_pack_change_and_reports_the_drift(repository, tmp_path, monkeypatch):

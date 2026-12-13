@@ -554,6 +554,8 @@ Unknown configuration keys are rejected.
   gate policy instead.
 - **`provider_prices_missing`:** a paid provider whose prices are zero. Reviews are
   refused until both are set.
+- **`knowledge_router_random`:** `knowledge.router` is `"random"`. Reviews then carry
+  knowledge drawn at random, which is a control for measurement and not a way to review.
 
 ## Editor schema
 
