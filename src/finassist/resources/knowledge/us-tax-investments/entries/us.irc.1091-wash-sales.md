@@ -34,9 +34,9 @@
    "tax loss harvest"
   ],
   "paths": [
-   "**/*wash_sale*",
-   "**/*wash-sale*",
-   "**/*washsale*"
+   "*[/_-]wash_sale*",
+   "*[/_-]wash-sale*",
+   "*[/_-]washsale*"
   ],
   "identifiers": [
    "wash_sale",
