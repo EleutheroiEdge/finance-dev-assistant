@@ -432,7 +432,7 @@ reads as the same key (`true` and `yes`), puts the file outside the subset. So d
 alias, explicit tag or directive, a complex key, or more than one document, and nothing in such a
 file is let through. Neither is a value in a flow collection or a block or multi-line scalar. A
 listed file that the repository's ignore rules exclude, at base or merge base, is never read.
-Reading needs PyYAML 6.0.3, from the `yaml` extra (`pip install "finledgerpoli[yaml]"`). Without
+Reading needs PyYAML 6.0.4, from the `yaml` extra (`pip install "finledgerpoli[yaml]"`). Without
 it, or with another version, no entry applies. `doctor` shows each entry's state on its
 path's row, `live` or `lapsed` with each revision's state or a reason, and
 `placeholder_occurrence_lapsed` beside a refusal. It never shows a value. Only the gate run and

@@ -32,7 +32,7 @@ from contextvars import ContextVar
 from dataclasses import dataclass
 
 DOMAIN = "finledgerpoli/placeholder-occurrence/v1"
-SUPPORTED_PYYAML = "6.0.3"  # the reviewed parser: the `yaml` extra pins it, and no other version is used
+SUPPORTED_PYYAML = "6.0.4"  # the reviewed parser: the `yaml` extra pins it, and no other version is used
 MAX_OCCURRENCE_ENTRIES = 64
 MAX_TEXT_CHARACTERS = 1_000_000
 MAX_DEPTH = 64
