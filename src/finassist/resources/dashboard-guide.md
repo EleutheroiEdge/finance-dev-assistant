@@ -162,7 +162,7 @@ reduce accidental exposure. Assets are served from a packaged hash manifest.
 
 ## Contributor checks
 
-Use Node 22.23 or newer in the supported Node 22 line, with pinned pnpm 12.9.1:
+Use Node 22.24 or newer in the supported Node 22 line, with pinned pnpm 12.9.1:
 
 ```text
 cd dashboard
