@@ -48,8 +48,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # About 7 minutes on a public repository's runners; a private repository's have half the cores, and
-        # there one group of the tests alone took 13 minutes, so 15 cut the run off.
+        # About 7 minutes on a public repository's runners. A private repository's have half the cores: there one
+        # group of the tests took 13 minutes and the other was still running when the 15-minute limit stopped it.
         include:
           - {os: ubuntu-24.04, python: '3.11', check_name: 'test (3.11)', timeout_minutes: 30}
           - {os: ubuntu-24.04, python: '3.12', check_name: 'test (3.12)', timeout_minutes: 30}
