@@ -116,8 +116,8 @@ def test_native_upgrade_checks_have_a_bounded_windows_time_allowance():
     for job in (workflow["jobs"]["test"], workflow["jobs"]["platform"]):
         assert job["timeout-minutes"] == "${{ matrix.timeout_minutes }}"
         for item in job["strategy"]["matrix"]["include"]:
-            # A private repository's Windows runners have half the cores, and the tests run one group per core.
-            assert item["timeout_minutes"] == {"windows-latest": 90, "macos-latest": 25}.get(item["os"], 15)
+            # A private repository's runners have half the cores, and the tests run one group per core.
+            assert item["timeout_minutes"] == {"windows-latest": 90, "macos-latest": 25}.get(item["os"], 30)
     assert workflow["jobs"]["dashboard"]["timeout-minutes"] == workflow["jobs"]["dashboard-platform"]["timeout-minutes"]
     assert workflow["jobs"]["dashboard"]["timeout-minutes"] == 15
     assert workflow["jobs"]["isolation"]["timeout-minutes"] == 15
