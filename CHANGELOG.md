@@ -6,6 +6,12 @@ All notable changes to finledgerpoli are documented here, following [Keep a Chan
 
 ### Upgrading
 
+- **The `yaml` extra moves to PyYAML 6.0.4.** Reviewed YAML placeholder values
+  (`placeholder_credential_occurrences`) are read only with that version now; with PyYAML 6.0.3 they
+  are refused as `placeholder_occurrence_yaml_unavailable` until the extra is reinstalled
+  (`pip install --upgrade "finledgerpoli[yaml]"`). The two releases read the supported YAML subset
+  the same way: 6.0.4 changes only merge-key handling and adds a libyaml depth setting, neither of
+  which this reader uses.
 - **`finance-check weights` is exact by default.** The default `tolerance` was `"0.000001"`, so on a
   percent scale a weight off by half a millionth passed: about $2.50 on a $500M book. It is now
   `"0"`, the same as `finance-check cash`. To keep the old behaviour, pass
