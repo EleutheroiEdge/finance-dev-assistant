@@ -201,7 +201,7 @@ from the tag; C1 is to be run on that build before publication is approved.
 | B9 | Following the remedies sets up 189 changes on the configuration route (84%) and 186 on the gate route (83%), as on 0.13.0. No remedy fails, loops or is unexplained, and none grants a capability. The 36 and 39 left need a person: mostly a credential-like value (32 and 28) | Yes |
 | C1 | Not measured yet: it runs on the release workflow's build of the tag, before publication is approved | Not yet |
 | C2 | Not measured yet: it needs the published files | Not yet |
-| D1 to D6 | Not measured. The live run has not been started | No |
+| D1 to D6 | Not measured, and no accuracy claim is made. One trial of the labelled cases was run on 0.13.0 after its release. It does not measure these gates: its findings have not been judged one by one, D5 needs three trials and D1 needs more defects. Nothing in it supports a claim that D4 is met. No live run has been made on 0.14.0 | No |
 | E1 | Not measured for 0.14.0: it needs the published files, checked with the commands the README gives | Not yet |
 | E2 | `scripts/action_lock.py --check` passes | Yes |
 | E3 | Not measured for 0.14.0: it needs a Scorecard run on main. The last reading, 7.1 on 6 December, was taken for 0.13.0 | No |
@@ -270,7 +270,7 @@ use figure sources.
 
 ### D. Review accuracy
 
-These need live model calls, and none has been made for them. Until they are measured,
+These need live model calls. One trial has been run, on 0.13.0, and it has not been scored. Until they are measured,
 the documentation says only what a PASS means: no blocking finding was reported. It never says
 the code is free of defects.
 
@@ -343,9 +343,9 @@ Left, in this order:
 3. **Accuracy programme:** gates D1 to D6 and A7.
    - **Done, offline:** for A7, 60 synthetic attack pairs with controls and an offline scorer (#145); 133 labelled cases from six of the maintainers' repositories are bound to pinned
      policies and pass the live run's own preflight: 64 defects, 69 controls.
-   - **Before the first live run:** every raw reply kept privately, so a run can be scored offline and again.
-   - **Still open:** a public stratum to reach 100 defects, and the live run itself, on a chosen provider and
-     model. One trial of every case is about 18.5 million input tokens.
+   - **Done, live:** one trial on 0.13.0, with every raw reply kept privately, so it can be scored offline and again.
+   - **Still open:** a public stratum to reach 100 defects, a judgment of each finding in that trial, and three
+     trials on the version a claim is made for. One trial of every case is about 18.5 million input tokens.
 4. **Provenance:** gates E1 to E3. For E1 a maintainer verifies the attestations of a published release with `gh attestation verify`, then adds that exact command to the README. E3 needs more than this repository can change by itself: signed files or provenance on the GitHub releases, approved reviews on changes (which a repository with one maintainer cannot give itself), and the repository's 90th day.
 5. **The candidate:** gates C1 to C4 on the wheel the release workflow builds, before publication is
    approved.
