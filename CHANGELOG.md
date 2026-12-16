@@ -6,6 +6,7 @@ All notable changes to finledgerpoli are documented here, following [Keep a Chan
 
 ### Upgrading
 
+- For `usage_settlement_failed`, check the reservation with `finassist audit`.
 - Check `provider_quota_refused` and the reservation before another call.
 - Handle `provider_invalid_json` separately from transport failures. HTTP errors
   can include a bounded provider status identifier.

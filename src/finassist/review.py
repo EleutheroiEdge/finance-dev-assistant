@@ -245,6 +245,14 @@ def call_model(
         )
         out_of_bounds = False
 
+        def settle(amount: Decimal) -> None:
+            try:
+                ledger.settle(reservation, amount)
+            except AssistantError:
+                raise
+            except Exception:
+                raise AssistantError("usage_settlement_failed", {"reservation": reservation}) from None
+
         def account(usage: Usage) -> None:
             """Record and settle the usage the reply reports, before its answer is judged: a refused answer was
             billed too. Usage above the estimate stays reserved; it is refused once the answer has been read."""
@@ -261,7 +269,7 @@ def call_model(
             if price_in == price_out == 0 and (
                 policy_approval is None or (usage.input_tokens is not None and usage.output_tokens is not None)
             ):
-                ledger.settle(reservation, Decimal(0))
+                settle(Decimal(0))
             elif usage.input_tokens is not None and usage.output_tokens is not None:
                 # Thinking tokens are inside output_tokens and paid at the output price.
                 actual = (
@@ -271,7 +279,7 @@ def call_model(
                     ledger.append({"event": "provider_usage_out_of_bounds", "reservation": reservation})
                     out_of_bounds = True
                     return
-                ledger.settle(reservation, actual)
+                settle(actual)
             else:
                 return
             progress.billing = "settled"
@@ -287,7 +295,7 @@ def call_model(
                                 progress=progress, on_usage=account)
             except QuotaRefusal as exc:
                 if exc.unbilled:
-                    ledger.settle(reservation, Decimal(0))
+                    settle(Decimal(0))
                     progress.billing = "settled"
                 raise
             if out_of_bounds:

@@ -374,12 +374,13 @@ def test_a_failed_settlement_keeps_its_own_error_and_its_reservation(repository,
         raise ValueError("synthetic settlement failure")
 
     monkeypatch.setattr(Ledger, "settle", failing)
-    with pytest.raises(ValueError, match="synthetic settlement failure"):
+    with pytest.raises(AssistantError, match="usage_settlement_failed") as caught:
         call(repository, tmp_path, monkeypatch, good)
     monkeypatch.undo()
     open_rows, costs, finished = ledger_state(tmp_path)
     assert len(open_rows) == 1 and costs == []
-    assert finished["billing"] == "unknown" and finished["code"] == "operation_failed"
+    assert finished["billing"] == "unknown" and finished["code"] == "usage_settlement_failed"
+    assert caught.value.public_details["reservation"] == open_rows[0]["id"]
 
 
 def test_a_body_that_is_not_json_has_a_distinct_code(repository, tmp_path, monkeypatch):
@@ -429,10 +430,11 @@ def test_refusal_billing(repository, tmp_path, monkeypatch, provider, status, er
         sent.append(request)
         return httpx.Response(status, json={"error": error})
 
-    with pytest.raises(AssistantError, match=expected):
+    with pytest.raises(AssistantError, match=expected) as caught:
         review_packet(packet, config, tmp_path / "audit.db", network_approved=True,
                       approved_packet_hash=packet["packet_hash"], transport=httpx.MockTransport(refuse))
     open_rows, costs, finished = ledger_state(tmp_path)
+    assert caught.value.public_details["reservation"] == finished["reservation"]
     assert len(sent) == 1 and finished["code"] == expected
     assert costs == ([Decimal(0)] if free else [])
     assert len(open_rows) == (0 if free else 1)

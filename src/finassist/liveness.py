@@ -309,6 +309,8 @@ def watch(state_dir: Path | None, config, *, audit=None, reservation: str | None
         monitor.finish("interrupted", "interrupted")
         raise
     except AssistantError as exc:
+        if reservation is not None:
+            exc.public_details["reservation"] = reservation
         monitor.finish("stalled" if exc.code == "provider_stalled" else "failed", exc.code, exc.public_details)
         raise
     except BaseException:

@@ -197,6 +197,10 @@ bodies/headers and transport exception text never appear. Redirects are not foll
 no retries occur, and unknown billable reservations remain held until actual cost
 is reconciled.
 
+An unexpected ledger failure while settling returns `usage_settlement_failed`.
+Run `finassist audit` before any further action. An error during the call
+includes the reservation identifier. Check its state before reconciliation.
+
 ### Refused requests
 
 Only a standalone error envelope at the default endpoint can trigger the quota rule.

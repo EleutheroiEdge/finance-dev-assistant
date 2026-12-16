@@ -1,4 +1,5 @@
 {
+ "usage_settlement_failed": {"docs": "providers.md", "fix": "Run `finassist audit` before retrying. Reconcile only an unresolved reservation with the actual provider charge.", "see": ["provider_transport_failed"], "summary": "The charge could not be confirmed in the ledger."},
  "provider_quota_refused": {"docs": "providers.md", "fix": "Check the provider limit and `finassist audit`. Reconcile any unresolved reservation before another request.", "see": ["provider_transport_failed"], "summary": "The provider refused the request for quota or credit."},
  "provider_invalid_json": {"docs": "providers.md", "fix": "Check the response format. Use `finassist audit` and reconcile any unresolved charge before retrying.", "see": ["provider_transport_failed"], "summary": "The provider returned HTTP 200 without usable JSON."},
  "call_limits_below_packet_limit": {"docs": "providers.md", "fix": "Raise each limit listed under needed to at least the value shown, or lower the packet limit.", "see": ["provider_timeout", "provider_deadline_exceeded"], "summary": "`timeout_seconds` or `max_output_tokens` is below what one request at the packet limit needs."},
