@@ -180,7 +180,8 @@ is tested by doctor. Provider failures use this stable mapping:
 | HTTP 403 | provider_http_forbidden |
 | HTTP 404 | provider_http_not_found |
 | HTTP 408 or client timeout | provider_timeout |
-| HTTP 429 | provider_http_rate_limited |
+| Documented quota or credit refusal | provider_quota_refused |
+| Other HTTP 429 | provider_http_rate_limited |
 | HTTP 5xx | provider_http_server_error |
 | Other non-200 HTTP status | provider_http_error |
 | Connection or protocol failure | provider_connection_failed |
@@ -195,6 +196,24 @@ in reason_details: [{code, http_status}], with the code also in reasons. Respons
 bodies/headers and transport exception text never appear. Redirects are not followed,
 no retries occur, and unknown billable reservations remain held until actual cost
 is reconciled.
+
+### Refused requests
+
+Only a standalone error envelope at the default endpoint can trigger the quota rule.
+All examples are synthetic and untested against live providers. A refusal never
+causes a retry or a change of key.
+
+- [Google troubleshooting](https://ai.google.dev/gemini-api/docs/troubleshooting)
+  identifies HTTP 429 with `RESOURCE_EXHAUSTED`. For that combination only,
+  settle zero under the [Gemini billing rule for HTTP errors](https://ai.google.dev/gemini-api/docs/billing#am-i-charged-for-failed-requests).
+- [OpenAI error codes](https://platform.openai.com/docs/guides/error-codes)
+  distinguish HTTP 429 credit, spending and usage limits from rate limits.
+  An explicit limit code or `insufficient_quota` identifies the refusal but
+  does not establish a zero charge here. The reservation remains open.
+- [Anthropic errors](https://platform.claude.com/docs/en/api/errors) can indicate
+  payment problems or multiple kinds of limits. No automatic settlement applies.
+  Likewise a bare 403, compatible endpoints, custom hosts, connection loss and
+  server failures leave the reservation open.
 
 ### Commands that use a selected key
 

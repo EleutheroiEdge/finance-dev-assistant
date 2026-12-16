@@ -13,7 +13,7 @@ from urllib.parse import quote
 
 import httpx
 
-from .config import Config
+from .config import DEFAULT_ENDPOINTS, Config
 from .errors import AssistantError, network_not_approved
 from .liveness import SILENT, keepalive_options, lost_connection, trace
 from .security import canonical, digest
@@ -319,8 +319,23 @@ def parse_response(provider: str, data: dict) -> ModelResult:
     return ModelResult(text, usage.input_tokens, usage.output_tokens, usage.thinking_tokens)
 
 
-def _http_error(response: httpx.Response, provider: str, deadline: float) -> AssistantError:
+class QuotaRefusal(AssistantError):
+    """A documented provider refusal, distinct from a generic rate limit."""
+
+    def __init__(self, details: dict, *, unbilled: bool):
+        super().__init__("provider_quota_refused", details)
+        self.unbilled = unbilled
+
+
+_OPENAI_QUOTA = frozenset({
+    "credit_balance_exhausted", "organization_spend_limit_exceeded", "project_spend_limit_exceeded",
+    "api_key_spend_limit_exceeded", "organization_usage_limit_exceeded", "insufficient_quota",
+})
+
+
+def _http_error(response: httpx.Response, config: Config, deadline: float) -> AssistantError:
     """Retain the status even when the bounded error envelope cannot be read."""
+    provider = config.provider
     status = response.status_code
     key = status if status in HTTP_ERROR_CODES else 5 if 500 <= status <= 599 else 0
     details = {"http_status": status}
@@ -338,6 +353,13 @@ def _http_error(response: httpx.Response, provider: str, deadline: float) -> Ass
                 token = error.get(field)
                 if isinstance(token, str) and re.fullmatch(r"[a-zA-Z][a-zA-Z0-9_]{0,63}", token):
                     details["provider_status"] = token
+                    if (status == 429 and config.resolved_endpoint == DEFAULT_ENDPOINTS.get(provider)
+                            and set(data) == {"error"}):
+                        if (provider == "google" and token == "RESOURCE_EXHAUSTED"
+                                and error.get("code", 429) == 429):
+                            return QuotaRefusal(details, unbilled=True)
+                        if provider == "openai" and token in _OPENAI_QUOTA:
+                            return QuotaRefusal(details, unbilled=False)
     except (ValueError, httpx.HTTPError):
         pass
     return AssistantError(HTTP_ERROR_CODES[key], details)
@@ -379,7 +401,7 @@ def invoke(
             with client.stream("POST", url, headers=headers, content=body,
                                extensions={"trace": trace(progress)}) as response:
                 if response.status_code != 200:
-                    raise _http_error(response, config.provider, started + config.timeout_seconds)
+                    raise _http_error(response, config, started + config.timeout_seconds)
                 progress.phase("receiving")
                 chunks, length = [], 0
                 for block in response.iter_bytes():

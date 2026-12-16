@@ -21,7 +21,7 @@ from .hidden_text import Waiting, render_controls
 from .knowledge_review import knowledge_instructions, knowledge_trace
 from .ledger import Ledger
 from .liveness import watch
-from .providers import Usage, invoke, reply_json, request_identity, request_shape
+from .providers import QuotaRefusal, Usage, invoke, reply_json, request_identity, request_shape
 from .scope import WITHHELD_REASON, triage, verify_packet, review_omissions
 from .security import canonical, check_context_document, check_credentials, check_output_document, digest
 
@@ -281,9 +281,15 @@ def call_model(
         # The status file and the progress events cover the call and its settlement; billing stays unknown in
         # them unless the reservation settles.
         with watch(ledger_path.parent, config, audit=ledger.append, reservation=reservation) as progress:
-            result = invoke(config, system, packet, schema, network_approved=True, transport=transport,
-                            approved_request_hash=policy_approval.request_sha256 if policy_approval else None,
-                            progress=progress, on_usage=account)
+            try:
+                result = invoke(config, system, packet, schema, network_approved=True, transport=transport,
+                                approved_request_hash=policy_approval.request_sha256 if policy_approval else None,
+                                progress=progress, on_usage=account)
+            except QuotaRefusal as exc:
+                if exc.unbilled:
+                    ledger.settle(reservation, Decimal(0))
+                    progress.billing = "settled"
+                raise
             if out_of_bounds:
                 raise AssistantError("provider_usage_exceeds_limit")
         return result, reservation

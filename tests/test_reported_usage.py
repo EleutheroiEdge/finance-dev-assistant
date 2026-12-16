@@ -406,3 +406,34 @@ def test_the_hint_sends_to_reconciliation_only_while_the_reservation_is_open(cod
     fix = hints()[code]["fix"]
     assert "`finassist audit`" in fix and "`unresolved`" in fix and "`finassist reconcile-budget`" in fix
     assert "reported no usage" not in fix
+
+
+@pytest.mark.parametrize("provider,status,error,expected,free", [
+    ("google", 429, {"status": "RESOURCE_EXHAUSTED"}, "provider_quota_refused", True),
+    ("google", 403, {"status": "RESOURCE_EXHAUSTED"}, "provider_http_forbidden", False),
+    ("google", 503, {"status": "UNAVAILABLE"}, "provider_http_server_error", False),
+    ("openai", 429, {"code": "insufficient_quota"}, "provider_quota_refused", False),
+    ("openai", 429, {"code": "credit_balance_exhausted"}, "provider_quota_refused", False),
+    ("openai", 429, {"code": "rate_limit_exceeded"}, "provider_http_rate_limited", False),
+    ("anthropic", 402, {"type": "billing_error"}, "provider_http_error", False),
+    ("compatible", 429, {"code": "insufficient_quota"}, "provider_http_rate_limited", False),
+])
+def test_refusal_billing(repository, tmp_path, monkeypatch, provider, status, error, expected, free):
+    config = review_config(provider)
+    if config.key_name:
+        monkeypatch.setenv(config.key_name, "fictional")
+    packet = build_packet(*repository, Config())
+    sent = []
+
+    def refuse(request):
+        sent.append(request)
+        return httpx.Response(status, json={"error": error})
+
+    with pytest.raises(AssistantError, match=expected):
+        review_packet(packet, config, tmp_path / "audit.db", network_approved=True,
+                      approved_packet_hash=packet["packet_hash"], transport=httpx.MockTransport(refuse))
+    open_rows, costs, finished = ledger_state(tmp_path)
+    assert len(sent) == 1 and finished["code"] == expected
+    assert costs == ([Decimal(0)] if free else [])
+    assert len(open_rows) == (0 if free else 1)
+    assert finished["billing"] == ("settled" if free else "unknown")
