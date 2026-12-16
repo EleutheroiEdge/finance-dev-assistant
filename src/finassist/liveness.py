@@ -200,7 +200,7 @@ class Monitor:
         self.thread.start()
         return self
 
-    def finish(self, state: str, code: str | None) -> None:
+    def finish(self, state: str, code: str | None, details: dict | None = None) -> None:
         self.stopped.set()
         if self.thread is not None and self.thread is not threading.current_thread():
             self.thread.join()
@@ -212,6 +212,10 @@ class Monitor:
                      "bytes_received": self.status["bytes_received"], "billing": self.billing}
             if code is not None:
                 event["code"] = code
+            if details:
+                for field in ("http_status", "provider_status"):
+                    if field in details:
+                        event[field] = details[field]
             self._audit(event)
 
     # Internals; the caller holds the lock.
@@ -305,7 +309,7 @@ def watch(state_dir: Path | None, config, *, audit=None, reservation: str | None
         monitor.finish("interrupted", "interrupted")
         raise
     except AssistantError as exc:
-        monitor.finish("stalled" if exc.code == "provider_stalled" else "failed", exc.code)
+        monitor.finish("stalled" if exc.code == "provider_stalled" else "failed", exc.code, exc.public_details)
         raise
     except BaseException:
         monitor.finish("failed", "operation_failed")

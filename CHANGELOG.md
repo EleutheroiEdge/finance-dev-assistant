@@ -2,6 +2,13 @@
 
 All notable changes to finledgerpoli are documented here, following [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## 0.15.0 - Unreleased
+
+### Upgrading
+
+- Handle `provider_invalid_json` separately from transport failures. HTTP errors
+  can include a bounded provider status identifier.
+
 ## 0.14.0 - Unreleased
 
 ### Upgrading

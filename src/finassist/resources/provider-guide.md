@@ -185,9 +185,12 @@ is tested by doctor. Provider failures use this stable mapping:
 | Other non-200 HTTP status | provider_http_error |
 | Connection or protocol failure | provider_connection_failed |
 | Keep-alive probes unanswered for about `stall_seconds` | provider_stalled |
-| Malformed response data or other HTTP transport error | provider_transport_failed |
+| HTTP 200 without usable JSON | provider_invalid_json |
+| Other HTTP transport error | provider_transport_failed |
 
-HTTP failures include http_status. Gate v2 reports preserve that safe numeric field
+HTTP failures include http_status. Errors and model_call_finished events also retain
+provider_status when the error supplies a short ASCII identifier (up to 64 letters,
+digits or underscores, starting with a letter). Free-text messages are discarded. Gate v2 reports preserve that safe numeric field
 in reason_details: [{code, http_status}], with the code also in reasons. Response
 bodies/headers and transport exception text never appear. Redirects are not followed,
 no retries occur, and unknown billable reservations remain held until actual cost

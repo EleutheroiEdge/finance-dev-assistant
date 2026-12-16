@@ -319,6 +319,30 @@ def parse_response(provider: str, data: dict) -> ModelResult:
     return ModelResult(text, usage.input_tokens, usage.output_tokens, usage.thinking_tokens)
 
 
+def _http_error(response: httpx.Response, provider: str, deadline: float) -> AssistantError:
+    """Retain the status even when the bounded error envelope cannot be read."""
+    status = response.status_code
+    key = status if status in HTTP_ERROR_CODES else 5 if 500 <= status <= 599 else 0
+    details = {"http_status": status}
+    try:
+        body = bytearray()
+        for block in response.iter_bytes():
+            if len(body) + len(block) > 65536 or time.monotonic() > deadline:
+                break
+            body.extend(block)
+        else:
+            data = reply_json(bytes(body))
+            error = data.get("error") if isinstance(data, dict) else None
+            if isinstance(error, dict):
+                field = {"google": "status", "anthropic": "type"}.get(provider, "code")
+                token = error.get(field)
+                if isinstance(token, str) and re.fullmatch(r"[a-zA-Z][a-zA-Z0-9_]{0,63}", token):
+                    details["provider_status"] = token
+    except (ValueError, httpx.HTTPError):
+        pass
+    return AssistantError(HTTP_ERROR_CODES[key], details)
+
+
 def invoke(
     config: Config,
     system: str,
@@ -355,11 +379,7 @@ def invoke(
             with client.stream("POST", url, headers=headers, content=body,
                                extensions={"trace": trace(progress)}) as response:
                 if response.status_code != 200:
-                    # Never print a provider response body: it may echo credentials or input.
-                    details = {"http_status": response.status_code}
-                    status = response.status_code
-                    key = status if status in HTTP_ERROR_CODES else 5 if 500 <= status <= 599 else 0
-                    raise AssistantError(HTTP_ERROR_CODES[key], details)
+                    raise _http_error(response, config.provider, started + config.timeout_seconds)
                 progress.phase("receiving")
                 chunks, length = [], 0
                 for block in response.iter_bytes():
@@ -371,7 +391,10 @@ def invoke(
                     chunks.append(block)
                     progress.received(len(block))
         progress.phase("validating")
-        data = reply_json(b"".join(chunks))
+        try:
+            data = reply_json(b"".join(chunks))
+        except ValueError:
+            raise AssistantError("provider_invalid_json", {"http_status": 200}) from None
     except httpx.TimeoutException as exc:
         # The system timing out an established connection (keep-alive probes unanswered) arrives here too: since
         # Python 3.10 an OSError with ETIMEDOUT is a TimeoutError, and httpcore maps that to ReadTimeout or

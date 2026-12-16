@@ -241,3 +241,22 @@ def test_truncated_outputs_are_never_reviews(provider, data):
 def test_malformed_provider_envelopes_fail_with_a_fixed_error(provider, data):
     with pytest.raises(AssistantError, match="invalid_provider_response"):
         parse_response(provider, data)
+
+
+@pytest.mark.parametrize("status", ["INVALID_ARGUMENT", "invalid_request_error", "bad message", "a" * 65, [], None])
+def test_only_short_status_tokens_survive(repository, tmp_path, monkeypatch, status):
+    monkeypatch.setenv("OPENAI_API_KEY", "fictional")
+    repo, base, head = repository
+    packet = build_packet(repo, base, head, Config())
+    error = {"error": {"code": status, "message": "private body"}}
+    transport = httpx.MockTransport(lambda _: httpx.Response(400, json=error))
+    with pytest.raises(AssistantError, match="provider_http_error") as caught:
+        review_packet(packet, model_config(), tmp_path / "audit.db", network_approved=True,
+                      approved_packet_hash=packet["packet_hash"], transport=transport)
+    with Ledger(tmp_path / "audit.db") as ledger:
+        events = [row["payload"] for row in ledger.events()]
+    finished, = (e for e in events if e["event"] == "model_call_finished")
+    for record in (caught.value.public_details, finished):
+        assert record["http_status"] == 400
+        assert record.get("provider_status") == (status if status in ("INVALID_ARGUMENT", "invalid_request_error") else None)
+        assert "private body" not in str(record)

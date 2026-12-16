@@ -382,11 +382,11 @@ def test_a_failed_settlement_keeps_its_own_error_and_its_reservation(repository,
     assert finished["billing"] == "unknown" and finished["code"] == "operation_failed"
 
 
-def test_a_body_that_is_not_json_is_still_a_transport_failure(repository, tmp_path, monkeypatch):
-    with pytest.raises(AssistantError, match="provider_transport_failed"):
+def test_a_body_that_is_not_json_has_a_distinct_code(repository, tmp_path, monkeypatch):
+    with pytest.raises(AssistantError, match="provider_invalid_json"):
         call(repository, tmp_path, monkeypatch, lambda _packet: {"content": b'{"usage": {"input_tokens": 1'})
     open_rows, costs, finished = ledger_state(tmp_path)
-    assert len(open_rows) == 1 and costs == [] and finished["code"] == "provider_transport_failed"
+    assert len(open_rows) == 1 and costs == [] and finished["code"] == "provider_invalid_json"
 
 
 # A reply that kept one count: the gate report shows the count it had, as before, and the spend stays held.
