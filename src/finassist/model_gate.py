@@ -532,7 +532,7 @@ def _evaluate_model_gate(repo: Path, base: str, head: str, policy_loader, state_
             outcome["exit_code"] = EXIT_CODES[report["verdict"]]
     except AssistantError as exc:
         code = exc.code if re.fullmatch(r"[a-z][a-z0-9_]{0,80}", exc.code) else "gate_failed"
-        report["reasons"] = [code]
+        report.update(verdict="BLOCKED", findings=[], reasons=[code])
         if replied:
             report["outcome_phase"] = "reply"
         status = exc.public_details.get("http_status")
@@ -541,7 +541,7 @@ def _evaluate_model_gate(repo: Path, base: str, head: str, policy_loader, state_
     except Exception:
         # A malformed input, provider transport, audit or output failure never
         # returns success or exposes exception strings/paths/source/credentials.
-        report["reasons"] = ["gate_input_or_audit_unavailable"]
+        report.update(verdict="BLOCKED", findings=[], reasons=["gate_input_or_audit_unavailable"])
     finally:
         occurrences.close()
     if ledger_path is not None and ledger_path.exists():

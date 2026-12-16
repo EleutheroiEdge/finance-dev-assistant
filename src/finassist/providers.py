@@ -336,7 +336,7 @@ _OPENAI_QUOTA = frozenset({
 })
 
 
-def _http_error(response: httpx.Response, config: Config, deadline: float) -> AssistantError:
+def _http_error(response: httpx.Response, config: Config, headers: dict, deadline: float) -> AssistantError:
     """Retain the status even when the bounded error envelope cannot be read."""
     provider = config.provider
     status = response.status_code
@@ -354,7 +354,10 @@ def _http_error(response: httpx.Response, config: Config, deadline: float) -> As
             if isinstance(error, dict):
                 field = {"google": "status", "anthropic": "type"}.get(provider, "code")
                 status_name = error.get(field)
-                if isinstance(status_name, str) and re.fullmatch(r"[a-zA-Z][a-zA-Z0-9_]{0,63}", status_name):
+                credentials = [value.removeprefix("Bearer ") for name, value in headers.items()
+                               if name.lower() not in {"content-type", "anthropic-version"}]
+                if (isinstance(status_name, str) and re.fullmatch(r"[a-zA-Z][a-zA-Z0-9_]{0,63}", status_name)
+                        and not any(value and value in status_name for value in credentials)):
                     details["provider_status"] = status_name
                     if (status == 429 and config.resolved_endpoint == DEFAULT_ENDPOINTS.get(provider)
                             and set(data) == {"error"}):
@@ -404,7 +407,7 @@ def invoke(
             with client.stream("POST", url, headers=headers, content=body,
                                extensions={"trace": trace(progress)}) as response:
                 if response.status_code != 200:
-                    raise _http_error(response, config, started + config.timeout_seconds)
+                    raise _http_error(response, config, headers, started + config.timeout_seconds)
                 progress.phase("receiving")
                 chunks, length = [], 0
                 for block in response.iter_bytes():

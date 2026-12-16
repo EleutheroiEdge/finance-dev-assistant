@@ -267,3 +267,22 @@ def test_failure_report_schema_and_injection_rejection(gate_case):
     report["report_hash"] = digest(canonical({k: v for k, v in report.items() if k != "report_hash"}))
     with pytest.raises(AssistantError, match="gate_report_invalid"):
         validate_model_report(report)
+
+
+@pytest.mark.parametrize("blocking", [True, False])
+def test_failed_gate_completion_blocks_even_after_verdict(gate_case, monkeypatch, blocking):
+    if blocking:
+        change_policy(gate_case, blocking_severities=["high"])
+    original = Ledger.append
+
+    def fail_completion(self, event):
+        if event["event"] == "command_completed":
+            raise OSError("synthetic write failure")
+        return original(self, event)
+
+    monkeypatch.setattr(Ledger, "append", fail_completion)
+    report, _ = run(gate_case)
+    assert report["verdict"] == "BLOCKED" and not report["findings"]
+    assert report["outcome_class"] == "incomplete"
+    assert report["reasons"] == ["operation_finished_audit_completion_failed"]
+    assert report["spend"]["actual_usd"] == "0.0003"

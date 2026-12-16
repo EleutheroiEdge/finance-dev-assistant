@@ -259,3 +259,19 @@ def test_a_timeout_names_the_limit_that_was_in_force(packet, tmp_path):
         review(packet, tmp_path / "audit.sqlite", httpx.MockTransport(fail), timeout_seconds=777)
     finished, = (e for e in events(tmp_path / "audit.sqlite") if e["event"] == "model_call_finished")
     assert raised.value.public_details == {"reservation": finished["reservation"], "timeout_seconds": 777}
+
+
+def test_status_cannot_echo_key(packet, tmp_path, monkeypatch, capsys):
+    key = "SyntheticAlphanumericExample"
+    monkeypatch.setenv("OPENAI_API_KEY", key)
+    answer = {"error": {"code": "prefix" + key, "message": key}}
+    transport = httpx.MockTransport(lambda _: httpx.Response(400, json=answer))
+    with pytest.raises(AssistantError) as raised:
+        review(packet, tmp_path / "audit.sqlite", transport)
+    assert "provider_status" not in raised.value.public_details
+    assert key not in json.dumps(events(tmp_path / "audit.sqlite"))
+    monkeypatch.setattr(httpx, "HTTPTransport", lambda **_: httpx.MockTransport(lambda _: httpx.Response(400, json=answer)))
+    arguments = _cli_review(packet, tmp_path, capsys)
+    assert main(arguments) == 2
+    err = capsys.readouterr().err
+    assert "provider_http_error" in err and key not in err
