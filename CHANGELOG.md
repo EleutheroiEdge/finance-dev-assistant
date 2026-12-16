@@ -2,7 +2,7 @@
 
 All notable changes to finledgerpoli are documented here, following [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
-## 0.14.0 - 2026-12-15
+## 0.14.0 - 2026-12-17
 
 ### Upgrading
 
@@ -45,7 +45,8 @@ All notable changes to finledgerpoli are documented here, following [Keep a Chan
   line. The call writes `run-status.json` in the state folder and the audit events
   `model_call_progress` and `model_call_finished`. A connection that stops answering TCP keep-alive
   probes fails after `stall_seconds` (120 by default) with `provider_stalled`; `"stall_seconds": 0`
-  turns the probes off. A slow model that keeps the connection alive is never stopped.
+  turns the probes off. The probes never stop a slow model; `timeout_seconds` (60 by default) still
+  bounds the whole call, so raise it for a model that thinks for longer.
 - **Two refusals carry new codes.** A configuration file in an encoding other than UTF-8 is refused
   with `config_not_utf8`, not `invalid_config`, and one with a UTF-8 byte-order mark now loads. A
   checkout owned by another user that your Git configuration does not trust is refused with
@@ -117,10 +118,10 @@ All notable changes to finledgerpoli are documented here, following [Keep a Chan
   on stderr is rewritten in place on a terminal; elsewhere a plain "still working" line appears every
   `progress_interval_seconds` (30 by default). Standard output is unchanged, and the new root option
   `--quiet` hides the line. `finassist status` prints the current or last call as JSON or, with
-  `--format text`, as a short summary, and the dashboard has a Run activity page. A slow or silent
-  model is never stopped for being slow: the new `stall_seconds` (120 by default, 0 for off) turns on
-  TCP keep-alive probes, and only a connection that stops answering them fails, with the new code
-  `provider_stalled`. Ctrl-C is recorded as `interrupted` with billing unknown. Both new settings
+  `--format text`, as a short summary, and the dashboard has a Run activity page. The
+  new `stall_seconds` (120 by default, 0 for off) turns on TCP keep-alive probes, and a connection
+  that stops answering them fails with the new code `provider_stalled`. The probes never stop a slow
+  or silent model; `timeout_seconds` still bounds the whole call. Ctrl-C is recorded as `interrupted` with billing unknown. Both new settings
   leave the configuration hash unchanged at their defaults.
 
 - **A test that holds a control character on purpose can be reviewed.** A test that checks that a

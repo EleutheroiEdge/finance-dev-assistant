@@ -332,7 +332,7 @@ def invoke(
     on_usage=None,
 ) -> ModelResult:
     """Send one approved request and read its reply. `progress` (a liveness.Monitor) hears each phase and every
-    block received; nothing here stops a call for being slow or silent. `on_usage` hears the usage the reply
+    block received; only `timeout_seconds` stops a slow or silent call. `on_usage` hears the usage the reply
     reports as soon as it is read, before the answer is judged, so a refused answer's charge can still settle."""
     progress = SILENT if progress is None else progress
     config.validate()
