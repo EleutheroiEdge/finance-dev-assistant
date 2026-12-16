@@ -389,7 +389,11 @@ def review_packet(
         token_guard=token_guard,
         repo=repo,
     )
-    data = checked_reply(result.text, packet, config, token_guard, extra_patterns=config.extra_sensitive_patterns)
+    try:
+        data = checked_reply(result.text, packet, config, token_guard, extra_patterns=config.extra_sensitive_patterns)
+    except AssistantError as exc:
+        exc.public_details["reservation"] = reservation
+        raise
     report = {
         "schema_version": REVIEW_REPORT_VERSION,
         "status": PARTIAL_STATUS

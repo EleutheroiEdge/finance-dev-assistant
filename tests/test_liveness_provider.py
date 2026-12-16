@@ -140,7 +140,8 @@ def test_the_total_limit_still_applies_and_keeps_its_own_code(packet, tmp_path, 
     transport = httpx.MockTransport(lambda _: httpx.Response(200, stream=Slow(body, clock, gap=300)))
     with pytest.raises(AssistantError, match="provider_deadline_exceeded") as raised:
         review(packet, tmp_path / "audit.sqlite", transport, timeout_seconds=600)
-    assert raised.value.public_details == {"timeout_seconds": 600}  # the limit that was in force
+    finished, = (e for e in events(tmp_path / "audit.sqlite") if e["event"] == "model_call_finished")
+    assert raised.value.public_details == {"reservation": finished["reservation"], "timeout_seconds": 600}  # the limit that was in force
 
 
 @pytest.mark.parametrize("direction", ["recv", "send"])
@@ -149,7 +150,9 @@ def test_a_connection_the_system_timed_out_is_stalled_with_billing_unknown(packe
     backend = network(timed_out_by_the_system(), direction)
     with pytest.raises(AssistantError) as raised:
         review(packet, tmp_path / "audit.sqlite", None, stall_seconds=stall)
-    assert raised.value.code == "provider_stalled" and raised.value.public_details == {"stall_seconds": stall}
+    assert raised.value.code == "provider_stalled"
+    finished, = (e for e in events(tmp_path / "audit.sqlite") if e["event"] == "model_call_finished")
+    assert raised.value.public_details == {"reservation": finished["reservation"], "stall_seconds": stall}
     assert backend.options == [liveness.keepalive_options(stall)]  # the probes were on this connection
     written = json.loads((tmp_path / liveness.STATUS_FILE).read_text(encoding="utf-8"))
     assert (written["state"], written["code"], written["billing"]) == ("stalled", "provider_stalled", "unknown")
@@ -254,4 +257,5 @@ def test_a_timeout_names_the_limit_that_was_in_force(packet, tmp_path):
         raise httpx.ReadTimeout("synthetic")
     with pytest.raises(AssistantError, match="provider_timeout") as raised:
         review(packet, tmp_path / "audit.sqlite", httpx.MockTransport(fail), timeout_seconds=777)
-    assert raised.value.public_details == {"timeout_seconds": 777}
+    finished, = (e for e in events(tmp_path / "audit.sqlite") if e["event"] == "model_call_finished")
+    assert raised.value.public_details == {"reservation": finished["reservation"], "timeout_seconds": 777}
