@@ -135,15 +135,18 @@ def read_usage(provider: str, data) -> Usage | None:
     """
     if not isinstance(data, dict):
         return None
-    usage = data if provider == "ollama" else data.get("usageMetadata" if provider == "google" else "usage") or {}
+    usage = data if provider == "ollama" else data.get("usageMetadata" if provider == "google" else "usage")
+    if usage is None:
+        usage = {}
     if not isinstance(usage, dict):
         return None
     if provider == "google":
         # Include thought tokens when supplied; missing usage remains unreconciled.
         thoughts_raw = usage.get("thoughtsTokenCount", 0)
         thoughts = 0 if thoughts_raw == 0 and type(thoughts_raw) is int else _usage(thoughts_raw)
-        if "candidatesTokenCount" in usage:
-            output = _usage(usage["candidatesTokenCount"])
+        candidates = usage.get("candidatesTokenCount")
+        if "candidatesTokenCount" in usage and not (type(candidates) is int and candidates == 0):
+            output = _usage(candidates)
         else:
             # A reply cut off while thinking reports its thoughts and no candidate count: it wrote none.
             # With no thought count either, nothing is known.
@@ -434,7 +437,8 @@ def invoke(
     usage = read_usage(config.provider, data)
     limit = config.max_output_tokens
     exceeded = usage is not None and usage.output_tokens is not None and usage.output_tokens > limit
-    if usage is not None and not exceeded:  # More output than was allowed is not a usage report to settle.
+    if (usage is not None and not exceeded
+            and (usage.input_tokens is not None or usage.output_tokens is not None)):
         progress.usage(usage.input_tokens, usage.output_tokens)
         if on_usage is not None:
             on_usage(usage)

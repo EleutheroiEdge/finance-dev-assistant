@@ -54,7 +54,8 @@ is settled too, and still refused with that code. Attempts whose cost is unknown
 (a failed transport, a reply that is not JSON, or one without usage) remain
 reserved until `reconcile-budget --reservation ID --actual-usd AMOUNT` records
 user-verified cost. Missing, zero or implausibly large usage also remains
-reserved. Self-hosted Ollama with zero configured rates settles at zero; that is
+reserved. Self-hosted Ollama with zero configured rates needs at least one valid
+count to settle at zero on a plain review. Without counts it stays open. That is
 your cost assumption, not a promise that hosting is free.
 
 Where a provider reports thinking tokens on their own (google's

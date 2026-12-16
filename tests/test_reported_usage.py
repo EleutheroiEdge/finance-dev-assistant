@@ -323,7 +323,7 @@ def test_reading_usage_never_raises(provider):
     for body in NOT_OBJECTS:
         assert read_usage(provider, body) is None
     if provider != "ollama":  # Ollama's counts sit in the body itself.
-        for value in ([1], "usage", 7, 1.5, True):
+        for value in ([], "", 0, False, [1], "usage", 7, 1.5, True):
             assert read_usage(provider, {block: value}) is None
         assert read_usage(provider, {block: {}}) == Usage()
     assert read_usage(provider, {}) == Usage()
@@ -439,3 +439,19 @@ def test_refusal_billing(repository, tmp_path, monkeypatch, provider, status, er
     assert costs == ([Decimal(0)] if free else [])
     assert len(open_rows) == (0 if free else 1)
     assert finished["billing"] == ("settled" if free else "unknown")
+
+
+def test_google_explicit_zero_with_thoughts():
+    assert read_usage("google", {"usageMetadata": dict(THOUGHT_ONLY, candidatesTokenCount=0)}) == Usage(100, 4096, 4096)
+    assert read_usage("google", {"usageMetadata": dict(THOUGHT_ONLY, candidatesTokenCount=False)}) == Usage(100)
+
+
+def test_free_local_call_without_counts_stays_open(repository, tmp_path):
+    config = replace(model_config(), provider="ollama", input_usd_per_million=0, output_usd_per_million=0)
+    packet = build_packet(*repository, Config())
+    with pytest.raises(AssistantError, match="provider_incomplete"):
+        review_packet(packet, config, tmp_path / "audit.db", network_approved=True,
+                      approved_packet_hash=packet["packet_hash"],
+                      transport=httpx.MockTransport(lambda _: httpx.Response(200, json={"done": False})))
+    open_rows, costs, finished = ledger_state(tmp_path)
+    assert len(open_rows) == 1 and not costs and finished["billing"] == "unknown"

@@ -6,6 +6,8 @@ All notable changes to finledgerpoli are documented here, following [Keep a Chan
 
 ### Upgrading
 
+- A zero-price reply with no counts now keeps its reservation open. Google
+  candidate counts of zero allow reported thinking tokens to settle.
 - For `usage_settlement_failed`, check the reservation with `finassist audit`.
 - Check `provider_quota_refused` and the reservation before another call.
 - Handle `provider_invalid_json` separately from transport failures. HTTP errors
