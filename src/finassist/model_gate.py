@@ -17,16 +17,15 @@ from .errors import AssistantError
 from .knowledge_review import knowledge_instructions
 from .finding_identity import finding_identifier
 
-from .forbidden_tokens import LIST_RULES, TokenGuard, screen_review_output
-from .hidden_text import Waiting, render_controls
+from .forbidden_tokens import LIST_RULES, TokenGuard
 from .github_context import pull_request_context, verify_origin
 from .ledger import Ledger
 from .model_policy import load_model_policy
 from .occurrence_identity import DeferredAllowance, OccurrenceAllowance, allowance_in_effect
 from .outcome_class import model_outcome_class
 from .placeholder_occurrences import build_allowance
-from .providers import HTTP_ERROR_CODES, reply_json, request_identity, request_shape
-from .review import PolicyRequestApproval, call_model, review_schema, validate_review
+from .providers import HTTP_ERROR_CODES, request_identity, request_shape
+from .review import PolicyRequestApproval, _contains_key, call_model, checked_reply, review_schema
 from .scope import (GENERATED_REASON, WITHHELD_CODES, build_packet, checkout_roots, git, left_out, omission_reason,
                     require_regular, resolve, review_omissions)
 from .generated_files import excludable
@@ -38,17 +37,6 @@ EXIT_CODES = {"PASS": 0, "FAIL": 1, "BLOCKED": 2, "NOT_APPLICABLE": 0}
 NOT_APPLICABLE_MODE = "model-review-not-applicable"
 GENERATED_LISTED = 100  # generated files a report names; any more are counted
 _NOT_APPLICABLE_DOMAIN = "finledgerpoli/model-gate-not-applicable/v1"
-
-
-def _contains_key(value, key: str) -> bool:
-    """Inspect decoded strings, so JSON escaping cannot hide a literal key."""
-    if isinstance(value, str):
-        return key in value
-    if isinstance(value, dict):
-        return any(_contains_key(name, key) or _contains_key(item, key) for name, item in value.items())
-    if isinstance(value, list):
-        return any(_contains_key(item, key) for item in value)
-    return False
 
 
 @dataclass(frozen=True)
@@ -526,23 +514,7 @@ def _evaluate_model_gate(repo: Path, base: str, head: str, policy_loader, state_
         if result.input_tokens is None or result.output_tokens is None:
             raise AssistantError("unreconciled_model_usage")
         key = os.environ.get(config.key_name, "")
-        if key and key in result.text:
-            raise AssistantError("gate_provider_echoed_key")
-        try:
-            data = reply_json(result.text)
-        except ValueError as exc:
-            raise AssistantError("review_json_invalid") from exc
-        if key and _contains_key(data, key):
-            raise AssistantError("gate_provider_echoed_key")
-        if config.control_character_paths:  # A quote of a listed file shows its controls as it was sent them.
-            data = render_controls(data)
-            if key and _contains_key(data, key):  # The escapes it writes can complete the key.
-                raise AssistantError("gate_provider_echoed_key")
-        unseen = Waiting()  # A hidden character in a reply is refused after its other checks.
-        validate_review(data, packet, config=config, waiting=unseen)
-        if token_guard is not None:
-            screen_review_output(data, token_guard.snapshot)
-        unseen.release()
+        data = checked_reply(result.text, packet, config, token_guard, key=key)
         findings = [{"severity": finding["severity"], "file": finding["path"],
                      "line": finding["line"], "claim": finding["claim"],
                      "evidence_status": "source-reference-validated-not-reproduced"}

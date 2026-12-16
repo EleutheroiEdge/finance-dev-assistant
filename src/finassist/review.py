@@ -303,6 +303,40 @@ def call_model(
         return result, reservation
 
 
+def _contains_key(value, key: str) -> bool:
+    """Inspect decoded strings, so JSON escaping cannot hide a literal key."""
+    if isinstance(value, str):
+        return key in value
+    if isinstance(value, dict):
+        return any(_contains_key(name, key) or _contains_key(item, key) for name, item in value.items())
+    if isinstance(value, list):
+        return any(_contains_key(item, key) for item in value)
+    return False
+
+
+def checked_reply(text: str, packet: dict, config: Config, token_guard, *, key: str = "",
+                  extra_patterns: tuple[str, ...] = ()) -> dict:
+    """Apply the common reply checks, preserving each route's extra screens."""
+    if key and key in text:
+        raise AssistantError("gate_provider_echoed_key")
+    try:
+        data = reply_json(text)
+    except ValueError as exc:
+        raise AssistantError("review_json_invalid") from exc
+    if key and _contains_key(data, key):
+        raise AssistantError("gate_provider_echoed_key")
+    if config.control_character_paths:  # A quote of a listed file shows its controls as it was sent them.
+        data = render_controls(data)
+        if key and _contains_key(data, key):  # The escapes it writes can complete the key.
+            raise AssistantError("gate_provider_echoed_key")
+    unseen = Waiting()  # A hidden character in a reply is refused after its other checks.
+    validate_review(data, packet, extra_patterns=extra_patterns, config=config, waiting=unseen)
+    if token_guard is not None:
+        screen_review_output(data, token_guard.snapshot)
+    unseen.release()
+    return data
+
+
 def review_packet(
     packet: dict,
     config: Config,
@@ -354,17 +388,7 @@ def review_packet(
         token_guard=token_guard,
         repo=repo,
     )
-    try:
-        data = reply_json(result.text)
-    except ValueError as exc:
-        raise AssistantError("review_json_invalid") from exc
-    if config.control_character_paths:  # A quote of a listed file shows its controls as it was sent them.
-        data = render_controls(data)
-    unseen = Waiting()  # A hidden character in a reply is refused after its other checks, as one in a request is.
-    validate_review(data, packet, extra_patterns=config.extra_sensitive_patterns, config=config, waiting=unseen)
-    if token_guard is not None:
-        screen_review_output(data, token_guard.snapshot)
-    unseen.release()
+    data = checked_reply(result.text, packet, config, token_guard, extra_patterns=config.extra_sensitive_patterns)
     report = {
         "schema_version": REVIEW_REPORT_VERSION,
         "status": PARTIAL_STATUS
