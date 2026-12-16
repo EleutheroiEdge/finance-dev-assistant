@@ -255,7 +255,7 @@ def test_every_reader_that_runs_the_first_half_of_the_screen_runs_the_second():
     assert callers("release") == {("scope.py", "build_packet"), ("scope.py", "verify_packet"), ("scope.py", "read_sides"),
                                   ("security.py", "check_context_document"), ("related.py", "verify_related"),
                                   ("review.py", "call_model"), ("review.py", "review_packet"),
-                                  ("model_gate.py", "_evaluate_model_gate"), ("proposal.py", "propose"),
+                                  ("review.py", "checked_reply"), ("proposal.py", "propose"),
                                   ("patching.py", "apply_patch_artifact"), ("patching.py", "rollback_patch"),
                                   ("workspace.py", "export_snapshot"), ("workflow.py", "_methodology_bindings"),
                                   ("workflow_packs.py", "resolve_bundle"), ("config.py", "validate"),

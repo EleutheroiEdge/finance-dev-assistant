@@ -504,12 +504,19 @@ def _evaluate_model_gate(repo: Path, base: str, head: str, policy_loader, state_
             reservation = identifier
             report["usage"] = counts(usage)
 
-        with command_audit(ledger_path, "gate", config) as outcome:
+        with ExitStack() as lifecycle:
+            outcome = {}
+
+            def begin_command():
+                nonlocal outcome
+                outcome = lifecycle.enter_context(command_audit(ledger_path, "gate", config))
+
+
             result, reservation = call_model(
                 packet, config, ledger_path, schema, system, network_approved=True,
                 approved_packet_hash=packet["packet_hash"],
                 policy_approval=PolicyRequestApproval(policy.sha256, request_hash), transport=transport,
-                token_guard=token_guard, repo=repo, on_usage=reported,
+                token_guard=token_guard, repo=repo, on_usage=reported, on_ready=begin_command,
             )
             replied = True  # from here on, a stop is about the reply, not the change
             report["usage"] = counts(result)  # also the one count of a reply that gave only one

@@ -134,6 +134,7 @@ def call_model(
     token_guard=None,
     repo: Path | None = None,
     on_usage=None,
+    on_ready=None,
 ):
     """Reserve, send and settle one model call. `on_usage(reservation, usage)` hears the usage that settled the
     reservation as soon as it settles, also when the answer is refused afterwards."""
@@ -210,6 +211,8 @@ def call_model(
     )
     if token_guard is not None:
         token_guard.recheck(packet, system)
+    if on_ready is not None:
+        on_ready()  # Only now may a gate create its command record and state directory.
     with Ledger(ledger_path) as ledger:
         ledger.verify()
         if token_guard is not None:
