@@ -15,6 +15,7 @@ import jsonschema
 from .ci_policy import read_document, revision
 from .errors import AssistantError
 from .knowledge_review import knowledge_instructions
+from .auditing import command_audit
 from .finding_identity import finding_identifier
 
 from .forbidden_tokens import LIST_RULES, TokenGuard
@@ -503,30 +504,32 @@ def _evaluate_model_gate(repo: Path, base: str, head: str, policy_loader, state_
             reservation = identifier
             report["usage"] = counts(usage)
 
-        result, reservation = call_model(
-            packet, config, ledger_path, schema, system, network_approved=True,
-            approved_packet_hash=packet["packet_hash"],
-            policy_approval=PolicyRequestApproval(policy.sha256, request_hash), transport=transport,
-            token_guard=token_guard, repo=repo, on_usage=reported,
-        )
-        replied = True  # from here on, a stop is about the reply, not the change
-        report["usage"] = counts(result)  # also the one count of a reply that gave only one
-        if result.input_tokens is None or result.output_tokens is None:
-            raise AssistantError("unreconciled_model_usage")
-        key = os.environ.get(config.key_name, "")
-        data = checked_reply(result.text, packet, config, token_guard, key=key)
-        findings = [{"severity": finding["severity"], "file": finding["path"],
-                     "line": finding["line"], "claim": finding["claim"],
-                     "evidence_status": "source-reference-validated-not-reproduced"}
-                    for finding in data["findings"]]
-        # Put into the report only when every finding has its identifier: a refusal on the way
-        # leaves a report that says BLOCKED and why, and never one that fails its own schema.
-        report["findings"] = [{**finding, "id": finding_identifier(request_hash, index, finding)}
-                              for index, finding in enumerate(findings)]
-        report["verdict"] = "FAIL" if any(f["severity"] in rules["blocking_severities"]
-                                          for f in data["findings"]) else "PASS"
-        if report["verdict"] == "FAIL":
-            report["reasons"] = ["gate_blocking_findings"]
+        with command_audit(ledger_path, "gate", config) as outcome:
+            result, reservation = call_model(
+                packet, config, ledger_path, schema, system, network_approved=True,
+                approved_packet_hash=packet["packet_hash"],
+                policy_approval=PolicyRequestApproval(policy.sha256, request_hash), transport=transport,
+                token_guard=token_guard, repo=repo, on_usage=reported,
+            )
+            replied = True  # from here on, a stop is about the reply, not the change
+            report["usage"] = counts(result)  # also the one count of a reply that gave only one
+            if result.input_tokens is None or result.output_tokens is None:
+                raise AssistantError("unreconciled_model_usage")
+            key = os.environ.get(config.key_name, "")
+            data = checked_reply(result.text, packet, config, token_guard, key=key)
+            findings = [{"severity": finding["severity"], "file": finding["path"],
+                         "line": finding["line"], "claim": finding["claim"],
+                         "evidence_status": "source-reference-validated-not-reproduced"}
+                        for finding in data["findings"]]
+            # Put into the report only when every finding has its identifier: a refusal on the way
+            # leaves a report that says BLOCKED and why, and never one that fails its own schema.
+            report["findings"] = [{**finding, "id": finding_identifier(request_hash, index, finding)}
+                                  for index, finding in enumerate(findings)]
+            report["verdict"] = "FAIL" if any(f["severity"] in rules["blocking_severities"]
+                                              for f in data["findings"]) else "PASS"
+            if report["verdict"] == "FAIL":
+                report["reasons"] = ["gate_blocking_findings"]
+            outcome["exit_code"] = EXIT_CODES[report["verdict"]]
     except AssistantError as exc:
         code = exc.code if re.fullmatch(r"[a-z][a-z0-9_]{0,80}", exc.code) else "gate_failed"
         report["reasons"] = [code]

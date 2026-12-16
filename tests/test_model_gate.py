@@ -69,6 +69,10 @@ def test_advisory_pass_has_structured_evidence_usage_and_policy_approval(gate_ca
     assert "return opening" not in canonical(report).decode()
     with Ledger(gate_case["state"] / "audit.sqlite") as ledger:
         approval = next(e["payload"] for e in ledger.events() if e["payload"]["event"] == "request_approved")
+        events = [row["payload"] for row in ledger.events()]
+        assert events[0]["event"] == "command_started" and events[0]["command"] == "gate"
+        assert events[-1]["event"] == "command_completed" and events[-1]["exit_code"] == 0
+        assert {event["run_id"] for event in events} == {events[0]["run_id"]}
         assert approval["request_sha256"] == report["request_sha256"]
         assert approval["policy_sha256"] == report["policy_sha256"] == gate_case["pin"]
 

@@ -353,15 +353,15 @@ def _http_error(response: httpx.Response, config: Config, deadline: float) -> As
             error = data.get("error") if isinstance(data, dict) else None
             if isinstance(error, dict):
                 field = {"google": "status", "anthropic": "type"}.get(provider, "code")
-                token = error.get(field)
-                if isinstance(token, str) and re.fullmatch(r"[a-zA-Z][a-zA-Z0-9_]{0,63}", token):
-                    details["provider_status"] = token
+                status_name = error.get(field)
+                if isinstance(status_name, str) and re.fullmatch(r"[a-zA-Z][a-zA-Z0-9_]{0,63}", status_name):
+                    details["provider_status"] = status_name
                     if (status == 429 and config.resolved_endpoint == DEFAULT_ENDPOINTS.get(provider)
                             and set(data) == {"error"}):
-                        if (provider == "google" and token == "RESOURCE_EXHAUSTED"
+                        if (provider == "google" and status_name == "RESOURCE_EXHAUSTED"
                                 and error.get("code", 429) == 429):
                             return QuotaRefusal(details, unbilled=True)
-                        if provider == "openai" and token in _OPENAI_QUOTA:
+                        if provider == "openai" and status_name in _OPENAI_QUOTA:
                             return QuotaRefusal(details, unbilled=False)
     except (ValueError, httpx.HTTPError):
         pass

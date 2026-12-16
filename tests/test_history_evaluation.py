@@ -72,6 +72,7 @@ def test_repeated_trials_share_exact_policy_requests_and_one_ledger(gate_case):
     assert all(run["status"] == "complete" for run in runs)
     assert all(run["elapsed_seconds"] >= 0 for run in runs)
     assert runs[0]["request_sha256"] == runs[1]["request_sha256"]
+    assert runs[0]["findings"][0]["id"] != runs[1]["findings"][0]["id"]
     assert all(run["policy_sha256"] == gate_case["pin"] for run in runs)
     for run in runs:
         assert "report" not in run

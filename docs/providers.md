@@ -74,6 +74,13 @@ mocked protocol contract tests. Use a synthetic, reviewed outgoing request for y
 
 Cached and reasoning token prices may differ from configured rates; reconcile with actual billing. No automatic fallback is selected. See the [threat model](threat-model.md).
 
+A gate that reaches the model call records a command lifecycle under `gate`.
+The `review_requested` event includes `body_sha256` for the exact serialized
+request body. Older records may omit this field. The policy request digest
+also binds the destination and header names and is a separate identity.
+For history scoring use finding IDs from the evaluation, which now bind
+the case and trial as well as the finding in the original gate report.
+
 ## Progress and stalled connections
 
 Every request this package sends is non-streaming: the provider returns nothing until

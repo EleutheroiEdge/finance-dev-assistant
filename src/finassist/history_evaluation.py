@@ -126,9 +126,12 @@ def evaluate_history(suite: dict, suite_directory: Path, config: Config, state_d
             run["reason"] = report["reasons"]
             if report["verdict"] in {"PASS", "FAIL"}:
                 run["status"] = "complete"
-                run["findings"] = [{"id": finding["id"],
-                                    "path": finding["file"], "severity": finding["severity"]}
-                                   for finding in report["findings"]]
+                # Gate identities bind a request. Evaluation identities also bind the case and trial.
+                run["findings"] = [
+                    {"id": "f-" + digest(canonical([case["id"], run["trial"], finding["id"]])),
+                     "path": finding["file"], "severity": finding["severity"]}
+                    for finding in report["findings"]
+                ]
             write_private(journal, canonical(_signed(result)) + b"\n", replace=True)
             if run["status"] == "blocked":
                 return _signed(result)

@@ -234,6 +234,7 @@ def call_model(
         ledger.append(
             {
                 "event": "review_requested",
+                "body_sha256": digest(request_body),
                 "reservation": reservation,
                 "packet_hash": packet["packet_hash"],
                 "provider": config.provider,
@@ -291,7 +292,7 @@ def call_model(
         with watch(ledger_path.parent, config, audit=ledger.append, reservation=reservation) as progress:
             try:
                 result = invoke(config, system, packet, schema, network_approved=True, transport=transport,
-                                approved_request_hash=policy_approval.request_sha256 if policy_approval else None,
+                                approved_request_hash=request_hash,
                                 progress=progress, on_usage=account)
             except QuotaRefusal as exc:
                 if exc.unbilled:
