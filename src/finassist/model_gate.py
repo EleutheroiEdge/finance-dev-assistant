@@ -533,6 +533,8 @@ def _evaluate_model_gate(repo: Path, base: str, head: str, policy_loader, state_
     except AssistantError as exc:
         code = exc.code if re.fullmatch(r"[a-z][a-z0-9_]{0,80}", exc.code) else "gate_failed"
         report.update(verdict="BLOCKED", findings=[], reasons=[code])
+        if not reservation:
+            reservation = exc.public_details.get("reservation")
         if replied:
             report["outcome_phase"] = "reply"
         status = exc.public_details.get("http_status")

@@ -11,7 +11,9 @@ All notable changes to finledgerpoli are documented here, following [Keep a Chan
 - Use evaluation finding IDs when labeling trials. Request records now carry
   the body digest and model gate calls record their command lifecycle.
 - For `usage_settlement_failed`, check the reservation with `finassist audit`.
-- Check `provider_quota_refused` and the reservation before another call.
+- Google 402 reports `provider_quota_refused`, while 429 remains a rate limit.
+  Recognized Google refusals can now settle at zero. Check the reservation
+  before another call. A failed gate completion audit blocks the verdict.
 - Handle `provider_invalid_json` separately from transport failures. HTTP errors
   can include a bounded provider status identifier.
 

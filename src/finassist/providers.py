@@ -322,12 +322,8 @@ def parse_response(provider: str, data: dict) -> ModelResult:
     return ModelResult(text, usage.input_tokens, usage.output_tokens, usage.thinking_tokens)
 
 
-class QuotaRefusal(AssistantError):
-    """A documented provider refusal, distinct from a generic rate limit."""
-
-    def __init__(self, details: dict, *, unbilled: bool):
-        super().__init__("provider_quota_refused", details)
-        self.unbilled = unbilled
+class UnbilledRefusal(AssistantError):
+    """A documented zero-charge response, regardless of its error category."""
 
 
 _OPENAI_QUOTA = frozenset({
@@ -354,18 +350,21 @@ def _http_error(response: httpx.Response, config: Config, headers: dict, deadlin
             if isinstance(error, dict):
                 field = {"google": "status", "anthropic": "type"}.get(provider, "code")
                 status_name = error.get(field)
+                if provider == "google" and status_name is None:
+                    status_name = error.get("code")
                 credentials = [value.removeprefix("Bearer ") for name, value in headers.items()
                                if name.lower() not in {"content-type", "anthropic-version"}]
                 if (isinstance(status_name, str) and re.fullmatch(r"[a-zA-Z][a-zA-Z0-9_]{0,63}", status_name)
                         and not any(value and value in status_name for value in credentials)):
                     details["provider_status"] = status_name
-                    if (status == 429 and config.resolved_endpoint == DEFAULT_ENDPOINTS.get(provider)
-                            and set(data) == {"error"}):
-                        if (provider == "google" and status_name == "RESOURCE_EXHAUSTED"
-                                and error.get("code", 429) == 429):
-                            return QuotaRefusal(details, unbilled=True)
-                        if provider == "openai" and status_name in _OPENAI_QUOTA:
-                            return QuotaRefusal(details, unbilled=False)
+                    if config.resolved_endpoint == DEFAULT_ENDPOINTS.get(provider) and set(data) == {"error"}:
+                        if (provider == "google" and status in {400, 401, 402, 403, 404, 429}
+                                and error.get("code", status) in (status, status_name)):
+                            if status == 402:
+                                return UnbilledRefusal("provider_quota_refused", details)
+                            return UnbilledRefusal(HTTP_ERROR_CODES[key], details)
+                        if provider == "openai" and status == 429 and status_name in _OPENAI_QUOTA:
+                            return AssistantError("provider_quota_refused", details)
     except (ValueError, httpx.HTTPError):
         pass
     return AssistantError(HTTP_ERROR_CODES[key], details)

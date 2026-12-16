@@ -199,7 +199,8 @@ is tested by doctor. Provider failures use this stable mapping:
 
 HTTP failures include http_status. Errors and model_call_finished events also retain
 provider_status when the error supplies a short ASCII identifier (up to 64 letters,
-digits or underscores, starting with a letter). Free-text messages are discarded. Gate v2 reports preserve that safe numeric field
+digits or underscores, starting with a letter). Free-text messages are discarded. Gate v2 reports omit reason_details for provider_quota_refused. Look up the
+HTTP status in model_call_finished. For existing HTTP codes the gate preserves the numeric field
 in reason_details: [{code, http_status}], with the code also in reasons. Response
 bodies/headers and transport exception text never appear. Redirects are not followed,
 no retries occur, and unknown billable reservations remain held until actual cost
@@ -215,9 +216,13 @@ Only a standalone error envelope at the default endpoint can trigger the quota r
 All examples are synthetic and untested against live providers. A refusal never
 causes a retry or a change of key.
 
-- [Google troubleshooting](https://ai.google.dev/gemini-api/docs/troubleshooting)
-  identifies HTTP 429 with `RESOURCE_EXHAUSTED`. For that combination only,
-  settle zero under the [Gemini billing rule for HTTP errors](https://ai.google.dev/gemini-api/docs/billing#am-i-charged-for-failed-requests).
+- [Google API errors](https://aistudio.google.com/docs/api-errors) distinguish
+  depleted credit (402, `provider_quota_refused`) from rate or quota limits
+  (429, `provider_http_rate_limited`). Under the [Gemini billing table](https://aistudio.google.com/docs/billing#am-i-charged-for-failed-requests),
+  the default Google endpoint settles 400, 401, 402, 403, 404 and 429 at zero
+  only for a bounded standalone error with a valid status identifier and
+  no conflicting code. A timeout, 408, 5xx, unreadable error or ambiguous
+  envelope stays reserved. A zero charge does not imply a retry is safe.
 - [OpenAI error codes](https://platform.openai.com/docs/guides/error-codes)
   distinguish HTTP 429 credit, spending and usage limits from rate limits.
   An explicit limit code or `insufficient_quota` identifies the refusal but
