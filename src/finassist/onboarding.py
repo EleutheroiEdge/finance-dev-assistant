@@ -20,7 +20,7 @@ from urllib.parse import urlsplit
 import jsonschema
 
 from .ci_policy import decode_document
-from .config import Config, short_call_limits
+from .config import THINKING_TIMEOUT_HINT, Config, short_call_limits, thinking_level_needs_timeout
 from .doctor_environment import key_diagnostic
 from .errors import AssistantError
 from .knowledge_review import knowledge_instructions
@@ -109,6 +109,7 @@ WARNINGS = {
     "prefix_outside_allow_paths": "This prefix is outside every allow_paths prefix, so it has no effect.",
     "file_limit_above_request_limit": "max_file_bytes is above max_request_bytes, so the request limit applies first.",
     "daily_budget_below_run_budget": "daily_budget_usd is below max_run_usd, so a full run can never fit in one day.",
+    "thinking_level_needs_timeout": THINKING_TIMEOUT_HINT,
     "call_limits_below_packet_limit": "A request at max_request_bytes needs at least the limits listed in needed.",
     "fixture_limit_without_roots": "fixture_max_file_bytes has no effect without fixture_roots.",
     "private_paths_withheld": "These private paths will be withheld unread; the review's coverage will be incomplete.",
@@ -472,6 +473,9 @@ class _Preflight:
             self.warn("file_limit_above_request_limit")
         if model["daily_budget_usd"] < model["max_run_usd"]:
             self.warn("daily_budget_below_run_budget")
+        if thinking_level_needs_timeout(model["provider"], model.get("thinking_level", ""),
+                                        model["timeout_seconds"]):
+            self.warn("thinking_level_needs_timeout")
         if short := short_call_limits(model, model["max_request_bytes"]):
             self.warn("call_limits_below_packet_limit", needed=short)
         if "fixture_max_file_bytes" in model and not roots:

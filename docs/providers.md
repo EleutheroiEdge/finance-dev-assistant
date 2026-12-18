@@ -24,6 +24,7 @@ Provider settings:
   and custom Responses services. Built-in Anthropic/Google use their native header.
 - `thinking_level`: `google` only; `low`, `medium` or `high`, sent as the request's
   `thinkingConfig.thinkingLevel`. Empty, the default, sends none and the model uses its own.
+  For the high thinking level, set timeout_seconds to at least 300 even for small requests.
   A thinking model counts its thinking inside `max_output_tokens`, so on a large packet it can
   spend the whole limit thinking and return no answer (`provider_incomplete`, billed in full).
   A lower level leaves more of the limit for the answer; so does a higher `max_output_tokens`.
