@@ -167,13 +167,14 @@ in the gate policy; `control_character_paths`; and `thinking_level` for the `goo
 dependency updates merged since 0.13.0. It makes no claim about review accuracy: gates D1 to D6 and A7 are still not
 measured. Figure sources are still not available, so A4 and A8 do not gate it.
 
-Every row was measured on 15 and 16 December, offline, with no model call, on a wheel of the release commit's tree
+Every row was measured on 16 December, offline, with no model call, on a wheel of the release branch at `570623b`,
 built the way the release workflow builds it (dated by the commit, sdist first, the wheel from the sdist, the sdist
 normalized; a second build gave the same bytes; SHA-256
-`d3bd6ee104137444a8b09b9ff87fc489400abd86b5a6c643744e91b4db47a59c`) and installed by hash into a fresh Python 3.13
+`8a02ab2511d50eeaa55744fe135d19bb1089ecc216a6fc490ba6c1c4a07dc339`) and installed by hash into a fresh Python 3.13
 environment, on the same pinned reference set (`471b2dfe27d4dc2a`, 9 of 9 repositories, 25 changes each, none
 incomplete). The gates that are tests (A1, A4, A5, A6, B5, B8 and F1 to F4) ran as the whole suite against that
-installed wheel: 2 groups and the time-limited tests, 0 failed. That wheel is not the one the release workflow builds
+installed wheel: 2 groups and the time-limited tests, 0 failed. After `570623b` only this page and the changelog's
+date changed, and neither is in the wheel. That wheel is not the one the release workflow builds
 from the tag; C1 is to be run on that build before publication is approved.
 
 | Gate | Result | Met |
@@ -195,14 +196,14 @@ from the tag; C1 is to be run on that build before publication is approved.
 | B3a | With test paths listed: gate route 201 (89%), configuration route 206 (92%), as on 0.13.0 | Reported |
 | B4 | Not re-measured: the refused lines were not read again. The content refusals, counted by rule and file suffix, and what the gate route still blocks on are the same as on the 0.13.0 candidate | Not re-measured (earlier: yes) |
 | B5 | The labelled set passes on the wheel | Yes |
-| B6 | `doctor` median 0.50 s, 95th percentile 2.97 s, slowest 9.19 s over 1,800 runs, at a load average of 8.4 when the run began, with other test suites running on the host. The 0.13.0 candidate gave 0.36 s, 2.53 s and 7.08 s on a quieter host, so the two are not a like-for-like comparison. The dense-number test passes on the wheel | Yes |
+| B6 | `doctor` median 0.47 s, 95th percentile 2.90 s, slowest 8.99 s over 1,800 runs, computed from the kept per-run timings. The load average was 1.2 when the run began and 10.1 when it ended, with other test suites running on the host by then. The 0.13.0 candidate gave 0.36 s, 2.53 s and 7.08 s on a quieter host, so the two are not a like-for-like comparison. The dense-number test passes on the wheel | Yes |
 | B7 | `scripts/upgrade_smoke.py` on the wheel: projects made by 0.3.1, 0.4.0, 0.9.0 and 0.10.0 upgrade with their configuration bytes unchanged | Yes |
 | B8 | The misconfiguration tests pass on the wheel | Yes |
 | B9 | Following the remedies sets up 189 changes on the configuration route (84%) and 186 on the gate route (83%), as on 0.13.0. No remedy fails, loops or is unexplained, and none grants a capability. The 36 and 39 left need a person: mostly a credential-like value (32 and 28) | Yes |
 | C1 | Not measured yet: it runs on the release workflow's build of the tag, before publication is approved | Not yet |
 | C2 | Not measured yet: it needs the published files | Not yet |
 | C3, C4 | Not run: they are due before a message about this release goes to an adopter | Not yet |
-| D1 to D6 | Not measured, and no accuracy claim is made. One trial of the labelled cases was run on 0.13.0 after its release. It does not measure these gates: its findings have not been judged one by one, D5 needs three trials and D1 needs more defects. Nothing in it supports a claim that D4 is met. No live run has been made on 0.14.0 | No |
+| D1 to D6 | Not measured, and no accuracy claim is made. One trial of the labelled cases was run on 0.13.0 after its release. It does not measure these gates: its findings have not been judged one by one, D5 needs three trials and D1 needs more defects. Nothing in it supports a claim that D4 is met. No accuracy run has been made on 0.14.0 | No |
 | D7 | Not measured: the benchmark is not chosen yet | No |
 | D8 | Not measured live. The labels pass their offline test | No |
 | E1 | Not measured for 0.14.0: it needs the published files, checked with the commands the README gives | Not yet |
