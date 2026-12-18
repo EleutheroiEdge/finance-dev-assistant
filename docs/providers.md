@@ -77,8 +77,8 @@ Cached and reasoning token prices may differ from configured rates; reconcile wi
 
 Every request this package sends is non-streaming: the provider returns nothing until
 its whole answer is ready. A model that thinks for minutes is silent for minutes, and
-silence alone cannot tell that from a lost connection. So a call is never stopped for
-being slow or silent. Instead:
+silence alone cannot tell that from a lost connection. So silence is not reported as a
+lost connection: a slow call runs until `timeout_seconds`, which bounds every call.
 
 - **Progress.** A model call records its phase (`preparing`, `sending`, `waiting` for
   the model, `receiving`, `validating`), the elapsed time, the bytes received and the
