@@ -137,7 +137,11 @@ def call_model(
     on_ready=None,
 ):
     """Reserve, send and settle one model call. `on_usage(reservation, usage)` hears the usage that settled the
-    reservation as soon as it settles, also when the answer is refused afterwards."""
+    reservation as soon as it settles, also when the answer is refused afterwards.
+
+    After preflight passes and before the request, on_ready() lets the caller create its state directory
+    and command record. A preflight refusal never calls it.
+    """
     waiting = Waiting()  # Hidden characters are refused after every other check, and before any spend is reserved.
     verify_packet(packet, config, waiting=waiting)
     config.validate()
