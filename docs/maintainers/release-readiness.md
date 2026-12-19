@@ -167,7 +167,7 @@ in the gate policy; `control_character_paths`; and `thinking_level` for the `goo
 dependency updates merged since 0.13.0. It makes no claim about review accuracy: gates D1 to D6 and A7 are still not
 measured. Figure sources are still not available, so A4 and A8 do not gate it.
 
-Every row was measured on 16 December, offline, with no model call, on a wheel of the release branch at `570623b`,
+The offline measurements below were made on 16 December on a wheel of the release branch at `570623b`,
 built the way the release workflow builds it (dated by the commit, sdist first, the wheel from the sdist, the sdist
 normalized; a second build gave the same bytes; SHA-256
 `8a02ab2511d50eeaa55744fe135d19bb1089ecc216a6fc490ba6c1c4a07dc339`) and installed by hash into a fresh Python 3.13
@@ -352,8 +352,8 @@ Left, in this order:
    - **Still open:** a public stratum to reach 100 defects, a judgment of each finding in that trial, and three
      trials on the version a claim is made for. One trial of every case is about 18.5 million input tokens.
 4. **Provenance:** gates E1 to E3. For E1 a maintainer verifies the attestations of a published release with `gh attestation verify`, then adds that exact command to the README. E3 needs more than this repository can change by itself: signed files or provenance on the GitHub releases, approved reviews on changes (which a repository with one maintainer cannot give itself), and the repository's 90th day.
-5. **The candidate:** gates C1 to C4 on the wheel the release workflow builds, before publication is
-   approved.
+5. **Release checks.** Run C1 on the workflow wheel before approving publication. After publication, run C2 on the
+   wheel installed from the index. Complete C3 and the independent C4 review before contacting an adopter.
 
 ## Commands
 

@@ -2,7 +2,7 @@
 
 All notable changes to finledgerpoli are documented here, following [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
-## 0.14.0 - 2026-12-18
+## 0.14.0 - Unreleased
 
 ### Upgrading
 
