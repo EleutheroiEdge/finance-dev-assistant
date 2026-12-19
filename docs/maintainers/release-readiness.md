@@ -173,9 +173,9 @@ normalized; a second build gave the same bytes; SHA-256
 `8a02ab2511d50eeaa55744fe135d19bb1089ecc216a6fc490ba6c1c4a07dc339`) and installed by hash into a fresh Python 3.13
 environment, on the same pinned reference set (`471b2dfe27d4dc2a`, 9 of 9 repositories, 25 changes each, none
 incomplete). The gates that are tests (A1, A4, A5, A6, B5, B8 and F1 to F4) ran as the whole suite against that
-installed wheel: 2 groups and the time-limited tests, 0 failed. After `570623b` only this page and the changelog's
-date changed, and neither is in the wheel. That wheel is not the one the release workflow builds
-from the tag; C1 is to be run on that build before publication is approved.
+installed wheel: 2 groups and the time-limited tests, 0 failed. The packaged provider guide has since changed to clarify
+how request timeouts work. These measurements describe the earlier wheel. Repeat the applicable offline
+checks on the updated candidate. Run C1 on the wheel built from the tag before publication.
 
 | Gate | Result | Met |
 |---|---|---|
