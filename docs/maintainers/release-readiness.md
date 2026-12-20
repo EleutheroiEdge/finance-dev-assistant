@@ -167,15 +167,14 @@ in the gate policy; `control_character_paths`; and `thinking_level` for the `goo
 dependency updates merged since 0.13.0. It makes no claim about review accuracy: gates D1 to D6 and A7 are still not
 measured. Figure sources are still not available, so A4 and A8 do not gate it.
 
-The offline measurements below were made on 16 December on a wheel of the release branch at `570623b`,
-built the way the release workflow builds it (dated by the commit, sdist first, the wheel from the sdist, the sdist
-normalized; a second build gave the same bytes; SHA-256
-`8a02ab2511d50eeaa55744fe135d19bb1089ecc216a6fc490ba6c1c4a07dc339`) and installed by hash into a fresh Python 3.13
-environment, on the same pinned reference set (`471b2dfe27d4dc2a`, 9 of 9 repositories, 25 changes each, none
-incomplete). The gates that are tests (A1, A4, A5, A6, B5, B8 and F1 to F4) ran as the whole suite against that
-installed wheel: 2 groups and the time-limited tests, 0 failed. The packaged provider guide has since changed to clarify
-how request timeouts work. These measurements describe the earlier wheel. Repeat the applicable offline
-checks on the updated candidate. Run C1 on the wheel built from the tag before publication.
+The offline results below come from the wheel built on 19 December from `e9ee6ea`, including the revised
+provider guide and dashboard. Two builds used the commit time, built the wheel from the sdist and normalized
+the sdist. Both wheels had SHA-256
+`996b4f497772292e48745fd9ca28e6b6d6ec68f509d87e671424b07f6e9828b3`.
+The wheel was installed by hash in a fresh Python 3.13 environment. All nine repositories in the pinned
+reference set (`471b2dfe27d4dc2a`) completed 25 changes each. The installed-wheel suite covered A1, A4,
+A5, A6, B5, B8 and F1 through F4. It passed 7,546 tests with 30 skipped and no failures. These results
+supersede the earlier local measurements. C1 still requires the workflow wheel built from the tag.
 
 | Gate | Result | Met |
 |---|---|---|
@@ -196,7 +195,7 @@ checks on the updated candidate. Run C1 on the wheel built from the tag before p
 | B3a | With test paths listed: gate route 201 (89%), configuration route 206 (92%), as on 0.13.0 | Reported |
 | B4 | Not re-measured: the refused lines were not read again. The content refusals, counted by rule and file suffix, and what the gate route still blocks on are the same as on the 0.13.0 candidate | Not re-measured (earlier: yes) |
 | B5 | The labelled set passes on the wheel | Yes |
-| B6 | `doctor` median 0.47 s, 95th percentile 2.90 s, slowest 8.99 s over 1,800 runs, computed from the kept per-run timings. The load average was 1.2 when the run began and 10.1 when it ended, with other test suites running on the host by then. The 0.13.0 candidate gave 0.36 s, 2.53 s and 7.08 s on a quieter host, so the two are not a like-for-like comparison. The dense-number test passes on the wheel | Yes |
+| B6 | Across 1,800 retained `doctor` timings the median was 0.49 s, the nearest-rank 95th percentile 2.67 s and the maximum 8.50 s. The load average was 26.45 at the start and 3.02 at the end. Other suites ran concurrently. The dense-number test passes on the wheel | Yes |
 | B7 | `scripts/upgrade_smoke.py` on the wheel: projects made by 0.3.1, 0.4.0, 0.9.0 and 0.10.0 upgrade with their configuration bytes unchanged | Yes |
 | B8 | The misconfiguration tests pass on the wheel | Yes |
 | B9 | Following the remedies sets up 189 changes on the configuration route (84%) and 186 on the gate route (83%), as on 0.13.0. No remedy fails, loops or is unexplained, and none grants a capability. The 36 and 39 left need a person: mostly a credential-like value (32 and 28) | Yes |
