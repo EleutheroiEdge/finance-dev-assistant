@@ -195,7 +195,7 @@ supersede the earlier local measurements. C1 still requires the workflow wheel b
 | B3a | With test paths listed: gate route 201 (89%), configuration route 206 (92%), as on 0.13.0 | Reported |
 | B4 | Not re-measured: the refused lines were not read again. The content refusals, counted by rule and file suffix, and what the gate route still blocks on are the same as on the 0.13.0 candidate | Not re-measured (earlier: yes) |
 | B5 | The labelled set passes on the wheel | Yes |
-| B6 | Across 1,800 retained `doctor` timings the median was 0.49 s, the nearest-rank 95th percentile 2.67 s and the maximum 8.50 s. The load average was 26.45 at the start and 3.02 at the end. Other suites ran concurrently. The dense-number test passes on the wheel | Yes |
+| B6 | Across 1,800 retained `doctor` timings the median was 0.49 s, the nearest-rank 95th percentile 2.68 s and the maximum 8.50 s. The load average was 26.45 at the start and 3.02 at the end. Other suites ran concurrently. The dense-number test passes on the wheel | Yes |
 | B7 | `scripts/upgrade_smoke.py` on the wheel: projects made by 0.3.1, 0.4.0, 0.9.0 and 0.10.0 upgrade with their configuration bytes unchanged | Yes |
 | B8 | The misconfiguration tests pass on the wheel | Yes |
 | B9 | Following the remedies sets up 189 changes on the configuration route (84%) and 186 on the gate route (83%), as on 0.13.0. No remedy fails, loops or is unexplained, and none grants a capability. The 36 and 39 left need a person: mostly a credential-like value (32 and 28) | Yes |
