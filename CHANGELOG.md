@@ -2,7 +2,7 @@
 
 All notable changes to finledgerpoli are documented here, following [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
-## 0.14.0 - Unreleased
+## 0.14.0 - 2026-12-23
 
 ### Upgrading
 
@@ -21,6 +21,45 @@ All notable changes to finledgerpoli are documented here, following [Keep a Chan
   versions, which carry no version, and refuses a version it does not know with
   `review_report_version_unsupported`. An earlier `verify-gate` refuses a report from this version, so
   verify a report with the version that wrote it or a later one (#218).
+- **Six schema identifiers change.** Several entries below change the same schema; these are the
+  identifiers 0.14.0 ships. Against 0.13.0: the configuration schema
+  `urn:finledgerpoli:schema:config:3` becomes `urn:finledgerpoli:schema:config:8`, the CI policy
+  schema `ci-policy:3` becomes `ci-policy:8`, the gate policy schema `gate-policy:17` becomes
+  `gate-policy:22`, the packet schema `packet:2` becomes `packet:3`, the review report schema
+  `review-report:1` becomes `review-report:3` and the gate report schema `gate-report:2` becomes
+  `gate-report:3`. Configurations, policies, packets and gate reports keep their `schema_version`.
+  Update a pin on a schema identifier or digest.
+- **Packets carry built-in knowledge by default.** With no `knowledge` section, a packet that `plan`
+  or the model gate builds holds the entries of the built-in packs that its change triggers, up
+  to `knowledge.budget_chars` (8,000 characters by default). For such a change the packet, its hash,
+  the request hash and the spend estimate differ from 0.13.0's, and the request is larger. A change
+  that triggers no entry gets the packet it got before. To keep 0.13.0's packets, set
+  `"knowledge": {"enabled": false}` in your configuration; that is the one `knowledge` setting the
+  `config` object of a CI or gate policy may hold.
+- **Credentials in Python fences in Markdown are refused.** A `.md` or `.markdown` file whose
+  `python`, `py`, `python3` or `py3` fence assigns a literal under a credential label is now refused
+  with `sensitive_content`, as a `.py` file is, so a range that 0.13.0 accepted can be refused.
+- **Model calls report progress on stderr and fail on a dead connection.** During a model call one
+  status line is written to stderr, or on a non-terminal a plain line every
+  `progress_interval_seconds` (30 by default); standard output is unchanged and `--quiet` hides the
+  line. The call writes `run-status.json` in the state folder and the audit events
+  `model_call_progress` and `model_call_finished`. A connection that stops answering TCP keep-alive
+  probes fails after `stall_seconds` (120 by default) with `provider_stalled`; `"stall_seconds": 0`
+  turns the probes off. The probes never stop a slow model. `timeout_seconds` (default 60 seconds)
+  applies to each HTTP operation. The client also checks elapsed time as each response block
+  arrives. A blocked read can push the total past that threshold. Raise `timeout_seconds` for
+  a model that thinks for longer.
+- **Two refusals carry new codes.** A configuration file in an encoding other than UTF-8 is refused
+  with `config_not_utf8`, not `invalid_config`, and one with a UTF-8 byte-order mark now loads. A
+  checkout owned by another user that your Git configuration does not trust is refused with
+  `repository_owned_by_another_user`, not `git_read_failed`.
+- **A `generated_paths` entry with surrounding spaces or a doubled `/` is refused.** Such an entry in
+  a configuration never matched a file; it is now refused with `invalid_generated_paths`. Remove the
+  spaces or the extra `/`.
+- **`doctor` can warn about call limits.** A configuration with a provider other than `offline`
+  whose `max_packet_bytes` is above the default 120,000 while its `timeout_seconds` or
+  `max_output_tokens` is below what `init --detect` now proposes gets the warning
+  `call_limits_below_packet_limit`, naming the limits needed. Nothing is refused.
 
 ### Added
 
@@ -55,7 +94,7 @@ All notable changes to finledgerpoli are documented here, following [Keep a Chan
   `doctor` and `doctor --policy` warn with `call_limits_below_packet_limit` when a limit is lower.
   `provider_timeout` and `provider_deadline_exceeded` now carry the `timeout_seconds` in force. A
   gate policy's `timeout_seconds` may now be up to 1800 (it was 300), and the gate policy schema
-  identifier moves to `gate-policy:20`.
+  identifier changes (Upgrading gives the final one).
 - **A random selection of knowledge, for measurement.** `"knowledge": {"router": "random",
   "random_seed": N}` keeps the always-on entries and replaces the triggered ones with a seeded draw of
   eligible entries the change does not trigger, to about the number of characters the keyword router
@@ -81,10 +120,11 @@ All notable changes to finledgerpoli are documented here, following [Keep a Chan
   on stderr is rewritten in place on a terminal; elsewhere a plain "still working" line appears every
   `progress_interval_seconds` (30 by default). Standard output is unchanged, and the new root option
   `--quiet` hides the line. `finassist status` prints the current or last call as JSON or, with
-  `--format text`, as a short summary, and the dashboard has a Run activity page. A slow or silent
-  model is never stopped for being slow: the new `stall_seconds` (120 by default, 0 for off) turns on
-  TCP keep-alive probes, and only a connection that stops answering them fails, with the new code
-  `provider_stalled`. Ctrl-C is recorded as `interrupted` with billing unknown. Both new settings
+  `--format text`, as a short summary, and the dashboard has a Run activity page. The
+  new `stall_seconds` (120 by default, 0 for off) turns on TCP keep-alive probes, and a connection
+  that stops answering them fails with the new code `provider_stalled`. The probes never stop a slow
+  or silent model. A slow read can still hit `timeout_seconds`. Ctrl-C is recorded as `interrupted`
+  with billing unknown. Both new settings
   leave the configuration hash unchanged at their defaults.
 
 - **A test that holds a control character on purpose can be reviewed.** A test that checks that a
@@ -96,9 +136,9 @@ All notable changes to finledgerpoli are documented here, following [Keep a Chan
   `\u0007`, and a reply that quotes one has it written that way. Every other hidden character is
   refused there as before, and so is a proposed patch that holds one. `doctor` and the gate
   preflight list such files with `control_characters: allowed` and warn with
-  `control_characters_allowed`. An empty list leaves the configuration hash as it was. The schema
-  identifiers move for it: the configuration schema to `config:6`, the gate policy schema to
-  `gate-policy:19` and the CI policy schema to `ci-policy:6`.
+  `control_characters_allowed`. An empty list leaves the configuration hash as it was. The
+  configuration, gate policy and CI policy schema identifiers change for it (Upgrading gives the
+  final ones).
 
 - **`thinking_level` for the `google` provider.** Gemini thinking models count their thinking
   inside `max_output_tokens`, so on a large packet a review could spend the whole limit thinking
@@ -106,10 +146,8 @@ All notable changes to finledgerpoli are documented here, following [Keep a Chan
   to `low`, `medium` or `high` in a configuration or a gate policy's `model_review` object, and it
   is sent as `generationConfig.thinkingConfig.thinkingLevel`. Unset, the default, the request is
   unchanged, and so is the configuration identity. Any other provider refuses the setting with
-  `invalid_thinking_level`. Three schema identifiers change for it: the configuration schema becomes
-  `urn:finledgerpoli:schema:config:4`, the gate policy schema `urn:finledgerpoli:schema:gate-policy:18`
-  and the CI policy schema, which refers to the configuration schema, `urn:finledgerpoli:schema:ci-policy:4`.
-  Documents keep their `schema_version`. Update a pin on a schema identifier or digest.
+  `invalid_thinking_level`. The configuration, gate policy and CI policy schema identifiers change
+  for it (Upgrading gives the final ones).
 - **Knowledge packs.** A reviewer can now be given short summaries of the rules a change must respect, as
   reference data. A pack is a folder of Markdown entries with JSON front matter (`pack.json`,
   `entries/<id>.md`); the format, its validator and editor schemas (`config schema --kind knowledge-pack`,
@@ -130,7 +168,8 @@ All notable changes to finledgerpoli are documented here, following [Keep a Chan
   `review_requested` audit event record the selection. New `finassist knowledge` commands (`list`, `show`,
   `search`, `validate`, `check`, `route`, `propose`) and the guide `finassist guide knowledge`. A
   configuration without a `knowledge` section keeps its hash, and a packet with no matching entry is
-  unchanged.
+  unchanged. The configuration, CI policy, packet and review report schema identifiers change for
+  knowledge (Upgrading gives the final ones).
 - **Built-in US knowledge packs.** Six packs ship with the package: `us-securities-regulation`,
   `us-investment-advisers`, `us-investment-companies`, `us-sro-trading`, `us-tax-investments` and
   `us-estate-planning`, with 53 reference entries and 19 worked cases (wash sales, lot identification,
@@ -142,9 +181,6 @@ All notable changes to finledgerpoli are documented here, following [Keep a Chan
   tax entry. Year-specific figures (2026 and 2027 retirement
   limits and gift and estate amounts) are separate entries with effective dates. The guide lists the
   packs under "Built-in packs". These are reference notes for reviewers, not legal or tax advice.
-- For knowledge packs, schema identifiers move again: the configuration schema to `config:5`, the CI policy
-  schema to `ci-policy:5`, and the packet and review report schemas to `packet:3` and `review-report:2`.
-  The documents themselves keep their `schema_version`.
 
 ### Changed
 
@@ -152,9 +188,8 @@ All notable changes to finledgerpoli are documented here, following [Keep a Chan
   `control_character_paths`, a reply's printed controls are rewritten as escapes such as `\u0007`; a
   key holding that text could appear only then. No provider issues such a key, so this is defensive.
 - **The schemas refuse `thinking_level` with a provider other than `google`.** Only the CLI refused
-  it before, with `invalid_thinking_level`; now an editor reports it too. The schema identifiers move:
-  the configuration schema to `config:7`, the gate policy schema to `gate-policy:21` and the CI policy
-  schema, which refers to the configuration schema, to `ci-policy:7`.
+  it before, with `invalid_thinking_level`; now an editor reports it too. The configuration, gate
+  policy and CI policy schema identifiers change again (Upgrading gives the final ones).
 - **A checkout owned by another user.** Git refuses a repository whose folder another user owns, as
   in many dev containers. Since every Git call runs with the global configuration off, your own
   `safe.directory` was never seen, and the result was `git_read_failed`. Now, when Git names the

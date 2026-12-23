@@ -77,8 +77,8 @@ Cached and reasoning token prices may differ from configured rates; reconcile wi
 
 Every request this package sends is non-streaming: the provider returns nothing until
 its whole answer is ready. A model that thinks for minutes is silent for minutes, and
-silence alone cannot tell that from a lost connection. So a call is never stopped for
-being slow or silent. Instead:
+silence alone cannot tell that from a lost connection. So silence is not reported as a
+lost connection. A slow model can still trigger a read timeout.
 
 - **Progress.** A model call records its phase (`preparing`, `sending`, `waiting` for
   the model, `receiving`, `validating`), the elapsed time, the bytes received and the
@@ -108,8 +108,9 @@ being slow or silent. Instead:
   may have reached the provider. Its reservation stays open until
   `finassist reconcile-budget` records the actual charge.
 
-`timeout_seconds` still bounds the whole call: it is the longest wait for any read
-and the longest time to receive the reply. Its default of 60 seconds can end a long
+`timeout_seconds` applies to each HTTP operation. The client also checks elapsed
+time against `timeout_seconds` as each response block arrives. A blocked read can
+push the total past that threshold. The default of 60 seconds can end a long
 thinking call that would have answered; raise it for thinking models (a gate policy
 allows up to 1800). A timeout names the value that was in force.
 
