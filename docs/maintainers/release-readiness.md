@@ -167,7 +167,8 @@ in the gate policy; `control_character_paths`; and `thinking_level` for the `goo
 dependency updates merged since 0.13.0. It makes no claim about review accuracy: gates D1 to D6 and A7 are still not
 measured. Figure sources are still not available, so A4 and A8 do not gate it.
 
-0.14.0 was released on 28 December from `23cfd873b4adced3fcea0aaffcb53146f95fff7f`. The release workflow's
+0.14.0 was tagged on 23 December from `23cfd873b4adced3fcea0aaffcb53146f95fff7f` and published on
+28 December (UTC), after C1. The release workflow's
 wheel has SHA-256 `00200df09aea08cc90f4afd1efbc29c6cb926f218f82d26fb440bb242ed5217a` and its sdist
 `81bcc80499f3002e5785a42e6392c15247f05b40111851f1f28893c5a1e8ab04`. C1, C2 and E1 below were measured on
 those files.

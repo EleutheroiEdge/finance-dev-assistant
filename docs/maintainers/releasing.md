@@ -71,7 +71,7 @@ No action needed. Upgrades never edit project configuration or evidence.
    reviewed main commit. **Do not push a tag during development or review.** The
    workflow runs only for pushed `v*` tags; it has no manual, branch or PR trigger.
    The tag must exactly match the version and its commit must be in main.
-   Only repository administrators may create `v*` tags: they bypass the creation ruleset, so the push
+   Here the creation ruleset's only bypass is the repository administrator role, so the push
    prints `Bypassed rule violations` with `Cannot create ref due to creations being restricted`. That
    line is expected, and it is no licence: a tag is created only for a release whose exact version was
    approved, each time.
