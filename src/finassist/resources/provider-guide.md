@@ -81,6 +81,9 @@ request body. Older records may omit this field. The policy request digest
 also binds the destination and header names and is a separate identity.
 For history scoring use finding IDs from the evaluation, which now bind
 the case and trial as well as the finding in the original gate report.
+Each finding keeps the report's ID in `gate_finding_id`. Its evaluation ID is
+`f-` followed by the SHA-256 hex digest of canonical JSON
+`[case_id, trial, gate_finding_id]`.
 
 ## Progress and stalled connections
 
@@ -190,7 +193,7 @@ is tested by doctor. Provider failures use this stable mapping:
 | HTTP 403 | provider_http_forbidden |
 | HTTP 404 | provider_http_not_found |
 | HTTP 408 or client timeout | provider_timeout |
-| Documented quota or credit refusal | provider_quota_refused |
+| Recognized credit or spending refusal (Google 402 only, Google 429 remains rate limited) | provider_quota_refused |
 | Other HTTP 429 | provider_http_rate_limited |
 | HTTP 5xx | provider_http_server_error |
 | Other non-200 HTTP status | provider_http_error |
@@ -200,7 +203,9 @@ is tested by doctor. Provider failures use this stable mapping:
 | Other HTTP transport error | provider_transport_failed |
 
 HTTP failures include http_status. Errors and model_call_finished events also retain
-provider_status when the error supplies a short ASCII identifier (up to 64 letters,
+provider_status only at the default Google, OpenAI and Anthropic endpoints.
+The identifier must neither contain a credential nor be a substring of one.
+The error must supply a short ASCII identifier (up to 64 letters,
 digits or underscores, starting with a letter). Free-text messages are discarded. Gate v2 reports omit reason_details for provider_quota_refused. Look up the
 HTTP status in model_call_finished. For existing HTTP codes the gate preserves the numeric field
 in reason_details: [{code, http_status}], with the code also in reasons. Response
@@ -225,10 +230,12 @@ causes a retry or a change of key.
   only for a bounded standalone error with a valid status identifier and
   no conflicting code. A timeout, 408, 5xx, unreadable error or ambiguous
   envelope stays reserved. A zero charge does not imply a retry is safe.
-- [OpenAI error codes](https://platform.openai.com/docs/guides/error-codes)
+- [OpenAI error codes](https://developers.openai.com/api/docs/guides/error-codes)
   distinguish HTTP 429 credit, spending and usage limits from rate limits.
-  An explicit limit code or `insufficient_quota` identifies the refusal but
-  does not establish a zero charge here. The reservation remains open.
+  The adapter checks `error.code` for an explicit credit, spending or usage
+  limit code and also accepts `insufficient_quota` in that field. A broad
+  `error.type` of `insufficient_quota` alone does not trigger this classification.
+  The reservation remains open in either case.
 - [Anthropic errors](https://platform.claude.com/docs/en/api/errors) can indicate
   payment problems or multiple kinds of limits. No automatic settlement applies.
   Likewise a bare 403, compatible endpoints, custom hosts, connection loss and

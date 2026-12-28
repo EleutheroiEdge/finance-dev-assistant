@@ -15,7 +15,7 @@ from finassist.history_evaluation import evaluate_history
 from finassist.history_scoring import validate_history_evaluation
 from finassist.history_suite import history_approval_hash
 from finassist.ledger import Ledger
-from finassist.security import canonical
+from finassist.security import canonical, digest
 from test_history_suite import history_suite
 from test_providers_review import envelope, response
 from test_model_policy import model_policy
@@ -78,6 +78,10 @@ def test_repeated_trials_share_exact_policy_requests_and_one_ledger(gate_case):
         assert "report" not in run
         report = json.loads((Path(result["journal"]).parent / run["report_file"]).read_bytes())
         assert report["report_hash"] == run["report_hash"]
+        finding = run["findings"][0]
+        assert finding["gate_finding_id"] == report["findings"][0]["id"]
+        identity = [result["cases"][0]["id"], run["trial"], finding["gate_finding_id"]]
+        assert finding["id"] == "f-" + digest(canonical(identity))
         assert report["request_sha256"] == run["request_sha256"]
     assert result["cases"][0]["reviewer"]["model"] == "operator-selected"
     assert json.loads(Path(result["journal"]).read_bytes()) == result

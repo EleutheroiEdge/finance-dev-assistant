@@ -511,7 +511,6 @@ def _evaluate_model_gate(repo: Path, base: str, head: str, policy_loader, state_
                 nonlocal outcome
                 outcome = lifecycle.enter_context(command_audit(ledger_path, "gate", config))
 
-
             result, reservation = call_model(
                 packet, config, ledger_path, schema, system, network_approved=True,
                 approved_packet_hash=packet["packet_hash"],
@@ -536,7 +535,14 @@ def _evaluate_model_gate(repo: Path, base: str, head: str, policy_loader, state_
                                               for f in data["findings"]) else "PASS"
             if report["verdict"] == "FAIL":
                 report["reasons"] = ["gate_blocking_findings"]
+            # Complete the audit only after reconciliation and report validation.
+            try:
+                _finalize_report(report, ledger_path, reservation)
+            except AssistantError:
+                report.update(verdict="BLOCKED", reasons=["gate_report_invalid"], findings=[])
+                _finalize_report(report, ledger_path, reservation)
             outcome["exit_code"] = EXIT_CODES[report["verdict"]]
+            return report
     except AssistantError as exc:
         code = exc.code if re.fullmatch(r"[a-z][a-z0-9_]{0,80}", exc.code) else "gate_failed"
         report.update(verdict="BLOCKED", findings=[], reasons=[code])
@@ -553,6 +559,13 @@ def _evaluate_model_gate(repo: Path, base: str, head: str, policy_loader, state_
         report.update(verdict="BLOCKED", findings=[], reasons=["gate_input_or_audit_unavailable"])
     finally:
         occurrences.close()
+    _finalize_report(report, ledger_path, reservation)
+    return report
+
+
+def _finalize_report(report, ledger_path, reservation):
+    # A failed completion write can supersede a previously signed verdict.
+    report.pop("report_hash", None)
     if ledger_path is not None and ledger_path.exists():
         try:
             with Ledger(ledger_path, read_only=True) as ledger, ledger.transaction():
@@ -573,4 +586,3 @@ def _evaluate_model_gate(repo: Path, base: str, head: str, policy_loader, state_
     report["outcome_class"] = model_outcome_class(report["verdict"], report["reasons"], report.get("outcome_phase"))
     report["report_hash"] = digest(canonical(report))
     validate_model_report(report)
-    return report

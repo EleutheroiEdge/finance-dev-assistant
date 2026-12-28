@@ -354,10 +354,12 @@ def _http_error(response: httpx.Response, config: Config, headers: dict, deadlin
                     status_name = error.get("code")
                 credentials = [value.removeprefix("Bearer ") for name, value in headers.items()
                                if name.lower() not in {"content-type", "anthropic-version"}]
-                if (isinstance(status_name, str) and re.fullmatch(r"[a-zA-Z][a-zA-Z0-9_]{0,63}", status_name)
-                        and not any(value and value in status_name for value in credentials)):
+                if (provider in {"google", "openai", "anthropic"}
+                        and config.resolved_endpoint == DEFAULT_ENDPOINTS[provider]
+                        and isinstance(status_name, str) and re.fullmatch(r"[a-zA-Z][a-zA-Z0-9_]{0,63}", status_name)
+                        and not any(value and (value in status_name or status_name in value) for value in credentials)):
                     details["provider_status"] = status_name
-                    if config.resolved_endpoint == DEFAULT_ENDPOINTS.get(provider) and set(data) == {"error"}:
+                    if set(data) == {"error"}:
                         if (provider == "google" and status in {400, 401, 402, 403, 404, 429}
                                 and error.get("code", status) in (status, status_name)):
                             if status == 402:

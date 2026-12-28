@@ -211,9 +211,9 @@ def test_the_send_finishing_moves_the_call_to_waiting_for_the_model(packet, tmp_
     assert seen == ["sending", "waiting", "receiving", "validating"]
 
 
-def _cli_review(packet, tmp_path, capsys):
+def _cli_review(packet, tmp_path, capsys, **options):
     config_path, packet_path = tmp_path / "finassist.json", tmp_path / "packet.json"
-    save_config(config_path, model_config())
+    save_config(config_path, model_config(**options))
     packet_path.write_text(json.dumps(packet), encoding="utf-8")
     capsys.readouterr()
     return ["--config", str(config_path), "--audit-dir", str(tmp_path / "state"), "review", "--packet",
@@ -261,17 +261,21 @@ def test_a_timeout_names_the_limit_that_was_in_force(packet, tmp_path):
     assert raised.value.public_details == {"reservation": finished["reservation"], "timeout_seconds": 777}
 
 
-def test_status_cannot_echo_key(packet, tmp_path, monkeypatch, capsys):
+@pytest.mark.parametrize("status", ["prefixSyntheticAlphanumericExample", "Alphanumeric", "CustomHostText"])
+def test_status_cannot_echo_key(packet, tmp_path, monkeypatch, capsys, status):
     key = "SyntheticAlphanumericExample"
     monkeypatch.setenv("OPENAI_API_KEY", key)
-    answer = {"error": {"code": "prefix" + key, "message": key}}
+    answer = {"error": {"code": status, "message": key}}
+    options = ({"endpoint": "https://custom.invalid/v1", "allowed_hosts": ("custom.invalid",)}
+               if status == "CustomHostText" else {})
     transport = httpx.MockTransport(lambda _: httpx.Response(400, json=answer))
     with pytest.raises(AssistantError) as raised:
-        review(packet, tmp_path / "audit.sqlite", transport)
+        review(packet, tmp_path / "audit.sqlite", transport, **options)
     assert "provider_status" not in raised.value.public_details
-    assert key not in json.dumps(events(tmp_path / "audit.sqlite"))
+    audit = json.dumps(events(tmp_path / "audit.sqlite"))
+    assert key not in audit and status not in audit
     monkeypatch.setattr(httpx, "HTTPTransport", lambda **_: httpx.MockTransport(lambda _: httpx.Response(400, json=answer)))
-    arguments = _cli_review(packet, tmp_path, capsys)
+    arguments = _cli_review(packet, tmp_path, capsys, **options)
     assert main(arguments) == 2
     err = capsys.readouterr().err
-    assert "provider_http_error" in err and key not in err
+    assert "provider_http_error" in err and key not in err and status not in err
