@@ -71,6 +71,10 @@ No action needed. Upgrades never edit project configuration or evidence.
    reviewed main commit. **Do not push a tag during development or review.** The
    workflow runs only for pushed `v*` tags; it has no manual, branch or PR trigger.
    The tag must exactly match the version and its commit must be in main.
+   Here the creation ruleset's only bypass is the repository administrator role, so the push
+   prints `Bypassed rule violations` with `Cannot create ref due to creations being restricted`. That
+   line is expected, and it is no licence: a tag is created only for a release whose exact version was
+   approved, each time.
 4. Inspect the build run and download `release-<commit>` from Actions. It contains
    the wheel, sdist, release notes and `release-sbom.spdx.json`. The SBOM inventories source
    manifests, lockfiles and built distributions, including development dependencies;
@@ -87,7 +91,10 @@ No action needed. Upgrades never edit project configuration or evidence.
    byte, and the release notes must be the tag's own. The job then installs that wheel by its hash and runs the whole test
    suite, which refuses to start if it would import the tree instead, and the
    demo. Only when it passes does the `pypi` job run, after any required reviewer
-   approves. That job downloads the same artifact from the same run, checks that
+   approves. Here the `pypi` environment has one required reviewer, the maintainer who leads the
+   release. They approve the job only when an independent review has approved releasing that exact
+   version at that commit, the gates job has passed and C1 (see the release readiness page) has
+   passed on this run's wheel. That job downloads the same artifact from the same run, checks that
    its files have the digest the gates job recorded, records GitHub build/SBOM
    attestations and publishes with short-lived OIDC
    credentials, then attaches the distributions and SBOM to a GitHub Release
