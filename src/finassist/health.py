@@ -5,7 +5,7 @@ from pathlib import Path
 import platform
 
 from . import installed_version
-from .config import Config, config_hash, short_call_limits
+from .config import THINKING_TIMEOUT_HINT, Config, config_hash, short_call_limits, thinking_level_needs_timeout
 from .config_compat import deprecated_options
 from .platform_support import tool_present, private_state_protection
 
@@ -42,6 +42,8 @@ def config_warnings(config: Config, config_path: Path | None = None, *, file_sel
                          "hint": "Every review gets knowledge drawn at random, not the entries the change calls for. "
                                  "That is a control for measurement: outside one, remove knowledge.router and "
                                  "knowledge.random_seed."})
+    if thinking_level_needs_timeout(config.provider, config.thinking_level, config.timeout_seconds):
+        warnings.append({"code": "thinking_level_needs_timeout", "hint": THINKING_TIMEOUT_HINT})
     if config.provider != "offline" and (short := short_call_limits(asdict(config), config.max_packet_bytes)):
         warnings.append({"code": "call_limits_below_packet_limit", "needed": short,
                          "hint": "A request at max_packet_bytes can run out of time or output before it answers. "

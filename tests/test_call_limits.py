@@ -6,9 +6,10 @@ import json
 import pytest
 
 from test_detect_proposal import LAYOUT, PROVIDER, _commit, _proposal, _repo
-from finassist.config import DEFAULT_PACKET_BYTES, LONGEST_CALL_SECONDS, Config, call_limits, short_call_limits
+from finassist.config import DEFAULT_PACKET_BYTES, LONGEST_CALL_SECONDS, Config, call_limits, config_hash, short_call_limits
 from finassist.health import config_warnings
 from finassist.review import ENVELOPE_ALLOWANCE, reserved_usd
+from test_google_thinking import google, payload
 
 
 @pytest.mark.parametrize("packet_bytes,limits", [
@@ -28,6 +29,27 @@ def test_only_a_limit_below_what_is_needed_is_named_and_none_is_lowered():
     assert short_call_limits(stated, 2_400_000) == {"timeout_seconds": 1200}
     assert short_call_limits({"timeout_seconds": 3600, "max_output_tokens": 65_536}, 2_400_000) == {}
     assert short_call_limits(stated, DEFAULT_PACKET_BYTES) == {}
+
+
+@pytest.mark.parametrize("level,seconds,expected", [
+    ("high", 60, True), ("high", 299, True), ("high", 300, False), ("high", 301, False),
+    ("medium", 60, False), ("low", 60, False), ("", 60, False),
+])
+def test_google_thinking_timeout_advice(level, seconds, expected):
+    config = google(thinking_level=level, timeout_seconds=seconds)
+    before = config_hash(config), payload(config)
+    hints = [w["hint"] for w in config_warnings(config) if w["code"] == "thinking_level_needs_timeout"]
+    assert len(hints) == int(expected)
+    if expected:
+        assert "timeout_seconds" in hints[0] and "300" in hints[0] and "thinking_level" in hints[0]
+    assert (config_hash(config), payload(config)) == before
+
+
+@pytest.mark.parametrize("provider", ["openai", "anthropic", "compatible", "ollama", "offline"])
+def test_short_timeout_advice_is_google_specific(provider):
+    # Even before validation rejects a Google-only option, do not recommend it to another provider.
+    config = replace(google(thinking_level="high", timeout_seconds=60), provider=provider)
+    assert all(w["code"] != "thinking_level_needs_timeout" for w in config_warnings(config))
 
 
 def _large_change(tmp_path):

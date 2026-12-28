@@ -141,7 +141,8 @@ def test_private_audit_contains_only_safe_path_and_count(request, tmp_path, name
     with Ledger(case["state"] / "audit.sqlite") as ledger:
         events = ledger.events()
         event = next(e["payload"] for e in events if e["payload"]["event"] == "forbidden_token_file_screened")
-    assert {k: v for k, v in event.items() if k not in {"event_schema", "recorded_at"}} == {"event": "forbidden_token_file_screened", "file_path": expected or str(path), "line_count": 1}
+    assert event["run_id"] == events[0]["payload"]["run_id"]
+    assert {k: v for k, v in event.items() if k not in {"event_schema", "recorded_at", "run_id"}} == {"event": "forbidden_token_file_screened", "file_path": expected or str(path), "line_count": 1}
     assert not holds_number(canonical(events).decode(), "6729102")
     assert str(path) not in canonical(report).decode()
 

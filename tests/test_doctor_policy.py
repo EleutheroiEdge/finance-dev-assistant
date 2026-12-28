@@ -12,6 +12,7 @@ import subprocess
 import pytest
 
 from conftest import command, holds_number
+from test_google_thinking import gate_model
 from test_model_gate import change_policy, run
 from test_model_policy import model_policy
 from finassist import maintenance, model_gate, onboarding, providers, review
@@ -600,3 +601,13 @@ def test_a_request_limit_above_the_default_with_short_call_limits_is_warned(gate
     change_policy(gate_case, max_request_bytes=2_400_000, **limits)
     warnings = {warning["code"]: warning for warning in preflight(gate_case)["warnings"]}
     assert warnings.get("call_limits_below_packet_limit", {}).get("needed") == needed
+
+
+@pytest.mark.parametrize("level,seconds,expected", [
+    ("high", 60, True), ("high", 300, False), ("medium", 60, False),
+])
+def test_gate_warns_about_short_google_thinking_timeout(gate_case, level, seconds, expected):
+    change_policy(gate_case, **gate_model(thinking_level=level, timeout_seconds=seconds)["model_review"])
+    report = preflight(gate_case)
+    assert "thinking_level_needs_timeout" not in codes(report)
+    assert ("thinking_level_needs_timeout" in {w["code"] for w in report["warnings"]}) is expected

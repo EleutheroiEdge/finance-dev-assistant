@@ -69,6 +69,10 @@ def test_advisory_pass_has_structured_evidence_usage_and_policy_approval(gate_ca
     assert "return opening" not in canonical(report).decode()
     with Ledger(gate_case["state"] / "audit.sqlite") as ledger:
         approval = next(e["payload"] for e in ledger.events() if e["payload"]["event"] == "request_approved")
+        events = [row["payload"] for row in ledger.events()]
+        assert events[0]["event"] == "command_started" and events[0]["command"] == "gate"
+        assert events[-1]["event"] == "command_completed" and events[-1]["exit_code"] == 0
+        assert {event["run_id"] for event in events} == {events[0]["run_id"]}
         assert approval["request_sha256"] == report["request_sha256"]
         assert approval["policy_sha256"] == report["policy_sha256"] == gate_case["pin"]
 
@@ -263,3 +267,62 @@ def test_failure_report_schema_and_injection_rejection(gate_case):
     report["report_hash"] = digest(canonical({k: v for k, v in report.items() if k != "report_hash"}))
     with pytest.raises(AssistantError, match="gate_report_invalid"):
         validate_model_report(report)
+
+
+@pytest.mark.parametrize("blocking", [True, False])
+def test_failed_gate_completion_blocks_even_after_verdict(gate_case, monkeypatch, blocking):
+    if blocking:
+        change_policy(gate_case, blocking_severities=["high"])
+    original = Ledger.append
+
+    def fail_completion(self, event):
+        if event["event"] == "command_completed":
+            raise OSError("synthetic write failure")
+        return original(self, event)
+
+    monkeypatch.setattr(Ledger, "append", fail_completion)
+    report, _ = run(gate_case)
+    assert report["verdict"] == "BLOCKED" and not report["findings"]
+    assert report["outcome_class"] == "incomplete"
+    assert report["reasons"] == ["operation_finished_audit_completion_failed"]
+    assert report["spend"]["actual_usd"] == "0.0003"
+
+    with Ledger(gate_case["state"] / "audit.sqlite") as ledger:
+        assert not any(row["payload"]["event"] == "command_completed" for row in ledger.events())
+
+
+@pytest.mark.parametrize("reason", ["unreconciled_model_usage", "gate_report_invalid", "gate_audit_unavailable"])
+def test_final_gate_exit_matches_report(gate_case, monkeypatch, reason):
+    from finassist.errors import AssistantError
+
+    path = gate_case["state"] / "audit.sqlite"
+    if reason == "unreconciled_model_usage":
+        from finassist.review import checked_reply
+
+        def concurrent_reservation(*args, **kwargs):
+            # An existing hold prevents dispatch. Seed one after this call has settled.
+            data = checked_reply(*args, **kwargs)
+            with Ledger(path) as ledger:
+                ledger.reserve(Decimal("0.0001"), Decimal(1), Decimal(1))
+            return data
+        monkeypatch.setattr("finassist.model_gate.checked_reply", concurrent_reservation)
+    elif reason == "gate_report_invalid":
+        def reject_pass(report):
+            if report["verdict"] == "PASS":
+                raise AssistantError("gate_report_invalid")
+            validate_model_report(report)
+        monkeypatch.setattr("finassist.model_gate.validate_model_report", reject_pass)
+    else:
+        def fail_read(*args, **kwargs):
+            if kwargs.get("read_only"):
+                raise OSError("synthetic audit read failure")
+            return Ledger(*args, **kwargs)
+        monkeypatch.setattr("finassist.model_gate.Ledger", fail_read)
+
+    report, calls = run(gate_case)
+    assert len(calls) == 1
+    assert report["verdict"] == "BLOCKED" and reason in report["reasons"]
+    validate_model_report(report)
+    with Ledger(path) as ledger:
+        completed, = (e["payload"] for e in ledger.events() if e["payload"]["event"] == "command_completed")
+    assert completed["exit_code"] == EXIT_CODES[report["verdict"]]

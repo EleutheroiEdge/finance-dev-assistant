@@ -14,7 +14,7 @@ from finassist.ledger import Ledger
 from finassist.providers import invoke, request_identity, request_shape
 from finassist.review import PolicyRequestApproval, call_model, review_schema
 from finassist.scope import build_packet
-from finassist.security import canonical
+from finassist.security import canonical, digest
 from test_providers_review import envelope, model_config, response
 
 
@@ -75,6 +75,7 @@ def test_policy_approval_event_precedes_request_and_has_no_source_or_key(reposit
         ]
         assert events[1]["approved_by"] == "policy"
         assert events[1]["request_sha256"] == identity
+        assert events[2]["body_sha256"] == digest(request_identity(*request_shape(config, system, packet, schema))[1])
         assert events[1]["policy_sha256"] == "a" * 64
         serialized = canonical(events)
         assert b"fictional-provider-value" not in serialized and b"return opening" not in serialized
@@ -155,3 +156,12 @@ def test_budget_failure_never_records_policy_approval(repository, tmp_path, monk
                    policy_approval=PolicyRequestApproval("a" * 64, identity))
     with Ledger(path) as ledger:
         assert ledger.events() == [] and ledger.open_reservations() == []
+
+
+def test_legacy_request_without_body_digest(tmp_path):
+    path = tmp_path / "old.sqlite"
+    with Ledger(path) as ledger:
+        ledger.append({"event": "review_requested", "reservation": "prior"})
+    with Ledger(path, read_only=True) as ledger:
+        assert ledger.verify() == 1
+        assert "body_sha256" not in ledger.events()[0]["payload"]

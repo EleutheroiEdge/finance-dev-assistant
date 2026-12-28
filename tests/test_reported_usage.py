@@ -323,7 +323,7 @@ def test_reading_usage_never_raises(provider):
     for body in NOT_OBJECTS:
         assert read_usage(provider, body) is None
     if provider != "ollama":  # Ollama's counts sit in the body itself.
-        for value in ([1], "usage", 7, 1.5, True):
+        for value in ([], "", 0, False, [1], "usage", 7, 1.5, True):
             assert read_usage(provider, {block: value}) is None
         assert read_usage(provider, {block: {}}) == Usage()
     assert read_usage(provider, {}) == Usage()
@@ -374,19 +374,20 @@ def test_a_failed_settlement_keeps_its_own_error_and_its_reservation(repository,
         raise ValueError("synthetic settlement failure")
 
     monkeypatch.setattr(Ledger, "settle", failing)
-    with pytest.raises(ValueError, match="synthetic settlement failure"):
+    with pytest.raises(AssistantError, match="usage_settlement_failed") as caught:
         call(repository, tmp_path, monkeypatch, good)
     monkeypatch.undo()
     open_rows, costs, finished = ledger_state(tmp_path)
     assert len(open_rows) == 1 and costs == []
-    assert finished["billing"] == "unknown" and finished["code"] == "operation_failed"
+    assert finished["billing"] == "unknown" and finished["code"] == "usage_settlement_failed"
+    assert caught.value.public_details["reservation"] == open_rows[0]["id"]
 
 
-def test_a_body_that_is_not_json_is_still_a_transport_failure(repository, tmp_path, monkeypatch):
-    with pytest.raises(AssistantError, match="provider_transport_failed"):
+def test_a_body_that_is_not_json_has_a_distinct_code(repository, tmp_path, monkeypatch):
+    with pytest.raises(AssistantError, match="provider_invalid_json"):
         call(repository, tmp_path, monkeypatch, lambda _packet: {"content": b'{"usage": {"input_tokens": 1'})
     open_rows, costs, finished = ledger_state(tmp_path)
-    assert len(open_rows) == 1 and costs == [] and finished["code"] == "provider_transport_failed"
+    assert len(open_rows) == 1 and costs == [] and finished["code"] == "provider_invalid_json"
 
 
 # A reply that kept one count: the gate report shows the count it had, as before, and the spend stays held.
@@ -406,3 +407,103 @@ def test_the_hint_sends_to_reconciliation_only_while_the_reservation_is_open(cod
     fix = hints()[code]["fix"]
     assert "`finassist audit`" in fix and "`unresolved`" in fix and "`finassist reconcile-budget`" in fix
     assert "reported no usage" not in fix
+
+
+@pytest.mark.parametrize("provider,status,error,expected,free", [
+    ("google", 429, {"status": "RESOURCE_EXHAUSTED"}, "provider_http_rate_limited", True),
+    ("google", 402, {"code": "payment_required"}, "provider_quota_refused", True),
+    ("google", 402, {"status": "PAYMENT_REQUIRED"}, "provider_quota_refused", True),
+    ("google", 400, {"status": "INVALID_ARGUMENT"}, "provider_http_error", True),
+    ("google", 401, {"status": "UNAUTHENTICATED"}, "provider_http_unauthorized", True),
+    ("google", 404, {"status": "NOT_FOUND"}, "provider_http_not_found", True),
+    ("google", 408, {"status": "DEADLINE_EXCEEDED"}, "provider_timeout", False),
+    ("google", 403, {"status": "PERMISSION_DENIED"}, "provider_http_forbidden", True),
+    ("google", 503, {"status": "UNAVAILABLE"}, "provider_http_server_error", False),
+    ("openai", 429, {"code": "insufficient_quota"}, "provider_quota_refused", False),
+    ("openai", 429, {"code": "credit_balance_exhausted"}, "provider_quota_refused", False),
+    ("openai", 429, {"code": "rate_limit_exceeded"}, "provider_http_rate_limited", False),
+    ("anthropic", 402, {"type": "billing_error"}, "provider_http_error", False),
+    ("compatible", 429, {"code": "insufficient_quota"}, "provider_http_rate_limited", False),
+])
+def test_refusal_billing(repository, tmp_path, monkeypatch, provider, status, error, expected, free):
+    config = review_config(provider)
+    if config.key_name:
+        monkeypatch.setenv(config.key_name, "fictional")
+    packet = build_packet(*repository, Config())
+    sent = []
+
+    def refuse(request):
+        sent.append(request)
+        return httpx.Response(status, json={"error": error})
+
+    with pytest.raises(AssistantError, match=expected) as caught:
+        review_packet(packet, config, tmp_path / "audit.db", network_approved=True,
+                      approved_packet_hash=packet["packet_hash"], transport=httpx.MockTransport(refuse))
+    open_rows, costs, finished = ledger_state(tmp_path)
+    assert caught.value.public_details["reservation"] == finished["reservation"]
+    assert len(sent) == 1 and finished["code"] == expected
+    assert costs == ([Decimal(0)] if free else [])
+    assert len(open_rows) == (0 if free else 1)
+    assert finished["billing"] == ("settled" if free else "unknown")
+
+
+def test_google_explicit_zero_with_thoughts():
+    assert read_usage("google", {"usageMetadata": dict(THOUGHT_ONLY, candidatesTokenCount=0)}) == Usage(100, 4096, 4096)
+    assert read_usage("google", {"usageMetadata": dict(THOUGHT_ONLY, candidatesTokenCount=False)}) == Usage(100)
+
+
+def test_free_local_call_without_counts_stays_open(repository, tmp_path):
+    config = replace(model_config(), provider="ollama", input_usd_per_million=0, output_usd_per_million=0)
+    packet = build_packet(*repository, Config())
+    with pytest.raises(AssistantError, match="provider_incomplete"):
+        review_packet(packet, config, tmp_path / "audit.db", network_approved=True,
+                      approved_packet_hash=packet["packet_hash"],
+                      transport=httpx.MockTransport(lambda _: httpx.Response(200, json={"done": False})))
+    open_rows, costs, finished = ledger_state(tmp_path)
+    assert len(open_rows) == 1 and not costs and finished["billing"] == "unknown"
+
+
+@pytest.mark.parametrize("kind", ["custom", "not_json", "oversized", "timeout", "conflict", "mixed", "empty"])
+def test_uncertain_google_error_stays_reserved(repository, tmp_path, monkeypatch, kind):
+    config = review_config("google")
+    monkeypatch.setenv(config.key_name, "fictional")
+    if kind == "custom":
+        config = replace(config, endpoint="https://models.example", allowed_hosts=("models.example",))
+    packet = build_packet(*repository, Config())
+
+    def chunks():
+        yield b'{"error":'
+        raise httpx.ReadTimeout("interrupted")
+
+    def refuse(_request):
+        error = {"status": "RESOURCE_EXHAUSTED", "code": 429}
+        if kind == "not_json":
+            return httpx.Response(429, content=b"bad")
+        if kind == "timeout":
+            return httpx.Response(429, content=chunks())
+        if kind == "oversized":
+            error["message"] = "x" * 65537
+        if kind == "conflict":
+            error["code"] = 503
+        body = {"error": {} if kind == "empty" else error}
+        if kind == "mixed":
+            body["usageMetadata"] = {}
+        return httpx.Response(429, json=body)
+
+    with pytest.raises(AssistantError) as caught:
+        review_packet(packet, config, tmp_path / "audit.db", network_approved=True,
+                      approved_packet_hash=packet["packet_hash"], transport=httpx.MockTransport(refuse))
+    open_rows, costs, finished = ledger_state(tmp_path)
+    assert len(open_rows) == 1 and not costs and finished["billing"] == "unknown"
+    assert caught.value.public_details["http_status"] == finished["http_status"] == 429
+
+
+def test_gate_shows_zero_for_unbilled_refusal(gate_case, monkeypatch):  # noqa: F811
+    monkeypatch.setenv("GEMINI_API_KEY", "fictional-provider-value")
+    change_policy(gate_case, provider="google", endpoint="https://generativelanguage.googleapis.com/v1beta",
+                  allowed_host="generativelanguage.googleapis.com", api_key_env="GEMINI_API_KEY")
+    transport = httpx.MockTransport(lambda _: httpx.Response(402, json={"error": {"status": "payment_required"}}))
+    report = model_gate(gate_case["repo"], gate_case["base"], gate_case["head"], "gate-policy.json",
+                        gate_case["pin"], gate_case["state"], transport=transport)
+    assert report["reasons"] == ["provider_quota_refused"] and report["verdict"] == "BLOCKED"
+    assert report["spend"]["actual_usd"] == "0" and "reason_details" not in report

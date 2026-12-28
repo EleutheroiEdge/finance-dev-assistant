@@ -24,6 +24,7 @@ Provider settings:
   and custom Responses services. Built-in Anthropic/Google use their native header.
 - `thinking_level`: `google` only; `low`, `medium` or `high`, sent as the request's
   `thinkingConfig.thinkingLevel`. Empty, the default, sends none and the model uses its own.
+  For the high thinking level, set timeout_seconds to at least 300 even for small requests.
   A thinking model counts its thinking inside `max_output_tokens`, so on a large packet it can
   spend the whole limit thinking and return no answer (`provider_incomplete`, billed in full).
   A lower level leaves more of the limit for the answer; so does a higher `max_output_tokens`.
@@ -54,7 +55,8 @@ is settled too, and still refused with that code. Attempts whose cost is unknown
 (a failed transport, a reply that is not JSON, or one without usage) remain
 reserved until `reconcile-budget --reservation ID --actual-usd AMOUNT` records
 user-verified cost. Missing, zero or implausibly large usage also remains
-reserved. Self-hosted Ollama with zero configured rates settles at zero; that is
+reserved. Self-hosted Ollama with zero configured rates needs at least one valid
+count to settle at zero on a plain review. Without counts it stays open. That is
 your cost assumption, not a promise that hosting is free.
 
 Where a provider reports thinking tokens on their own (google's
@@ -72,6 +74,16 @@ No live provider compatibility or comparative-quality result is implied by the
 mocked protocol contract tests. Use a synthetic, reviewed outgoing request for your first live check.
 
 Cached and reasoning token prices may differ from configured rates; reconcile with actual billing. No automatic fallback is selected. See the [threat model](threat-model.md).
+
+A gate that reaches the model call records a command lifecycle under `gate`.
+The `review_requested` event includes `body_sha256` for the exact serialized
+request body. Older records may omit this field. The policy request digest
+also binds the destination and header names and is a separate identity.
+For history scoring use finding IDs from the evaluation, which now bind
+the case and trial as well as the finding in the original gate report.
+Each finding keeps the report's ID in `gate_finding_id`. Its evaluation ID is
+`f-` followed by the SHA-256 hex digest of canonical JSON
+`[case_id, trial, gate_finding_id]`.
 
 ## Progress and stalled connections
 
@@ -181,18 +193,53 @@ is tested by doctor. Provider failures use this stable mapping:
 | HTTP 403 | provider_http_forbidden |
 | HTTP 404 | provider_http_not_found |
 | HTTP 408 or client timeout | provider_timeout |
-| HTTP 429 | provider_http_rate_limited |
+| Recognized credit or spending refusal (Google 402 only, Google 429 remains rate limited) | provider_quota_refused |
+| Other HTTP 429 | provider_http_rate_limited |
 | HTTP 5xx | provider_http_server_error |
 | Other non-200 HTTP status | provider_http_error |
 | Connection or protocol failure | provider_connection_failed |
 | Keep-alive probes unanswered for about `stall_seconds` | provider_stalled |
-| Malformed response data or other HTTP transport error | provider_transport_failed |
+| HTTP 200 without usable JSON | provider_invalid_json |
+| Other HTTP transport error | provider_transport_failed |
 
-HTTP failures include http_status. Gate v2 reports preserve that safe numeric field
+HTTP failures include http_status. Errors and model_call_finished events also retain
+provider_status only at the default Google, OpenAI and Anthropic endpoints.
+The identifier must neither contain a credential nor be a substring of one.
+The error must supply a short ASCII identifier (up to 64 letters,
+digits or underscores, starting with a letter). Free-text messages are discarded. Gate v2 reports omit reason_details for provider_quota_refused. Look up the
+HTTP status in model_call_finished. For existing HTTP codes the gate preserves the numeric field
 in reason_details: [{code, http_status}], with the code also in reasons. Response
 bodies/headers and transport exception text never appear. Redirects are not followed,
 no retries occur, and unknown billable reservations remain held until actual cost
 is reconciled.
+
+An unexpected ledger failure while settling returns `usage_settlement_failed`.
+Run `finassist audit` before any further action. An error during the call
+includes the reservation identifier. Check its state before reconciliation.
+
+### Refused requests
+
+Only a standalone error envelope at the default endpoint can trigger the quota rule.
+All examples are synthetic and untested against live providers. A refusal never
+causes a retry or a change of key.
+
+- [Google API errors](https://aistudio.google.com/docs/api-errors) distinguish
+  depleted credit (402, `provider_quota_refused`) from rate or quota limits
+  (429, `provider_http_rate_limited`). Under the [Gemini billing table](https://aistudio.google.com/docs/billing#am-i-charged-for-failed-requests),
+  the default Google endpoint settles 400, 401, 402, 403, 404 and 429 at zero
+  only for a bounded standalone error with a valid status identifier and
+  no conflicting code. A timeout, 408, 5xx, unreadable error or ambiguous
+  envelope stays reserved. A zero charge does not imply a retry is safe.
+- [OpenAI error codes](https://developers.openai.com/api/docs/guides/error-codes)
+  distinguish HTTP 429 credit, spending and usage limits from rate limits.
+  The adapter checks `error.code` for an explicit credit, spending or usage
+  limit code and also accepts `insufficient_quota` in that field. A broad
+  `error.type` of `insufficient_quota` alone does not trigger this classification.
+  The reservation remains open in either case.
+- [Anthropic errors](https://platform.claude.com/docs/en/api/errors) can indicate
+  payment problems or multiple kinds of limits. No automatic settlement applies.
+  Likewise a bare 403, compatible endpoints, custom hosts, connection loss and
+  server failures leave the reservation open.
 
 ### Commands that use a selected key
 

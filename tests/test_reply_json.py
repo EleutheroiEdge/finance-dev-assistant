@@ -194,7 +194,7 @@ def test_a_token_count_that_only_rounding_makes_a_count_is_not_one(repository, t
         '"input_tokens": 100', '"input_tokens": 100.0000000000000001')
     transport = httpx.MockTransport(lambda _request: httpx.Response(
         200, content=body.encode(), headers={"content-type": "application/json"}))
-    with pytest.raises(AssistantError, match="^provider_transport_failed$"):
+    with pytest.raises(AssistantError, match="^provider_invalid_json$"):
         review_packet(packet, model_config(), tmp_path / "audit.db", network_approved=True,
                       approved_packet_hash=packet["packet_hash"], transport=transport)
     with Ledger(tmp_path / "audit.db") as ledger:
@@ -205,9 +205,9 @@ ENVELOPES = {**NOT_JSON, "usage_that_is_no_number": json.dumps(envelope("{}")).r
 
 
 @pytest.mark.parametrize("text", ENVELOPES.values(), ids=ENVELOPES.keys())
-def test_a_provider_envelope_like_that_is_a_transport_failure(monkeypatch, text):
+def test_a_provider_envelope_like_that_has_a_distinct_code(monkeypatch, text):
     monkeypatch.setenv("OPENAI_API_KEY", "fictional")
     transport = httpx.MockTransport(lambda _request: httpx.Response(
         200, content=text.encode(), headers={"content-type": "application/json"}))
-    with pytest.raises(AssistantError, match="^provider_transport_failed$"):
+    with pytest.raises(AssistantError, match="^provider_invalid_json$"):
         invoke(model_config(), "system", {}, review_schema(), network_approved=True, transport=transport)

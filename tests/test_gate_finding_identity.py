@@ -54,11 +54,12 @@ def test_legacy_report_remains_readable_but_cannot_claim_v2_ids(gate_case):
         validate_model_report(signed(legacy))
 
 
-def test_history_uses_the_same_gate_finding_identity(gate_case):
+def test_history_binds_the_gate_finding_identity_to_the_case_and_trial(gate_case):
     from pathlib import Path
     import json
     from test_history_evaluation import execute, model_suite
     result, _ = execute(gate_case, model_suite(gate_case), trials=1)
     trial = result["cases"][0]["runs"][0]
     report = json.loads((Path(result["journal"]).parent / trial["report_file"]).read_bytes())
-    assert trial["findings"][0]["id"] == report["findings"][0]["id"]
+    bound = [result["cases"][0]["id"], trial["trial"], report["findings"][0]["id"]]
+    assert trial["findings"][0]["id"] == "f-" + digest(canonical(bound))

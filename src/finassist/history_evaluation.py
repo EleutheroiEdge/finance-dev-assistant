@@ -26,7 +26,8 @@ def check_result_capacity(result: dict, prepared: list[dict], trials: int) -> No
     for source in prepared:
         longest = max((item["path"] for item in source["packet"]["files"]),
                       key=lambda path: len(canonical(path)))
-        finding = {"id": "f-" + "f" * 64, "path": longest, "severity": "critical"}
+        finding = {"id": "f-" + "f" * 64, "gate_finding_id": "f-" + "f" * 64,
+                   "path": longest, "severity": "critical"}
         # At most50 findings per gate response; metadata/reasons/report reference
         # are bounded independently. Canonical length counts Unicode escaping.
         bound += trials * (50 * (len(canonical(finding)) + 1) + 2048)
@@ -126,9 +127,12 @@ def evaluate_history(suite: dict, suite_directory: Path, config: Config, state_d
             run["reason"] = report["reasons"]
             if report["verdict"] in {"PASS", "FAIL"}:
                 run["status"] = "complete"
-                run["findings"] = [{"id": finding["id"],
-                                    "path": finding["file"], "severity": finding["severity"]}
-                                   for finding in report["findings"]]
+                # Gate identities bind a request. Evaluation identities also bind the case and trial.
+                run["findings"] = [
+                    {"id": "f-" + digest(canonical([case["id"], run["trial"], finding["id"]])),
+                     "gate_finding_id": finding["id"], "path": finding["file"], "severity": finding["severity"]}
+                    for finding in report["findings"]
+                ]
             write_private(journal, canonical(_signed(result)) + b"\n", replace=True)
             if run["status"] == "blocked":
                 return _signed(result)

@@ -113,7 +113,7 @@ def test_an_unexpected_failure_after_the_reply_blocks_without_its_text(gate_case
     def broken(_text):
         raise RuntimeError("PRIVATE-SYNTHETIC-FAILURE /home/someone/secret-path")
 
-    monkeypatch.setattr("finassist.model_gate.reply_json", broken)
+    monkeypatch.setattr("finassist.review.reply_json", broken)
     report, calls = run(gate_case)
     assert report["verdict"] == "BLOCKED" and EXIT_CODES["BLOCKED"] == 2 and len(calls) == 1
     assert report["reasons"] == ["gate_input_or_audit_unavailable"] and report["findings"] == []

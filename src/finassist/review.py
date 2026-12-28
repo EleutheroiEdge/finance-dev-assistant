@@ -21,7 +21,7 @@ from .hidden_text import Waiting, render_controls
 from .knowledge_review import knowledge_instructions, knowledge_trace
 from .ledger import Ledger
 from .liveness import watch
-from .providers import Usage, invoke, reply_json, request_identity, request_shape
+from .providers import UnbilledRefusal, Usage, invoke, reply_json, request_identity, request_shape
 from .scope import WITHHELD_REASON, triage, verify_packet, review_omissions
 from .security import canonical, check_context_document, check_credentials, check_output_document, digest
 
@@ -134,9 +134,14 @@ def call_model(
     token_guard=None,
     repo: Path | None = None,
     on_usage=None,
+    on_ready=None,
 ):
     """Reserve, send and settle one model call. `on_usage(reservation, usage)` hears the usage that settled the
-    reservation as soon as it settles, also when the answer is refused afterwards."""
+    reservation as soon as it settles, also when the answer is refused afterwards.
+
+    After preflight passes and before the request, on_ready() lets the caller create its state directory
+    and command record. A preflight refusal never calls it.
+    """
     waiting = Waiting()  # Hidden characters are refused after every other check, and before any spend is reserved.
     verify_packet(packet, config, waiting=waiting)
     config.validate()
@@ -210,6 +215,8 @@ def call_model(
     )
     if token_guard is not None:
         token_guard.recheck(packet, system)
+    if on_ready is not None:
+        on_ready()  # Only now may a gate create its command record and state directory.
     with Ledger(ledger_path) as ledger:
         ledger.verify()
         if token_guard is not None:
@@ -234,6 +241,7 @@ def call_model(
         ledger.append(
             {
                 "event": "review_requested",
+                "body_sha256": digest(request_body),
                 "reservation": reservation,
                 "packet_hash": packet["packet_hash"],
                 "provider": config.provider,
@@ -244,6 +252,14 @@ def call_model(
             }
         )
         out_of_bounds = False
+
+        def settle(amount: Decimal) -> None:
+            try:
+                ledger.settle(reservation, amount)
+            except AssistantError:
+                raise
+            except Exception:
+                raise AssistantError("usage_settlement_failed", {"reservation": reservation}) from None
 
         def account(usage: Usage) -> None:
             """Record and settle the usage the reply reports, before its answer is judged: a refused answer was
@@ -261,7 +277,7 @@ def call_model(
             if price_in == price_out == 0 and (
                 policy_approval is None or (usage.input_tokens is not None and usage.output_tokens is not None)
             ):
-                ledger.settle(reservation, Decimal(0))
+                settle(Decimal(0))
             elif usage.input_tokens is not None and usage.output_tokens is not None:
                 # Thinking tokens are inside output_tokens and paid at the output price.
                 actual = (
@@ -271,7 +287,7 @@ def call_model(
                     ledger.append({"event": "provider_usage_out_of_bounds", "reservation": reservation})
                     out_of_bounds = True
                     return
-                ledger.settle(reservation, actual)
+                settle(actual)
             else:
                 return
             progress.billing = "settled"
@@ -281,12 +297,51 @@ def call_model(
         # The status file and the progress events cover the call and its settlement; billing stays unknown in
         # them unless the reservation settles.
         with watch(ledger_path.parent, config, audit=ledger.append, reservation=reservation) as progress:
-            result = invoke(config, system, packet, schema, network_approved=True, transport=transport,
-                            approved_request_hash=policy_approval.request_sha256 if policy_approval else None,
-                            progress=progress, on_usage=account)
+            try:
+                result = invoke(config, system, packet, schema, network_approved=True, transport=transport,
+                                approved_request_hash=request_hash,
+                                progress=progress, on_usage=account)
+            except UnbilledRefusal:
+                settle(Decimal(0))
+                progress.billing = "settled"
+                raise
             if out_of_bounds:
                 raise AssistantError("provider_usage_exceeds_limit")
         return result, reservation
+
+
+def _contains_key(value, key: str) -> bool:
+    """Inspect decoded strings, so JSON escaping cannot hide a literal key."""
+    if isinstance(value, str):
+        return key in value
+    if isinstance(value, dict):
+        return any(_contains_key(name, key) or _contains_key(item, key) for name, item in value.items())
+    if isinstance(value, list):
+        return any(_contains_key(item, key) for item in value)
+    return False
+
+
+def checked_reply(text: str, packet: dict, config: Config, token_guard, *, key: str = "",
+                  extra_patterns: tuple[str, ...] = ()) -> dict:
+    """Apply the common reply checks, preserving each route's extra screens."""
+    if key and key in text:
+        raise AssistantError("gate_provider_echoed_key")
+    try:
+        data = reply_json(text)
+    except ValueError as exc:
+        raise AssistantError("review_json_invalid") from exc
+    if key and _contains_key(data, key):
+        raise AssistantError("gate_provider_echoed_key")
+    if config.control_character_paths:  # A quote of a listed file shows its controls as it was sent them.
+        data = render_controls(data)
+        if key and _contains_key(data, key):  # The escapes it writes can complete the key.
+            raise AssistantError("gate_provider_echoed_key")
+    unseen = Waiting()  # A hidden character in a reply is refused after its other checks.
+    validate_review(data, packet, extra_patterns=extra_patterns, config=config, waiting=unseen)
+    if token_guard is not None:
+        screen_review_output(data, token_guard.snapshot)
+    unseen.release()
+    return data
 
 
 def review_packet(
@@ -341,16 +396,10 @@ def review_packet(
         repo=repo,
     )
     try:
-        data = reply_json(result.text)
-    except ValueError as exc:
-        raise AssistantError("review_json_invalid") from exc
-    if config.control_character_paths:  # A quote of a listed file shows its controls as it was sent them.
-        data = render_controls(data)
-    unseen = Waiting()  # A hidden character in a reply is refused after its other checks, as one in a request is.
-    validate_review(data, packet, extra_patterns=config.extra_sensitive_patterns, config=config, waiting=unseen)
-    if token_guard is not None:
-        screen_review_output(data, token_guard.snapshot)
-    unseen.release()
+        data = checked_reply(result.text, packet, config, token_guard, extra_patterns=config.extra_sensitive_patterns)
+    except AssistantError as exc:
+        exc.public_details["reservation"] = reservation
+        raise
     report = {
         "schema_version": REVIEW_REPORT_VERSION,
         "status": PARTIAL_STATUS

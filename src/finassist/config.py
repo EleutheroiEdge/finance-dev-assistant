@@ -98,6 +98,16 @@ def short_call_limits(stated: dict, packet_bytes: int) -> dict:
     return {name: value for name, value in call_limits(packet_bytes).items() if stated[name] < value}
 
 
+THINKING_TIMEOUT_HINT = (
+    "Google's high thinking level can take longer even for small requests. "
+    "Set timeout_seconds to at least 300 or lower thinking_level."
+)
+
+
+def thinking_level_needs_timeout(provider: str, level: str, seconds: int) -> bool:
+    return provider == "google" and level == "high" and seconds < 300
+
+
 def valid_model(model: str) -> bool:
     """The model identifiers a configuration accepts; the status reader uses the same rule."""
     import re

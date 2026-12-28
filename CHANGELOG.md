@@ -2,6 +2,25 @@
 
 All notable changes to finledgerpoli are documented here, following [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## 0.15.0 - Unreleased
+
+### Upgrading
+
+- A zero-price reply with no counts now keeps its reservation open. Google
+  candidate counts of zero allow reported thinking tokens to settle.
+- Use evaluation finding IDs when labeling trials. Request records now carry
+  the body digest and model gate calls record their command lifecycle.
+  Finding IDs in older evaluation files cannot be joined to the new IDs.
+  Rerun both sides of a comparison that spans this change.
+- Doctor and gate preflight warn with thinking_level_needs_timeout when
+  Google uses high thinking with timeout_seconds below 300.
+- For `usage_settlement_failed`, check the reservation with `finassist audit`.
+- Google 402 reports `provider_quota_refused`, while 429 remains a rate limit.
+  Recognized Google refusals can now settle at zero. Check the reservation
+  before another call. A failed gate completion audit blocks the verdict.
+- Handle `provider_invalid_json` separately from transport failures. HTTP errors
+  can include a bounded provider status identifier.
+
 ## 0.14.0 - 2026-12-23
 
 ### Upgrading

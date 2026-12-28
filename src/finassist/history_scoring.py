@@ -77,6 +77,11 @@ def validate_history_evaluation(evaluation: dict) -> None:
                 if not isinstance(finding, dict):
                     raise AssistantError("history_findings_invalid")
                 name = identifier(finding.get("id"))
+                if "gate_finding_id" in finding:
+                    gate_id = finding["gate_finding_id"]
+                    if (not isinstance(gate_id, str) or not re.fullmatch(r"f-[0-9a-f]{64}", gate_id)
+                            or name != "f-" + digest(canonical([case["id"], index, gate_id]))):
+                        raise AssistantError("history_findings_invalid")
                 if name in ids:
                     raise AssistantError("history_findings_invalid")
                 ids.add(name)

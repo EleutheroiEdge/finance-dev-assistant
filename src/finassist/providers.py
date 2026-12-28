@@ -13,7 +13,7 @@ from urllib.parse import quote
 
 import httpx
 
-from .config import Config
+from .config import DEFAULT_ENDPOINTS, Config
 from .errors import AssistantError, network_not_approved
 from .liveness import SILENT, keepalive_options, lost_connection, trace
 from .security import canonical, digest
@@ -135,15 +135,18 @@ def read_usage(provider: str, data) -> Usage | None:
     """
     if not isinstance(data, dict):
         return None
-    usage = data if provider == "ollama" else data.get("usageMetadata" if provider == "google" else "usage") or {}
+    usage = data if provider == "ollama" else data.get("usageMetadata" if provider == "google" else "usage")
+    if usage is None:
+        usage = {}
     if not isinstance(usage, dict):
         return None
     if provider == "google":
         # Include thought tokens when supplied; missing usage remains unreconciled.
         thoughts_raw = usage.get("thoughtsTokenCount", 0)
         thoughts = 0 if thoughts_raw == 0 and type(thoughts_raw) is int else _usage(thoughts_raw)
-        if "candidatesTokenCount" in usage:
-            output = _usage(usage["candidatesTokenCount"])
+        candidates = usage.get("candidatesTokenCount")
+        if "candidatesTokenCount" in usage and not (type(candidates) is int and candidates == 0):
+            output = _usage(candidates)
         else:
             # A reply cut off while thinking reports its thoughts and no candidate count: it wrote none.
             # With no thought count either, nothing is known.
@@ -319,6 +322,56 @@ def parse_response(provider: str, data: dict) -> ModelResult:
     return ModelResult(text, usage.input_tokens, usage.output_tokens, usage.thinking_tokens)
 
 
+class UnbilledRefusal(AssistantError):
+    """A documented zero-charge response, regardless of its error category."""
+
+
+_OPENAI_QUOTA = frozenset({
+    "credit_balance_exhausted", "organization_spend_limit_exceeded", "project_spend_limit_exceeded",
+    "api_key_spend_limit_exceeded", "organization_usage_limit_exceeded", "insufficient_quota",
+})
+
+
+def _http_error(response: httpx.Response, config: Config, headers: dict, deadline: float) -> AssistantError:
+    """Retain the status even when the bounded error envelope cannot be read."""
+    provider = config.provider
+    status = response.status_code
+    key = status if status in HTTP_ERROR_CODES else 5 if 500 <= status <= 599 else 0
+    details = {"http_status": status}
+    try:
+        body = bytearray()
+        for block in response.iter_bytes():
+            if len(body) + len(block) > 65536 or time.monotonic() > deadline:
+                break
+            body.extend(block)
+        else:
+            data = reply_json(bytes(body))
+            error = data.get("error") if isinstance(data, dict) else None
+            if isinstance(error, dict):
+                field = {"google": "status", "anthropic": "type"}.get(provider, "code")
+                status_name = error.get(field)
+                if provider == "google" and status_name is None:
+                    status_name = error.get("code")
+                credentials = [value.removeprefix("Bearer ") for name, value in headers.items()
+                               if name.lower() not in {"content-type", "anthropic-version"}]
+                if (provider in {"google", "openai", "anthropic"}
+                        and config.resolved_endpoint == DEFAULT_ENDPOINTS[provider]
+                        and isinstance(status_name, str) and re.fullmatch(r"[a-zA-Z][a-zA-Z0-9_]{0,63}", status_name)
+                        and not any(value and (value in status_name or status_name in value) for value in credentials)):
+                    details["provider_status"] = status_name
+                    if set(data) == {"error"}:
+                        if (provider == "google" and status in {400, 401, 402, 403, 404, 429}
+                                and error.get("code", status) in (status, status_name)):
+                            if status == 402:
+                                return UnbilledRefusal("provider_quota_refused", details)
+                            return UnbilledRefusal(HTTP_ERROR_CODES[key], details)
+                        if provider == "openai" and status == 429 and status_name in _OPENAI_QUOTA:
+                            return AssistantError("provider_quota_refused", details)
+    except (ValueError, httpx.HTTPError):
+        pass
+    return AssistantError(HTTP_ERROR_CODES[key], details)
+
+
 def invoke(
     config: Config,
     system: str,
@@ -331,9 +384,14 @@ def invoke(
     progress=None,
     on_usage=None,
 ) -> ModelResult:
-    """Send one approved request and read its reply. `progress` (a liveness.Monitor) hears each phase and every
-    block received; only `timeout_seconds` stops a slow or silent call. `on_usage` hears the usage the reply
-    reports as soon as it is read, before the answer is judged, so a refused answer's charge can still settle."""
+    """Send one approved request and read its reply.
+
+    The progress monitor reports phases and received blocks without imposing an idle limit.
+    The HTTP client applies timeout_seconds to network operations. We also check elapsed
+    time as blocks arrive. With stall_seconds enabled, TCP probes on the default transport
+    can detect a lost connection sooner. A silent model can still have a live connection.
+    on_usage receives reported usage before answer validation so a refusal can still settle.
+    """
     progress = SILENT if progress is None else progress
     config.validate()
     if not config.allow_network or not network_approved:
@@ -355,11 +413,7 @@ def invoke(
             with client.stream("POST", url, headers=headers, content=body,
                                extensions={"trace": trace(progress)}) as response:
                 if response.status_code != 200:
-                    # Never print a provider response body: it may echo credentials or input.
-                    details = {"http_status": response.status_code}
-                    status = response.status_code
-                    key = status if status in HTTP_ERROR_CODES else 5 if 500 <= status <= 599 else 0
-                    raise AssistantError(HTTP_ERROR_CODES[key], details)
+                    raise _http_error(response, config, headers, started + config.timeout_seconds)
                 progress.phase("receiving")
                 chunks, length = [], 0
                 for block in response.iter_bytes():
@@ -371,7 +425,10 @@ def invoke(
                     chunks.append(block)
                     progress.received(len(block))
         progress.phase("validating")
-        data = reply_json(b"".join(chunks))
+        try:
+            data = reply_json(b"".join(chunks))
+        except ValueError:
+            raise AssistantError("provider_invalid_json", {"http_status": 200}) from None
     except httpx.TimeoutException as exc:
         # The system timing out an established connection (keep-alive probes unanswered) arrives here too: since
         # Python 3.10 an OSError with ETIMEDOUT is a TimeoutError, and httpcore maps that to ReadTimeout or
@@ -389,7 +446,8 @@ def invoke(
     usage = read_usage(config.provider, data)
     limit = config.max_output_tokens
     exceeded = usage is not None and usage.output_tokens is not None and usage.output_tokens > limit
-    if usage is not None and not exceeded:  # More output than was allowed is not a usage report to settle.
+    if (usage is not None and not exceeded
+            and (usage.input_tokens is not None or usage.output_tokens is not None)):
         progress.usage(usage.input_tokens, usage.output_tokens)
         if on_usage is not None:
             on_usage(usage)

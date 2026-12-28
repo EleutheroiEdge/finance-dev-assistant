@@ -15,18 +15,18 @@ import jsonschema
 from .ci_policy import read_document, revision
 from .errors import AssistantError
 from .knowledge_review import knowledge_instructions
+from .auditing import command_audit
 from .finding_identity import finding_identifier
 
-from .forbidden_tokens import LIST_RULES, TokenGuard, screen_review_output
-from .hidden_text import Waiting, render_controls
+from .forbidden_tokens import LIST_RULES, TokenGuard
 from .github_context import pull_request_context, verify_origin
 from .ledger import Ledger
 from .model_policy import load_model_policy
 from .occurrence_identity import DeferredAllowance, OccurrenceAllowance, allowance_in_effect
 from .outcome_class import model_outcome_class
 from .placeholder_occurrences import build_allowance
-from .providers import HTTP_ERROR_CODES, reply_json, request_identity, request_shape
-from .review import PolicyRequestApproval, call_model, review_schema, validate_review
+from .providers import HTTP_ERROR_CODES, request_identity, request_shape
+from .review import PolicyRequestApproval, _contains_key, call_model, checked_reply, review_schema
 from .scope import (GENERATED_REASON, WITHHELD_CODES, build_packet, checkout_roots, git, left_out, omission_reason,
                     require_regular, resolve, review_omissions)
 from .generated_files import excludable
@@ -38,17 +38,6 @@ EXIT_CODES = {"PASS": 0, "FAIL": 1, "BLOCKED": 2, "NOT_APPLICABLE": 0}
 NOT_APPLICABLE_MODE = "model-review-not-applicable"
 GENERATED_LISTED = 100  # generated files a report names; any more are counted
 _NOT_APPLICABLE_DOMAIN = "finledgerpoli/model-gate-not-applicable/v1"
-
-
-def _contains_key(value, key: str) -> bool:
-    """Inspect decoded strings, so JSON escaping cannot hide a literal key."""
-    if isinstance(value, str):
-        return key in value
-    if isinstance(value, dict):
-        return any(_contains_key(name, key) or _contains_key(item, key) for name, item in value.items())
-    if isinstance(value, list):
-        return any(_contains_key(item, key) for item in value)
-    return False
 
 
 @dataclass(frozen=True)
@@ -515,49 +504,50 @@ def _evaluate_model_gate(repo: Path, base: str, head: str, policy_loader, state_
             reservation = identifier
             report["usage"] = counts(usage)
 
-        result, reservation = call_model(
-            packet, config, ledger_path, schema, system, network_approved=True,
-            approved_packet_hash=packet["packet_hash"],
-            policy_approval=PolicyRequestApproval(policy.sha256, request_hash), transport=transport,
-            token_guard=token_guard, repo=repo, on_usage=reported,
-        )
-        replied = True  # from here on, a stop is about the reply, not the change
-        report["usage"] = counts(result)  # also the one count of a reply that gave only one
-        if result.input_tokens is None or result.output_tokens is None:
-            raise AssistantError("unreconciled_model_usage")
-        key = os.environ.get(config.key_name, "")
-        if key and key in result.text:
-            raise AssistantError("gate_provider_echoed_key")
-        try:
-            data = reply_json(result.text)
-        except ValueError as exc:
-            raise AssistantError("review_json_invalid") from exc
-        if key and _contains_key(data, key):
-            raise AssistantError("gate_provider_echoed_key")
-        if config.control_character_paths:  # A quote of a listed file shows its controls as it was sent them.
-            data = render_controls(data)
-            if key and _contains_key(data, key):  # The escapes it writes can complete the key.
-                raise AssistantError("gate_provider_echoed_key")
-        unseen = Waiting()  # A hidden character in a reply is refused after its other checks.
-        validate_review(data, packet, config=config, waiting=unseen)
-        if token_guard is not None:
-            screen_review_output(data, token_guard.snapshot)
-        unseen.release()
-        findings = [{"severity": finding["severity"], "file": finding["path"],
-                     "line": finding["line"], "claim": finding["claim"],
-                     "evidence_status": "source-reference-validated-not-reproduced"}
-                    for finding in data["findings"]]
-        # Put into the report only when every finding has its identifier: a refusal on the way
-        # leaves a report that says BLOCKED and why, and never one that fails its own schema.
-        report["findings"] = [{**finding, "id": finding_identifier(request_hash, index, finding)}
-                              for index, finding in enumerate(findings)]
-        report["verdict"] = "FAIL" if any(f["severity"] in rules["blocking_severities"]
-                                          for f in data["findings"]) else "PASS"
-        if report["verdict"] == "FAIL":
-            report["reasons"] = ["gate_blocking_findings"]
+        with ExitStack() as lifecycle:
+            outcome = {}
+
+            def begin_command():
+                nonlocal outcome
+                outcome = lifecycle.enter_context(command_audit(ledger_path, "gate", config))
+
+            result, reservation = call_model(
+                packet, config, ledger_path, schema, system, network_approved=True,
+                approved_packet_hash=packet["packet_hash"],
+                policy_approval=PolicyRequestApproval(policy.sha256, request_hash), transport=transport,
+                token_guard=token_guard, repo=repo, on_usage=reported, on_ready=begin_command,
+            )
+            replied = True  # from here on, a stop is about the reply, not the change
+            report["usage"] = counts(result)  # also the one count of a reply that gave only one
+            if result.input_tokens is None or result.output_tokens is None:
+                raise AssistantError("unreconciled_model_usage")
+            key = os.environ.get(config.key_name, "")
+            data = checked_reply(result.text, packet, config, token_guard, key=key)
+            findings = [{"severity": finding["severity"], "file": finding["path"],
+                         "line": finding["line"], "claim": finding["claim"],
+                         "evidence_status": "source-reference-validated-not-reproduced"}
+                        for finding in data["findings"]]
+            # Put into the report only when every finding has its identifier: a refusal on the way
+            # leaves a report that says BLOCKED and why, and never one that fails its own schema.
+            report["findings"] = [{**finding, "id": finding_identifier(request_hash, index, finding)}
+                                  for index, finding in enumerate(findings)]
+            report["verdict"] = "FAIL" if any(f["severity"] in rules["blocking_severities"]
+                                              for f in data["findings"]) else "PASS"
+            if report["verdict"] == "FAIL":
+                report["reasons"] = ["gate_blocking_findings"]
+            # Complete the audit only after reconciliation and report validation.
+            try:
+                _finalize_report(report, ledger_path, reservation)
+            except AssistantError:
+                report.update(verdict="BLOCKED", reasons=["gate_report_invalid"], findings=[])
+                _finalize_report(report, ledger_path, reservation)
+            outcome["exit_code"] = EXIT_CODES[report["verdict"]]
+            return report
     except AssistantError as exc:
         code = exc.code if re.fullmatch(r"[a-z][a-z0-9_]{0,80}", exc.code) else "gate_failed"
-        report["reasons"] = [code]
+        report.update(verdict="BLOCKED", findings=[], reasons=[code])
+        if not reservation:
+            reservation = exc.public_details.get("reservation")
         if replied:
             report["outcome_phase"] = "reply"
         status = exc.public_details.get("http_status")
@@ -566,9 +556,16 @@ def _evaluate_model_gate(repo: Path, base: str, head: str, policy_loader, state_
     except Exception:
         # A malformed input, provider transport, audit or output failure never
         # returns success or exposes exception strings/paths/source/credentials.
-        report["reasons"] = ["gate_input_or_audit_unavailable"]
+        report.update(verdict="BLOCKED", findings=[], reasons=["gate_input_or_audit_unavailable"])
     finally:
         occurrences.close()
+    _finalize_report(report, ledger_path, reservation)
+    return report
+
+
+def _finalize_report(report, ledger_path, reservation):
+    # A failed completion write can supersede a previously signed verdict.
+    report.pop("report_hash", None)
     if ledger_path is not None and ledger_path.exists():
         try:
             with Ledger(ledger_path, read_only=True) as ledger, ledger.transaction():
@@ -589,4 +586,3 @@ def _evaluate_model_gate(repo: Path, base: str, head: str, policy_loader, state_
     report["outcome_class"] = model_outcome_class(report["verdict"], report["reasons"], report.get("outcome_phase"))
     report["report_hash"] = digest(canonical(report))
     validate_model_report(report)
-    return report
