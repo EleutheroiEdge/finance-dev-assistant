@@ -33,6 +33,7 @@ it("shows a running call's phase and polls with the session token until it finis
         {status: {call: {...call, state: "completed", phase: "validating", billing: "settled", bytes_received: 2048}, responding: null, seconds_since_update: 3}, recent: [finished]});
   render(<Activity token="synthetic-session" />);
   expect(await screen.findByText("Waiting for the model")).toBeInTheDocument();
+  expect(screen.getByText(/A slow response can still time out/)).toBeInTheDocument();
   expect(screen.getByText("2m01s")).toBeInTheDocument();
   await act(async () => { await vi.advanceTimersByTimeAsync(2100); });
   expect(await screen.findByText("Finished")).toBeInTheDocument();

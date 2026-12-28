@@ -41,7 +41,7 @@ export function Activity({token}: {token: string}) {
   return <>
     <section className="card" aria-label="Model call status"><h2>Current or last model call</h2>
       {call ? <CallStatus call={call} responding={responding} since={since ?? 0} /> : <p>No model call recorded in this state folder yet. A review, proposal or gate run writes its progress here.</p>}
-      <p className="help">The status file is rewritten every few seconds while a call waits. A slow model is never stopped for being slow; only a connection that stops answering keep-alive probes is reported as stalled.</p>
+      <p className="help">The status file is rewritten every few seconds while a call waits. A slow model is not reported as stalled; only a connection that stops answering keep-alive probes is. A slow response can still time out.</p>
     </section>
     <section className="card"><h2>Recent model calls</h2>{data.recent.length ? <table><thead><tr><th>Finished (UTC)</th><th>Outcome</th><th className="num">Duration</th><th className="num">Received</th><th>Billing</th><th>Knowledge used</th></tr></thead>
       <tbody>{data.recent.map((row, index) => <tr key={`${row.recorded_at}-${index}`}><td><Timestamp value={row.recorded_at} /></td><td>{outcomes[row.outcome] ?? row.outcome}{row.code ? ` (${row.code})` : ""}</td>

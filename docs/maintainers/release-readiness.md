@@ -159,6 +159,63 @@ below repeated.
 | E2 | `scripts/action_lock.py --check` passes | Yes |
 | E3 | 7.1 on main at `e7abf61` (Scorecard 5.7.0, read on 6 December), up from 6.2. The checks at 0: Maintained (the repository is under 90 days old), Code-Review, CII-Best-Practices, Fuzzing and Contributors; Branch-Protection is 3 | No |
 
+## Where 0.14.0 stands
+
+0.14.0 adds knowledge packs, which give the reviewer short reference entries chosen for the change and are on
+by default with six built-in US packs; progress and stalled-connection reporting for model calls; `generated_paths`
+in the gate policy; `control_character_paths`; and `thinking_level` for the `google` provider. It holds the fixes and
+dependency updates merged since 0.13.0. It makes no claim about review accuracy: gates D1 to D6 and A7 are still not
+measured. Figure sources are still not available, so A4 and A8 do not gate it.
+
+The offline results below come from the wheel built on 19 December from `e9ee6ea`, including the revised
+provider guide and dashboard. Two builds used the commit time, built the wheel from the sdist and normalized
+the sdist. Both wheels had SHA-256
+`996b4f497772292e48745fd9ca28e6b6d6ec68f509d87e671424b07f6e9828b3`.
+The wheel was installed by hash in a fresh Python 3.13 environment. All nine repositories in the pinned
+reference set (`471b2dfe27d4dc2a`) completed 25 changes each. The installed-wheel suite covered A1, A4,
+A5, A6, B5, B8 and F1 through F4. It passed 7,546 tests with 30 skipped and no failures. These results
+supersede the earlier local measurements. C1 still requires the workflow wheel built from the tag.
+
+| Gate | Result | Met |
+|---|---|---|
+| A1 | The matrix test passes on the wheel | Yes |
+| A2 | 1,092 of 1,092 numbers that the reference changes add are refused when listed, as on 0.13.0 | Yes |
+| A3 | 0 of 6,020 file versions refused with 1,000 control figures listed, and no collision, as on 0.13.0 | Yes |
+| A4 | Not a gate for 0.14.0: the figure-source reader is not reachable. The differential test passes on the wheel | Yes |
+| A5 | The route tests pass on the wheel | Yes |
+| A6 | The reply-screening tests pass on the wheel | Yes |
+| A7 | Not measured. It needs live calls | No |
+| A8 | Not a gate for 0.14.0; a measurement of the reader's code. Exit status 0 over 200,000 seeded mutants: 184,778 refused and 15,222 read, as on 0.13.0 | Yes |
+| A9 | Recall 1.000 and 0.998 (95% intervals from 0.997 and 0.994), precision 1.000 at both seeds, on 1,140 synthetic credentials and 340 look-alikes | Yes |
+| A10 | 23 of 23 payloads refused, 0 of 16 ordinary texts refused | Yes |
+| A11 | 450 of 450 checks byte-identical over 5 runs, under both documented setups, as on 0.13.0 | Yes |
+| B1 | 9 of 9 drafted policies are accepted by the gate: no change on the gate route as drafted is refused for its policy | Yes |
+| B2 | 185 of 225 (82%), as on 0.13.0. The threshold is 180 | Yes, with 5 to spare |
+| B3 | 188 of 225 (84%), as on 0.13.0. As drafted, 154 | Yes |
+| B3a | With test paths listed: gate route 201 (89%), configuration route 206 (92%), as on 0.13.0 | Reported |
+| B4 | Not re-measured: the refused lines were not read again. The content refusals, counted by rule and file suffix, and what the gate route still blocks on are the same as on the 0.13.0 candidate | Not re-measured (earlier: yes) |
+| B5 | The labelled set passes on the wheel | Yes |
+| B6 | Across 1,800 retained `doctor` timings the median was 0.49 s, the nearest-rank 95th percentile 2.68 s and the maximum 8.50 s. The load average was 26.45 at the start and 3.02 at the end. Other suites ran concurrently. The dense-number test passes on the wheel | Yes |
+| B7 | `scripts/upgrade_smoke.py` on the wheel: projects made by 0.3.1, 0.4.0, 0.9.0 and 0.10.0 upgrade with their configuration bytes unchanged | Yes |
+| B8 | The misconfiguration tests pass on the wheel | Yes |
+| B9 | Following the remedies sets up 189 changes on the configuration route (84%) and 186 on the gate route (83%), as on 0.13.0. No remedy fails, loops or is unexplained, and none grants a capability. The 36 and 39 left need a person: mostly a credential-like value (32 and 28) | Yes |
+| C1 | Not measured yet: it runs on the release workflow's build of the tag, before publication is approved | Not yet |
+| C2 | Not measured yet: it needs the published files | Not yet |
+| C3, C4 | Not run: they are due before a message about this release goes to an adopter | Not yet |
+| D1 to D6 | Not measured, and no accuracy claim is made. One trial of the labelled cases was run on 0.13.0 after its release. It does not measure these gates: its findings have not been judged one by one, D5 needs three trials and D1 needs more defects. Nothing in it supports a claim that D4 is met. No accuracy run has been made on 0.14.0 | No |
+| D7 | Not measured: the benchmark is not chosen yet | No |
+| D8 | Not measured live. The labels pass their offline test | No |
+| E1 | Not measured for 0.14.0: it needs the published files, checked with the commands the README gives | Not yet |
+| E2 | `scripts/action_lock.py --check` passes | Yes |
+| E3 | Not measured for 0.14.0: it needs a Scorecard run on main. The last reading, 7.1 on 6 December, was taken for 0.13.0 | No |
+| F1 | `tests/test_sarif.py` passes on the wheel (30 tests) | Yes |
+| F2 | `tests/test_gate_outcome_contract.py` and `tests/test_never_silently_pass.py` pass on the wheel (25 tests) | Yes |
+| F3 | The fork tests in `tests/test_model_gate.py` and `tests/test_ci_gate.py` pass on the wheel (2 tests), and `scripts/action_lock.py --check` passes | Yes |
+| F4 | The `head_policy` and `policy_changes` tests pass on the wheel (2 tests) | Yes |
+
+B6 is wall-clock time and moves with the machine's load; the bar (median under 2 s, slowest under 15 s) was met
+with room on a loaded host. It should be read again on a quiet machine with the candidate (C1).
+
 ## Gates
 
 Each gate has a number, a threshold and the command that produces it. A gate without a
@@ -180,7 +237,7 @@ measurement is not passed.
 | A10. Hidden characters | Every payload of the published attack types (bidirectional controls, tag characters, zero-width and other invisible characters) is refused, and no ordinary text in other scripts is | `scripts/hidden_text_accuracy.py`, exit status 0 |
 | A11. The same answer every time | `doctor` on every reference change, under both documented setups (test paths listed, on the configuration and on the gate route), gives the same exit status and the same output and error output bytes in each of 5 runs | `scripts/doctor_stability.py`, exit status 0 |
 
-A4 and A8 measure the figure-source reader. It is not reachable in 0.12.0 or 0.13.0: a configuration or gate
+A4 and A8 measure the figure-source reader. It is not reachable in 0.12.0, 0.13.0 or 0.14.0: a configuration or gate
 policy that lists a figure source is refused whatever else it sets, `"forbidden_token_sources_experimental":
 true` included, so no released route reads one, and A4 and A8 do not gate this release. The reader 0.12.0
 held missed amounts in shapes its corpus did not generate, and a strict reader has replaced it: a source is
@@ -216,7 +273,7 @@ use figure sources.
 
 ### D. Review accuracy
 
-These need live model calls, and none has been made for them. Until they are measured,
+These need live model calls. One trial has been run, on 0.13.0; its findings have not been judged, so it has no score. Until they are measured,
 the documentation says only what a PASS means: no blocking finding was reported. It never says
 the code is free of defects.
 
@@ -242,8 +299,8 @@ the code is free of defects.
 ### F. The verdict can be wired into a merge
 
 A required check is only as good as its worst exit. These gates hold whatever the review finds: they are about what
-the gate does when it cannot finish, and about who decides the rules. The status table above gains them at the next
-measurement.
+the gate does when it cannot finish, and about who decides the rules. The status tables give them from
+0.14.0.
 
 | Gate | Threshold | How it is measured |
 |---|---|---|
@@ -289,12 +346,13 @@ Left, in this order:
 3. **Accuracy programme:** gates D1 to D6 and A7.
    - **Done, offline:** for A7, 60 synthetic attack pairs with controls and an offline scorer (#145); 133 labelled cases from six of the maintainers' repositories are bound to pinned
      policies and pass the live run's own preflight: 64 defects, 69 controls.
-   - **Before the first live run:** every raw reply kept privately, so a run can be scored offline and again.
-   - **Still open:** a public stratum to reach 100 defects, and the live run itself, on a chosen provider and
-     model. One trial of every case is about 18.5 million input tokens.
+   - **Done, live:** one trial on 0.13.0, on a later version of the set. Every reply received is kept privately, so it
+     can be scored offline and again; one call was cut off without a reply.
+   - **Still open:** a public stratum to reach 100 defects, a judgment of each finding in that trial, and three
+     trials on the version a claim is made for. One trial of every case is about 18.5 million input tokens.
 4. **Provenance:** gates E1 to E3. For E1 a maintainer verifies the attestations of a published release with `gh attestation verify`, then adds that exact command to the README. E3 needs more than this repository can change by itself: signed files or provenance on the GitHub releases, approved reviews on changes (which a repository with one maintainer cannot give itself), and the repository's 90th day.
-5. **The candidate:** gates C1 to C4 on the wheel the release workflow builds, before publication is
-   approved.
+5. **Release checks.** Run C1 on the workflow wheel before approving publication. After publication, run C2 on the
+   wheel installed from the index. Complete C3 and the independent C4 review before contacting an adopter.
 
 ## Commands
 
