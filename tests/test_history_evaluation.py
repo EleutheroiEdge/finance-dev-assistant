@@ -64,6 +64,19 @@ def execute(case, suite, handler=None, *, trials=2):
     return result, calls
 
 
+@pytest.mark.parametrize("gate_id", ["malformed", "f-" + "0" * 64], ids=["malformed", "mismatched"])
+def test_evaluation_rejects_invalid_gate_finding_link(gate_case, gate_id):
+    result, _ = execute(gate_case, model_suite(gate_case), trials=1)
+    finding = result["cases"][0]["runs"][0]["findings"][0]
+    assert finding["gate_finding_id"] != gate_id
+    finding["gate_finding_id"] = gate_id
+    # Keep the outer hash valid to exercise validation of the finding link.
+    del result["evaluation_hash"]
+    result["evaluation_hash"] = digest(canonical(result))
+    with pytest.raises(AssistantError, match="^history_findings_invalid$"):
+        validate_history_evaluation(result)
+
+
 def test_repeated_trials_share_exact_policy_requests_and_one_ledger(gate_case):
     suite = model_suite(gate_case)
     result, calls = execute(gate_case, suite)
