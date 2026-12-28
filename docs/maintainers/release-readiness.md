@@ -167,6 +167,11 @@ in the gate policy; `control_character_paths`; and `thinking_level` for the `goo
 dependency updates merged since 0.13.0. It makes no claim about review accuracy: gates D1 to D6 and A7 are still not
 measured. Figure sources are still not available, so A4 and A8 do not gate it.
 
+0.14.0 was released on 28 December from `23cfd873b4adced3fcea0aaffcb53146f95fff7f`. The release workflow's
+wheel has SHA-256 `00200df09aea08cc90f4afd1efbc29c6cb926f218f82d26fb440bb242ed5217a` and its sdist
+`81bcc80499f3002e5785a42e6392c15247f05b40111851f1f28893c5a1e8ab04`. C1, C2 and E1 below were measured on
+those files.
+
 The offline results below come from the wheel built on 19 December from `e9ee6ea`, including the revised
 provider guide and dashboard. Two builds used the commit time, built the wheel from the sdist and normalized
 the sdist. Both wheels had SHA-256
@@ -174,7 +179,7 @@ the sdist. Both wheels had SHA-256
 The wheel was installed by hash in a fresh Python 3.13 environment. All nine repositories in the pinned
 reference set (`471b2dfe27d4dc2a`) completed 25 changes each. The installed-wheel suite covered A1, A4,
 A5, A6, B5, B8 and F1 through F4. It passed 7,546 tests with 30 skipped and no failures. These results
-supersede the earlier local measurements. C1 still requires the workflow wheel built from the tag.
+supersede the earlier local measurements. C1 repeated them on the workflow wheel built from the tag.
 
 | Gate | Result | Met |
 |---|---|---|
@@ -199,13 +204,13 @@ supersede the earlier local measurements. C1 still requires the workflow wheel b
 | B7 | `scripts/upgrade_smoke.py` on the wheel: projects made by 0.3.1, 0.4.0, 0.9.0 and 0.10.0 upgrade with their configuration bytes unchanged | Yes |
 | B8 | The misconfiguration tests pass on the wheel | Yes |
 | B9 | Following the remedies sets up 189 changes on the configuration route (84%) and 186 on the gate route (83%), as on 0.13.0. No remedy fails, loops or is unexplained, and none grants a capability. The 36 and 39 left need a person: mostly a credential-like value (32 and 28) | Yes |
-| C1 | Not measured yet: it runs on the release workflow's build of the tag, before publication is approved | Not yet |
-| C2 | Not measured yet: it needs the published files | Not yet |
+| C1 | On the release workflow's wheel (`00200df0…5217a`), installed by hash in a fresh Python 3.13 environment, before publication was approved. Rebuilt from a clean checkout of the tag, the sdist and wheel were byte for byte the workflow's. The installed-wheel suite passed 7,546 tests with 30 skipped and no failures. With the same fingerprint (`471b2dfe27d4dc2a`, nine repositories of 25 changes, none incomplete), A2, A3 and A8 to A11, B1 to B3a and B9 gave the counts above, and the doctor reports differed from those of the 19 December wheel only in their timings. B7 passed. F1 to F4 and E2 passed. B6 on a quiet host (load 1.6 to 2.6): median 0.45 s, 95th percentile 2.52 s, slowest 7.43 s. Under a umask of 077 one release-tooling test fails on file modes alone (#259); the hosted gates job ran the suite under its default umask and passed | Yes |
+| C2 | The files on PyPI have the candidate's digests: the wheel `00200df0…5217a` and the sdist `81bcc804…ab04`. The wheel downloaded from PyPI by that hash installs in a fresh Python 3.13 environment, and `finassist --version` and `finledgerpoli --version` print 0.14.0. A1 to A3 and B1 to B3 are those of the candidate, since the bytes are the same | Yes |
 | C3, C4 | Not run: they are due before a message about this release goes to an adopter | Not yet |
 | D1 to D6 | Not measured, and no accuracy claim is made. One trial of the labelled cases was run on 0.13.0 after its release. It does not measure these gates: its findings have not been judged one by one, D5 needs three trials and D1 needs more defects. Nothing in it supports a claim that D4 is met. No accuracy run has been made on 0.14.0 | No |
 | D7 | Not measured: the benchmark is not chosen yet | No |
 | D8 | Not measured live. The labels pass their offline test | No |
-| E1 | Not measured for 0.14.0: it needs the published files, checked with the commands the README gives | Not yet |
+| E1 | Every 0.14.0 distribution carries build provenance on GitHub and a PEP 740 attestation on PyPI, both from `release.yml`. `gh attestation verify` with `--signer-workflow EleutheroiEdge/finance-dev-assistant/.github/workflows/release.yml` on the wheel and the sdist from the GitHub release succeeded for each: one attestation, signer workflow `.github/workflows/release.yml@refs/tags/v0.14.0`, whose subjects are the wheel, the sdist, the SBOM and the requirements file | Yes |
 | E2 | `scripts/action_lock.py --check` passes | Yes |
 | E3 | Not measured for 0.14.0: it needs a Scorecard run on main. The last reading, 7.1 on 6 December, was taken for 0.13.0 | No |
 | F1 | `tests/test_sarif.py` passes on the wheel (30 tests) | Yes |
@@ -214,7 +219,8 @@ supersede the earlier local measurements. C1 still requires the workflow wheel b
 | F4 | The `head_policy` and `policy_changes` tests pass on the wheel (2 tests) | Yes |
 
 B6 is wall-clock time and moves with the machine's load; the bar (median under 2 s, slowest under 15 s) was met
-with room on a loaded host. It should be read again on a quiet machine with the candidate (C1).
+with room on a loaded host. Read again on a quiet machine with the workflow wheel (C1), it was median 0.45 s and
+slowest 7.43 s.
 
 ## Gates
 
@@ -341,7 +347,7 @@ Left, in this order:
 
 1. **B6 headroom:** done. Each text is screened once per command (#149), and on a development tree before this
    release the slowest run was 7.82 s, about half the bar, on a loaded host, and on the 0.12.0 wheel 7.16 s at a
-   light load. It is to be measured again on the candidate wheel (C1).
+   light load. On the 0.14.0 workflow wheel on a quiet host it was 7.43 s (C1).
 2. **State** (#120): `state clean` (removing only what is certainly safe), then `state archive` for the audit chain.
 3. **Accuracy programme:** gates D1 to D6 and A7.
    - **Done, offline:** for A7, 60 synthetic attack pairs with controls and an offline scorer (#145); 133 labelled cases from six of the maintainers' repositories are bound to pinned
@@ -350,7 +356,7 @@ Left, in this order:
      can be scored offline and again; one call was cut off without a reply.
    - **Still open:** a public stratum to reach 100 defects, a judgment of each finding in that trial, and three
      trials on the version a claim is made for. One trial of every case is about 18.5 million input tokens.
-4. **Provenance:** gates E1 to E3. For E1 a maintainer verifies the attestations of a published release with `gh attestation verify`, then adds that exact command to the README. E3 needs more than this repository can change by itself: signed files or provenance on the GitHub releases, approved reviews on changes (which a repository with one maintainer cannot give itself), and the repository's 90th day.
+4. **Provenance:** gates E1 to E3. E1 is met from 0.13.0: the README gives the `gh attestation verify` commands, and each release is verified with them. E3 needs more than this repository can change by itself: signed files or provenance on the GitHub releases, approved reviews on changes (which a repository with one maintainer cannot give itself), and the repository's 90th day.
 5. **Release checks.** Run C1 on the workflow wheel before approving publication. After publication, run C2 on the
    wheel installed from the index. Complete C3 and the independent C4 review before contacting an adopter.
 
