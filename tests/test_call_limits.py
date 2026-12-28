@@ -32,14 +32,24 @@ def test_only_a_limit_below_what_is_needed_is_named_and_none_is_lowered():
 
 
 @pytest.mark.parametrize("level,seconds,expected", [
-    ("high", 60, True), ("high", 299, True), ("high", 300, False), ("medium", 60, False),
+    ("high", 60, True), ("high", 299, True), ("high", 300, False), ("high", 301, False),
+    ("medium", 60, False), ("low", 60, False), ("", 60, False),
 ])
 def test_google_thinking_timeout_advice(level, seconds, expected):
     config = google(thinking_level=level, timeout_seconds=seconds)
     before = config_hash(config), payload(config)
-    warnings = {w["code"] for w in config_warnings(config)}
-    assert ("thinking_level_needs_timeout" in warnings) is expected
+    hints = [w["hint"] for w in config_warnings(config) if w["code"] == "thinking_level_needs_timeout"]
+    assert len(hints) == int(expected)
+    if expected:
+        assert "timeout_seconds" in hints[0] and "300" in hints[0] and "thinking_level" in hints[0]
     assert (config_hash(config), payload(config)) == before
+
+
+@pytest.mark.parametrize("provider", ["openai", "anthropic", "compatible", "ollama", "offline"])
+def test_short_timeout_advice_is_google_specific(provider):
+    # Even before validation rejects a Google-only option, do not recommend it to another provider.
+    config = replace(google(thinking_level="high", timeout_seconds=60), provider=provider)
+    assert all(w["code"] != "thinking_level_needs_timeout" for w in config_warnings(config))
 
 
 def _large_change(tmp_path):

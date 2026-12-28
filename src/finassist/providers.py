@@ -382,9 +382,14 @@ def invoke(
     progress=None,
     on_usage=None,
 ) -> ModelResult:
-    """Send one approved request and read its reply. `progress` (a liveness.Monitor) hears each phase and every
-    block received; only `timeout_seconds` stops a slow or silent call. `on_usage` hears the usage the reply
-    reports as soon as it is read, before the answer is judged, so a refused answer's charge can still settle."""
+    """Send one approved request and read its reply.
+
+    The progress monitor reports phases and received blocks without imposing an idle limit.
+    The HTTP client applies timeout_seconds to network operations. We also check elapsed
+    time as blocks arrive. With stall_seconds enabled, TCP probes on the default transport
+    can detect a lost connection sooner. A silent model can still have a live connection.
+    on_usage receives reported usage before answer validation so a refusal can still settle.
+    """
     progress = SILENT if progress is None else progress
     config.validate()
     if not config.allow_network or not network_approved:
