@@ -6,6 +6,7 @@ All notable changes to finledgerpoli are documented here, following [Keep a Chan
 
 ### Upgrading
 
+- Reinstall the `yaml` extra for PyYAML 6.0.5 before checking YAML placeholder occurrences.
 - A zero-price reply with no counts now keeps its reservation open. Google
   candidate counts of zero allow reported thinking tokens to settle.
 - Use evaluation finding IDs when labeling trials. Request records now carry
