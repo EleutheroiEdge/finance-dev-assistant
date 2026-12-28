@@ -15,6 +15,20 @@ reserves the budget, calls the model and writes the report in one step. `plan` a
 the manual flow, for a person who inspects and approves each request. Before the first run,
 check the range with [`doctor --policy`](#checking-readiness-first); see also [your first run](first-run.md).
 
+## Reading the result
+
+The first line tells you whether the requirements were met. Advisory notes
+deserve review even when they do not block the change. Changes required means
+a developer needs to address a blocking finding. A policy refusal needs a
+reviewer or policy owner. An incomplete review reached no conclusion about
+the change. The review operator should investigate before retrying.
+
+Check coverage before reading the findings. A report may count withheld
+files and generated exclusions separately. Neither count tells you how
+many files were reviewed. When policy excludes the entire change, the
+summary shows zero reviewed and the number changed. Read individual
+findings in the private report. Provider claims stay out of the summary.
+
 ## Reviewed policy and exact request
 
 Start with [the generic example](../examples/model-gate/policy.json). Replace the

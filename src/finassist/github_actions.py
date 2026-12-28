@@ -12,6 +12,7 @@ from .ci_policy import read_document
 from .errors import AssistantError
 from .github_context import pull_request_context
 from .outcome_class import CAUSES, ci_outcome_class
+from .verdict_summary import coverage_line, findings_line, verdict_summary
 from .security import canonical, digest, regular_path, write_private
 
 
@@ -44,12 +45,18 @@ def _report_identity(report: dict) -> None:
         raise AssistantError("ci_report_invalid")
 
 
+def _opening(report: dict) -> list[str]:
+    summary = verdict_summary(report)
+    return ["## " + summary["headline"], "", summary["explanation"], "",
+            f"Next ({summary['owner']}): {summary['next_action']}", ""]
+
+
 def summary_markdown(report: dict) -> str:
     if report.get("mode") == "model-review-not-applicable":
         from .model_gate import validate_model_report
 
         validate_model_report(report)
-        lines = ["## finledgerpoli model review gate", "", "Result: **NOT_APPLICABLE**.", "",
+        lines = _opening(report) + ["Result: **NOT_APPLICABLE**.", "",
                  "No changed file is in this policy's scope (`allow_paths`), so nothing was reviewed. This is not "
                  "a review or a pass: the policy opted in with `out_of_scope_ranges: not-applicable`.", "",
                  "Coverage: **none**. " + str(report["scope"]["changed"])
@@ -63,9 +70,7 @@ def summary_markdown(report: dict) -> str:
         # No model claims, source paths or provider response text enter Actions
         # summaries, outputs or workflow-command-capable stdout. The summary names only the
         # generated files the policy left out unread, for a person to check.
-        lines = ["## finledgerpoli model review gate", "", "Result: **" + report["verdict"] + "**.",
-                 "", "Advisory component only; findings have not been reproduced. No merge authority.",
-                 "", "Report hash: `" + report["report_hash"] + "`."]
+        lines = _opening(report)
         if "coverage" in report:
             lines += ["", "Coverage: **incomplete**. " + str(report["coverage"]["withheld"])
                       + " changed file(s) were left out by repository policy (`private_paths`,"
@@ -77,11 +82,19 @@ def summary_markdown(report: dict) -> str:
                       *("- " + _excluded_row(row) for row in excluded["paths"])]
             if "not_listed" in excluded:
                 lines.append("- and " + str(excluded["not_listed"]) + " more")
+        if findings := findings_line(report):
+            lines += ["", findings]
+        lines += ["", "Result: **" + report["verdict"] + "**.",
+                 "", "Advisory component only; findings have not been reproduced. No merge authority.",
+                 "", "Report hash: `" + report["report_hash"] + "`."]
         if report["reasons"]:
             lines += ["", *("- `" + code + "`" for code in report["reasons"])]
         return "\n".join(lines) + "\n"
     _report_identity(report)
-    lines = ["## finledgerpoli financial check gate", "", "Result: **" + report["status"] + "**.",
+    lines = _opening(report)
+    if coverage := coverage_line(report):
+        lines += [coverage, ""]
+    lines += ["Result: **" + report["status"] + "**.",
              "", "Mode: deterministic checks only. No AI review or merge authorization is implied.",
              "", "Report hash: `" + report["report_hash"] + "`."]
     if report["blocking_reasons"]:
@@ -107,6 +120,9 @@ def publish_action_report(report: dict, report_path: Path, summary_path: Path, o
     with selected_summary.open("a", encoding="utf-8", newline="\n") as stream:
         stream.write(summary)
     with selected_outputs.open("a", encoding="utf-8", newline="\n") as stream:
+        for key, value in verdict_summary(report).items():
+            stream.write(key.replace("_", "-") + "=" + value + "\n")
+        stream.write("coverage=" + coverage_line(report) + "\n")
         model = report.get("mode") in {"model-review", "model-review-not-applicable"}
         status = report["verdict"] if model else report["status"]
         stream.write("status=" + status + "\nreport-hash=" + report["report_hash"] +

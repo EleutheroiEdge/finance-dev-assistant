@@ -4,6 +4,12 @@ All notable changes to finledgerpoli are documented here, following [Keep a Chan
 
 ## 0.15.0 - Unreleased
 
+### Added
+
+- Gate results now explain what happened, who should act and what to do next.
+  The CLI writes the summary to stderr. GitHub Actions shows it in the step
+  summary and exposes the text and available coverage as outputs.
+
 ### Upgrading
 
 - A zero-price reply with no counts now keeps its reservation open. Google

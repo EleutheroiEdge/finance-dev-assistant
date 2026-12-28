@@ -16,6 +16,18 @@ unattended model authorization, shared cross-job spending and imported model
 evidence are not implemented in this version. Existing interactive request-hash
 approvals and model-review readiness requirements remain unchanged.
 
+## Reading a check result
+
+The step summary starts with a headline, an explanation and a next step
+for the responsible person. Compare the required and completed check counts.
+A failed check that timed out can leave the review incomplete. A nonzero
+test result can require a developer change. The summary counts failed checks
+from recorded causes and reports model review separately.
+
+The Action also exposes headline, explanation, next-action, owner and
+coverage as text outputs. Coverage is empty when the report gives no counts
+or model status. Keep using status and outcome-class for automation.
+
 ## Trust and policy selection
 
 The workflow owner supplies a repository-relative policy path and its exact

@@ -53,6 +53,16 @@ def _read_json(path: str, *, max_bytes: int = 2_000_000) -> dict:
     return value
 
 
+def _gate_summary(report: dict) -> None:
+    from .verdict_summary import summary_lines
+
+    try:
+        print("\n".join(summary_lines(report)), file=sys.stderr)
+    except (OSError, ValueError):
+        # An unavailable diagnostic stream cannot change a gate's exit status.
+        pass
+
+
 def _emit(value, output: str | None = None) -> None:
     data = canonical(value) + b"\n"
     if output:
@@ -625,6 +635,7 @@ def _main(argv: list[str] | None) -> int:
             report = model_gate(args.repo, args.base, args.head, args.policy, args.policy_sha256, args.state_dir)
             _emit(report, args.output)
             _emit({"verdict": report["verdict"], "report_hash": report["report_hash"]})
+            _gate_summary(report)
             return EXIT_CODES[report["verdict"]]
         if args.command == "ci":
             from .ci_gate import ci_gate
@@ -640,6 +651,7 @@ def _main(argv: list[str] | None) -> int:
             _emit(report, args.output)
             if args.output:
                 _emit({"output": args.output, "status": report["status"], "report_hash": report["report_hash"]})
+            _gate_summary(report)
             return 0 if report["status"] == "passed" else 1
         config = load_config(args.config)
         if not (args.command == "doctor" and args.check_updates):

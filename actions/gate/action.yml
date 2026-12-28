@@ -17,6 +17,21 @@ inputs:
     description: Checkout directory relative to GITHUB_WORKSPACE.
     default: .
 outputs:
+  headline:
+    description: Plain gate result.
+    value: ${{ steps.gate.outputs.headline }}
+  explanation:
+    description: What the result means.
+    value: ${{ steps.gate.outputs.explanation }}
+  owner:
+    description: Role responsible for the next action.
+    value: ${{ steps.gate.outputs.owner }}
+  next-action:
+    description: Suggested next step.
+    value: ${{ steps.gate.outputs.next-action }}
+  coverage:
+    description: Recorded coverage, empty when unavailable.
+    value: ${{ steps.gate.outputs.coverage }}
   status:
     description: Checks use passed/blocked/error; model-review uses PASS/FAIL/BLOCKED, or NOT_APPLICABLE when the policy opts in for a range with nothing in scope. Only passed, PASS or NOT_APPLICABLE succeeds.
     value: ${{ steps.gate.outputs.status }}
