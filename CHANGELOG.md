@@ -6,6 +6,9 @@ All notable changes to finledgerpoli are documented here, following [Keep a Chan
 
 ### Upgrading
 
+- Reinstall the `yaml` extra for PyYAML 6.0.5 before checking YAML placeholder occurrences.
+- Only default Google, OpenAI and Anthropic endpoints can supply `provider_status`.
+- Evaluation findings now include `gate_finding_id` to link back to the original report.
 - A zero-price reply with no counts now keeps its reservation open. Google
   candidate counts of zero allow reported thinking tokens to settle.
 - Use evaluation finding IDs when labeling trials. Request records now carry
