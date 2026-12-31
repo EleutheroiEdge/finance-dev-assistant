@@ -21,11 +21,27 @@ A **receipt** is a saved record that binds an action and its outcome to hashes; 
 ## Human gate summaries
 
 When `gate run` or `ci gate` produces a report, stderr shows the headline,
-gate name, explanation, next action and responsible role. Coverage and a
-finding count follow when available. For an unfamiliar stop reason, `ci gate`
-shows **Checks incomplete** and `gate run` shows **Review incomplete**.
-Keep stderr separate from stdout. Use the JSON on stdout, saved report and
-exit code for automation.
+gate name, explanation, next action and responsible role. Coverage follows
+when available. An unfamiliar stop reason or a conflict between the verdict
+and its reasons gives **Checks incomplete** or **Review incomplete**.
+An incomplete review shows no finding count.
+
+For a `refused` outcome caused by one of the limits below, the summary says
+**Review stopped at a limit** or **Checks stopped at a limit**. The next
+action directs the **review operator or budget owner** to the relevant
+setting. Run `finassist explain CODE` to read the same guidance offline.
+
+| Reason code | Settings to check |
+| --- | --- |
+| `packet_limit_exceeded` | `max_packet_bytes` and the gate policy's `max_request_bytes` |
+| `run_budget_exceeded` | `max_run_usd` |
+| `daily_budget_exceeded` | `daily_budget_usd` |
+| `monthly_budget_exceeded` | `monthly_budget_usd` in the review configuration |
+| `ci_check_budget_exceeded` | `max_steps` and `max_check_seconds` |
+
+The summary leaves the verdict, status, `outcome_class`, report and exit
+code unchanged. Keep stderr separate from stdout. Use the JSON on stdout,
+saved report and exit code for automation.
 
 ## Encoding, streams and artifacts
 
