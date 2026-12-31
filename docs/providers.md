@@ -193,7 +193,7 @@ is tested by doctor. Provider failures use this stable mapping:
 | HTTP 403 | provider_http_forbidden |
 | HTTP 404 | provider_http_not_found |
 | HTTP 408 or client timeout | provider_timeout |
-| Recognized credit or spending refusal (Google 402 only, Google 429 remains rate limited) | provider_quota_refused |
+| Credit or spending refusal (Google HTTP 402 or OpenAI HTTP 429 with a limit code in `error.code`) | provider_quota_refused |
 | Other HTTP 429 | provider_http_rate_limited |
 | HTTP 5xx | provider_http_server_error |
 | Other non-200 HTTP status | provider_http_error |
