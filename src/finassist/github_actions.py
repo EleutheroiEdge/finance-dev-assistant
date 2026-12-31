@@ -48,7 +48,7 @@ def _report_identity(report: dict) -> None:
 def _opening(report: dict) -> list[str]:
     summary = verdict_summary(report)
     return ["## " + summary["headline"], gate_name(report), "", summary["explanation"], "",
-            f"Next ({summary['owner']}): {summary['next_action']}", ""]
+            f"Next ({summary['owner']}): {summary['next_action']}"]
 
 
 def summary_markdown(report: dict) -> str:
@@ -56,7 +56,7 @@ def summary_markdown(report: dict) -> str:
         from .model_gate import validate_model_report
 
         validate_model_report(report)
-        lines = _opening(report) + ["Result: **NOT_APPLICABLE**.", "",
+        lines = _opening(report) + ["", "Result: **NOT_APPLICABLE**.", "",
                  "No changed file is in this policy's scope (`allow_paths`), so nothing was reviewed. This is not "
                  "a review or a pass: the policy opted in with `out_of_scope_ranges: not-applicable`.", "",
                  "Coverage: **none**. " + str(report["scope"]["changed"])
@@ -93,8 +93,8 @@ def summary_markdown(report: dict) -> str:
     _report_identity(report)
     lines = _opening(report)
     if coverage := coverage_line(report):
-        lines += [coverage, ""]
-    lines += ["Result: **" + report["status"] + "**.",
+        lines += ["", coverage]
+    lines += ["", "Result: **" + report["status"] + "**.",
              "", "Mode: deterministic checks only. No AI review or merge authorization is implied.",
              "", "Report hash: `" + report["report_hash"] + "`."]
     if report["blocking_reasons"]:

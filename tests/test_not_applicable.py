@@ -178,7 +178,14 @@ def test_the_action_reports_no_review_and_incomplete_coverage(gate_case, tmp_pat
     written = outputs.read_text(encoding="utf-8")
     assert "status=NOT_APPLICABLE\n" in written and "coverage-complete=false\n" in written
     assert "withheld-count=1\n" in written
+    values = dict(line.split("=", 1) for line in written.splitlines())
+    assert values["headline"] == "Review not required by policy"
+    assert values["explanation"] == "All changed files fall outside this policy's scope."
+    assert values["owner"] == "reviewer"
+    assert values["next-action"] == "Confirm the excluded scope is intentional."
+    assert values["coverage"] == "Coverage: 1 changed, 0 reviewed."
     shown = summary.read_text(encoding="utf-8")
+    assert "\n\n\n" not in shown
     assert "**NOT_APPLICABLE**" in shown and "nothing was reviewed" in shown and "0 reviewed" in shown
     assert "tools/build.py" not in shown + written
 

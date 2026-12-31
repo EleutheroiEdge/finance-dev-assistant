@@ -24,9 +24,17 @@ A timeout can mean Checks incomplete. A nonzero test result can mean Changes
 required. The summary counts failed checks from recorded causes and reports
 model review separately.
 
-Step summaries in public repositories are world-readable, so the model gate
-shows a finding count and omits finding claims, paths from findings and
-provider text. Read individual findings in the private report.
+**Checks stopped at a limit** means the planned checks exceed the policy
+budget (`ci_check_budget_exceeded`). The **review operator or budget owner**
+should compare the workflow step count with `max_steps` and multiply that
+count by `timeout_seconds` to check `max_check_seconds`. For example, four
+steps at 60 seconds each need a budget of at least four steps and 240 seconds.
+The gate blocks before dispatch. This result keeps status `blocked`,
+`outcome_class` `refused` and exit 1.
+
+Step summaries in public repositories are world-readable. The separate
+model gate omits claims, paths from findings and provider text. It also
+omits the finding count when the review is incomplete.
 
 The Action also exposes headline, explanation, next-action, owner and
 coverage as text outputs. Coverage is empty when the report gives no counts

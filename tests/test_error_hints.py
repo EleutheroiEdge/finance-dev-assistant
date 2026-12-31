@@ -96,6 +96,7 @@ def _helpers(modules, errors) -> tuple[dict[tuple[str, str], int], set[int]]:
 # which is collected where it is raised, or builds a record from its own parameter. A new
 # site whose code can't be read statically fails until it is listed here with its provenance.
 PASSED_ON = {
+    ("readiness.py", "blockers.add", "exc.code"): "the readiness check forwards a caught AssistantError",
     ("doctor_environment.py", "{code}", "code"): "git errors or key states select existing literal codes",
     ("model_gate.py", "{code}", "code"): "bounded HTTP details repeat an allowlisted caught provider code",
     ("auditing.py", "{code}", "code"): "command_audit records the code of the error it is unwinding",
@@ -196,7 +197,10 @@ def collect(modules=None) -> tuple[set[str], set[tuple[str, str, str]]]:
             if not isinstance(node, ast.Call) or not node.args:
                 continue
             name, first = _name(node), node.args[0]
-            if name in fixed:
+            if (name == "add" and isinstance(node.func, ast.Attribute)
+                    and isinstance(node.func.value, ast.Name) and node.func.value.id == "blockers"):
+                account(module, "blockers.add", first, function)
+            elif name in fixed:
                 codes.update(fixed[name])
             elif name in errors:
                 if (isinstance(first, ast.Subscript) and isinstance(first.value, ast.Name)
@@ -259,6 +263,14 @@ def _mutated(module: str, old: str, new: str) -> dict:
     return modules
 
 
+def test_a_new_blocking_reason_needs_a_hint():
+    modules = _mutated("ci_gate.py", 'blockers.add("ci_check_budget_exceeded")',
+                       'blockers.add("synthetic_unhinted_code")')
+    codes, unaccounted = collect(modules)
+    assert "synthetic_unhinted_code" in codes - error_hints.hints().keys()
+    assert unaccounted == set()
+
+
 def test_a_new_code_in_a_tuple_list_is_collected():
     # The reviewer's case: a new code routed through the preflight's list of rule changes.
     codes, unaccounted = collect(_mutated("onboarding.py", '("gate_ignore_change_requires_review", name)',
@@ -268,6 +280,7 @@ def test_a_new_code_in_a_tuple_list_is_collected():
 
 
 @pytest.mark.parametrize("module, old, new", [
+    ("ci_gate.py", 'blockers.add("ci_check_budget_exceeded")', "blockers.add(chosen)"),
     ("onboarding.py", 'self.block("empty_review_scope")', "self.block(chosen)"),
     ("onboarding.py", '("gate_ignore_change_requires_review", name)', "(chosen, name)"),
     ("health.py", '{"code": "config_file_not_loaded",', '{"code": chosen,'),

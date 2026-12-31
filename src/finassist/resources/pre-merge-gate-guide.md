@@ -17,18 +17,19 @@ check the range with [`doctor --policy`](#checking-readiness-first); see also [y
 
 ## Reading the result
 
-The headline and gate name come first. Read advisory notes even on a pass.
-Changes required means a developer must address a blocking finding. A policy
-refusal needs a reviewer or policy owner. Review incomplete means the operator
-should investigate before retrying. The separate check gate says Checks incomplete.
+Read advisory notes even on a pass. **Changes required** means a developer
+must address a blocking finding. **Reviewer decision required** calls for a
+reviewer or policy owner. **Review stopped at a limit** directs the review
+operator or budget owner to the [setting](cli-contracts.md#human-gate-summaries).
+Check whether a smaller range would fit or a budget period must reset.
+The verdict remains `BLOCKED` with `outcome_class` `refused` and exit 2.
 
-A pass covers only the files the gate could read. Withheld and generated
-file counts are separate. Neither gives a reviewed total. If policy excludes
-the whole change, the summary shows zero reviewed and the number changed.
-
-Step summaries in public repositories are world-readable, so the model gate
-shows a finding count and omits finding claims, paths from findings and
-provider text. Read individual findings in the private report.
+A pass covers only the files read. Withheld and generated counts are separate.
+Neither gives a reviewed total. If policy excludes the whole change, the
+summary shows zero reviewed and the number changed. **Review incomplete**
+omits the finding count. Investigate before retrying. In public repositories
+anyone can read the step summary. Read individual findings only in the
+private report.
 
 ## Reviewed policy and exact request
 
@@ -570,16 +571,16 @@ The [version-2 report schema](../schemas/model-gate-report.schema.json) defines:
 | BLOCKED | 2 | Policy, screening, context, budget, transport, usage, evidence or audit incomplete/refused |
 
 Reports bind base/head, policy/request/report hashes, reasons, token usage and
-reserved/actual estimated spend. Unknown fields are `null`, never fabricated
-zeros. Structured findings contain severity, file, line, bounded screened claim
-and `source-reference-validated-not-reproduced`. Citations identify supplied
-source; they do not prove the claim. Full provider response, proposed
-reproductions and source blobs are omitted. The summary is fixed text; Actions
-summaries/stdout/outputs contain only verdict, fixed reason codes, report
-identity and the generated files left out unread, never claims, source or provider text. Private report findings remain
-untrusted model content; do not execute them or render them as workflow commands.
-Output paths must be new. Invalid CLI syntax or unwritable/existing outputs also
-exit 2; these failures may prevent creation of a report file.
+reserved/actual estimated spend. Unknown values are `null`. Findings include
+severity, file, line, a screened claim and `source-reference-validated-not-reproduced`.
+Citations identify source without proving the claim. Reports omit provider
+responses, proposed reproductions and source blobs. Action summaries show
+the verdict, reason codes, report hash and names of generated files left out
+unread. Summaries, stdout and outputs omit claims, source and provider text.
+Treat private findings as untrusted. Never execute them or render them as
+workflow commands.
+Use a new output path. Invalid syntax or an existing or unwritable output
+can prevent report creation and cause exit 2.
 
 Tests use synthetic source and fake transports. No live provider validation,
 financial approval, production secret setup or merge authorization is implied.

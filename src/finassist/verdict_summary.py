@@ -3,7 +3,7 @@
 import re
 
 from .error_hints import error_fields
-from .outcome_class import ci_outcome_class, model_outcome_class
+from .outcome_class import LIMIT_STOPS, ci_outcome_class, model_outcome_class
 
 
 def _outcome(report: dict, reasons: list[str]) -> str:
@@ -29,6 +29,7 @@ def gate_name(report: dict) -> str:
 def verdict_summary(report: dict) -> dict[str, str]:
     reasons = report.get("blocking_reasons" if report["mode"] == "checks-only" else "reasons", [])
     outcome = _outcome(report, reasons)
+    reason = reasons[0] if reasons else None
     if outcome == "pass":
         notes = bool(report.get("findings"))
         headline = "Requirements met with advisory notes" if notes else "Requirements met"
@@ -49,9 +50,18 @@ def verdict_summary(report: dict) -> dict[str, str]:
                        "A finding meets the policy's blocking criteria.")
         action = "Address the failure and run the gate again."
     elif outcome == "refused":
-        headline, owner = "Reviewer decision required", "reviewer or policy owner"
-        explanation = "A policy rule stopped this change before the gate could finish."
-        action = "Review the rule and decide how to address the stop."
+        # A policy decision remains necessary even when the change would also exceed a limit.
+        policy_reason = next((code for code in reasons if code not in LIMIT_STOPS), None)
+        if policy_reason is None:
+            headline = "Checks stopped at a limit" if report["mode"] == "checks-only" else "Review stopped at a limit"
+            owner = "review operator or budget owner"
+            explanation = "The planned work exceeds a size, file count or budget limit."
+            action = "Check the configured limit and reduce the scope if needed."
+        else:
+            reason = policy_reason
+            headline, owner = "Reviewer decision required", "reviewer or policy owner"
+            explanation = "A policy rule stopped this change before the gate could finish."
+            action = "Review the rule and decide how to address the stop."
     elif outcome == "not_applicable":
         headline, owner = "Review not required by policy", "reviewer"
         explanation = "All changed files fall outside this policy's scope."
@@ -61,7 +71,7 @@ def verdict_summary(report: dict) -> dict[str, str]:
         owner = "review operator"
         explanation = "No conclusion about the change was reached."
         action = "Investigate the interruption and reconcile any outstanding request before retrying."
-    hint = error_fields(reasons[0]).get("hint") if reasons else None
+    hint = error_fields(reason).get("hint") if reason else None
     if hint and not re.search(r"safe to merge|approved|AI passed|[\r\n]", hint, re.I):
         if outcome != "incomplete" or not re.search(r"\b(critical|high|medium|low|info)\b", hint, re.I):
             action = hint
@@ -93,7 +103,8 @@ def coverage_line(report: dict) -> str:
 
 
 def findings_line(report: dict) -> str:
-    if report.get("findings") and report.get("verdict") in ("PASS", "FAIL"):
+    if (report.get("findings") and report["mode"] == "model-review"
+            and _outcome(report, report.get("reasons", [])) in ("pass", "fail")):
         return f"Findings: {len(report['findings'])}. See the private report for details."
     return ""
 
