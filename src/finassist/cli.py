@@ -54,13 +54,14 @@ def _read_json(path: str, *, max_bytes: int = 2_000_000) -> dict:
 
 
 def _gate_summary(report: dict) -> None:
-    from .verdict_summary import summary_lines
-
     try:
-        print("\n".join(summary_lines(report)), file=sys.stderr)
-    except (OSError, ValueError):
-        # An unavailable diagnostic stream cannot change a gate's exit status.
-        pass
+        from .verdict_summary import summary_lines
+
+        text = "\n".join(summary_lines(report)) + "\n"
+        sys.stderr.write(text)
+    except Exception:
+        # The report and stdout are final. No diagnostic failure may change the gate's exit status.
+        return
 
 
 def _emit(value, output: str | None = None) -> None:

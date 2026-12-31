@@ -17,17 +17,18 @@ check the range with [`doctor --policy`](#checking-readiness-first); see also [y
 
 ## Reading the result
 
-The first line tells you whether the requirements were met. Advisory notes
-deserve review even when they do not block the change. Changes required means
-a developer needs to address a blocking finding. A policy refusal needs a
-reviewer or policy owner. An incomplete review reached no conclusion about
-the change. The review operator should investigate before retrying.
+The headline and gate name come first. Read advisory notes even on a pass.
+Changes required means a developer must address a blocking finding. A policy
+refusal needs a reviewer or policy owner. Review incomplete means the operator
+should investigate before retrying. The separate check gate says Checks incomplete.
 
-Check coverage before reading the findings. A report may count withheld
-files and generated exclusions separately. Neither count tells you how
-many files were reviewed. When policy excludes the entire change, the
-summary shows zero reviewed and the number changed. Read individual
-findings in the private report. Provider claims stay out of the summary.
+A pass covers only the files the gate could read. Withheld and generated
+file counts are separate. Neither gives a reviewed total. If policy excludes
+the whole change, the summary shows zero reviewed and the number changed.
+
+Step summaries in public repositories are world-readable, so the model gate
+shows a finding count and omits finding claims, paths from findings and
+provider text. Read individual findings in the private report.
 
 ## Reviewed policy and exact request
 

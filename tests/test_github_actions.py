@@ -50,6 +50,8 @@ def test_actions_gate_publishes_only_reduced_metadata(action_case, action_dispat
     summary = Path(env["GITHUB_STEP_SUMMARY"]).read_text(encoding='utf-8')
     outputs = Path(env["GITHUB_OUTPUT"]).read_text(encoding='utf-8')
     assert "**passed**" in summary and "status=passed" in outputs
+    gate = "finledgerpoli financial check gate"
+    assert summary.startswith("## Requirements met\n" + gate + "\n") and summary.count(gate) == 1
     assert "No AI review" in summary
     assert "PRIVATE-SYNTHETIC" not in summary + outputs + stdout
     report_path = next(line.removeprefix("report-path=") for line in outputs.splitlines() if line.startswith("report-path="))

@@ -20,14 +20,27 @@ def _outcome(report: dict, reasons: list[str]) -> str:
     return model_outcome_class(verdict, reasons, report.get("outcome_phase"))
 
 
+def gate_name(report: dict) -> str:
+    if report["mode"] == "checks-only":
+        return "finledgerpoli financial check gate"
+    return "finledgerpoli model review gate"
+
+
 def verdict_summary(report: dict) -> dict[str, str]:
     reasons = report.get("blocking_reasons" if report["mode"] == "checks-only" else "reasons", [])
     outcome = _outcome(report, reasons)
     if outcome == "pass":
         notes = bool(report.get("findings"))
         headline = "Requirements met with advisory notes" if notes else "Requirements met"
-        explanation = ("The review found issues outside the blocking criteria." if notes else
-                       "The gate met its requirements for the scope it evaluated.")
+        if report["mode"] == "model-review" and (
+            report.get("coverage", {}).get("withheld", 0) > 0
+            or report.get("generated_excluded", {}).get("count", 0) > 0
+        ):
+            explanation = "The gate met its requirements only for the files it was allowed to read."
+        elif notes:
+            explanation = "The review found issues outside the blocking criteria."
+        else:
+            explanation = "The gate met its requirements for the scope it evaluated."
         owner = "reviewer"
         action = "Read the advisory findings." if notes else "Check the scope and any remaining requirements."
     elif outcome == "fail":
@@ -44,7 +57,8 @@ def verdict_summary(report: dict) -> dict[str, str]:
         explanation = "All changed files fall outside this policy's scope."
         action = "Confirm the excluded scope is intentional."
     else:
-        headline, owner = "Review incomplete", "review operator"
+        headline = "Checks incomplete" if report["mode"] == "checks-only" else "Review incomplete"
+        owner = "review operator"
         explanation = "No conclusion about the change was reached."
         action = "Investigate the interruption and reconcile any outstanding request before retrying."
     hint = error_fields(reasons[0]).get("hint") if reasons else None
@@ -86,5 +100,6 @@ def findings_line(report: dict) -> str:
 
 def summary_lines(report: dict) -> list[str]:
     summary = verdict_summary(report)
-    lines = [summary["headline"], summary["explanation"], f"Next ({summary['owner']}): {summary['next_action']}"]
+    lines = [summary["headline"], gate_name(report), summary["explanation"],
+             f"Next ({summary['owner']}): {summary['next_action']}"]
     return lines + [line for line in (coverage_line(report), findings_line(report)) if line]

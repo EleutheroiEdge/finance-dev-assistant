@@ -12,7 +12,7 @@ from .ci_policy import read_document
 from .errors import AssistantError
 from .github_context import pull_request_context
 from .outcome_class import CAUSES, ci_outcome_class
-from .verdict_summary import coverage_line, findings_line, verdict_summary
+from .verdict_summary import coverage_line, findings_line, gate_name, verdict_summary
 from .security import canonical, digest, regular_path, write_private
 
 
@@ -47,7 +47,7 @@ def _report_identity(report: dict) -> None:
 
 def _opening(report: dict) -> list[str]:
     summary = verdict_summary(report)
-    return ["## " + summary["headline"], "", summary["explanation"], "",
+    return ["## " + summary["headline"], gate_name(report), "", summary["explanation"], "",
             f"Next ({summary['owner']}): {summary['next_action']}", ""]
 
 

@@ -20,11 +20,12 @@ A **receipt** is a saved record that binds an action and its outcome to hashes; 
 
 ## Human gate summaries
 
-When gate run or ci gate produces a report, stderr also carries a headline,
-an explanation, a next action and the role responsible. Coverage follows when
-available, then a finding count when present. An unfamiliar stop reason reads
-as Review incomplete. Use the JSON on stdout, saved report and exit code for
-automation. Keep stderr separate from stdout.
+When `gate run` or `ci gate` produces a report, stderr shows the headline,
+gate name, explanation, next action and responsible role. Coverage and a
+finding count follow when available. For an unfamiliar stop reason, `ci gate`
+shows **Checks incomplete** and `gate run` shows **Review incomplete**.
+Keep stderr separate from stdout. Use the JSON on stdout, saved report and
+exit code for automation.
 
 ## Encoding, streams and artifacts
 

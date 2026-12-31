@@ -18,11 +18,15 @@ approvals and model-review readiness requirements remain unchanged.
 
 ## Reading a check result
 
-The step summary starts with a headline, an explanation and a next step
-for the responsible person. Compare the required and completed check counts.
-A failed check that timed out can leave the review incomplete. A nonzero
-test result can require a developer change. The summary counts failed checks
-from recorded causes and reports model review separately.
+The headline and gate name come first, followed by an explanation and the
+next step for the responsible person. Compare required and completed checks.
+A timeout can mean Checks incomplete. A nonzero test result can mean Changes
+required. The summary counts failed checks from recorded causes and reports
+model review separately.
+
+Step summaries in public repositories are world-readable, so the model gate
+shows a finding count and omits finding claims, paths from findings and
+provider text. Read individual findings in the private report.
 
 The Action also exposes headline, explanation, next-action, owner and
 coverage as text outputs. Coverage is empty when the report gives no counts
