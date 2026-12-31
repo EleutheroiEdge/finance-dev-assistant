@@ -36,6 +36,11 @@ All notable changes to finledgerpoli are documented here, following [Keep a Chan
 - Handle `provider_invalid_json` separately from transport failures. HTTP errors
   can include a bounded provider status identifier.
 
+### Changed
+
+- The CI tools move to maturin 1.17.1 and the development tools to Pygments 2.21.1. The dashboard is
+  built with Vite 8.4.6 and @vitejs/plugin-react 6.4.0, and its shipped bundle is rebuilt.
+
 ## 0.14.0 - 2026-12-23
 
 ### Upgrading
