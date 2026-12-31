@@ -18,6 +18,15 @@ keyboard shutdown. Starting it is not a readiness check.
 
 A **receipt** is a saved record that binds an action and its outcome to hashes; this technical term appears in JSON field names and command flags. Readiness means the configured prerequisites for human review are satisfied.
 
+## Human gate summaries
+
+When `gate run` or `ci gate` produces a report, stderr shows the headline,
+gate name, explanation, next action and responsible role. Coverage and a
+finding count follow when available. For an unfamiliar stop reason, `ci gate`
+shows **Checks incomplete** and `gate run` shows **Review incomplete**.
+Keep stderr separate from stdout. Use the JSON on stdout, saved report and
+exit code for automation.
+
 ## Encoding, streams and artifacts
 
 Normal structured output is UTF-8, one JSON object per line, terminated by LF.

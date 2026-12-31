@@ -15,6 +15,21 @@ reserves the budget, calls the model and writes the report in one step. `plan` a
 the manual flow, for a person who inspects and approves each request. Before the first run,
 check the range with [`doctor --policy`](#checking-readiness-first); see also [your first run](first-run.md).
 
+## Reading the result
+
+The headline and gate name come first. Read advisory notes even on a pass.
+Changes required means a developer must address a blocking finding. A policy
+refusal needs a reviewer or policy owner. Review incomplete means the operator
+should investigate before retrying. The separate check gate says Checks incomplete.
+
+A pass covers only the files the gate could read. Withheld and generated
+file counts are separate. Neither gives a reviewed total. If policy excludes
+the whole change, the summary shows zero reviewed and the number changed.
+
+Step summaries in public repositories are world-readable, so the model gate
+shows a finding count and omits finding claims, paths from findings and
+provider text. Read individual findings in the private report.
+
 ## Reviewed policy and exact request
 
 Start with [the generic example](../examples/model-gate/policy.json). Replace the
