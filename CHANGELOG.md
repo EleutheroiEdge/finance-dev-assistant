@@ -10,6 +10,12 @@ All notable changes to finledgerpoli are documented here, following [Keep a Chan
   The CLI writes the summary to stderr. GitHub Actions shows it in the step
   summary and exposes the text and available coverage as outputs.
 
+### Fixed
+
+- Gate summaries direct packet and budget stops to the review operator or
+  budget owner. The check budget hint names `max_steps` and `max_check_seconds`.
+  Incomplete reviews omit finding counts. Reports and exit codes are unchanged.
+
 ### Upgrading
 
 - Reinstall the `yaml` extra for PyYAML 6.0.5 before checking YAML placeholder occurrences.
