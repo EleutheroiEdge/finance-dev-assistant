@@ -10,6 +10,7 @@ from finassist.cli import _gate_summary, main
 from finassist.error_hints import error_fields, hints
 from finassist.github_actions import publish_action_report
 from finassist.model_gate import refused_model_report
+from finassist.outcome_class import CI_REFUSED, LIMIT_STOPS, REFUSED
 from finassist.security import canonical
 from finassist.verdict_summary import coverage_line, summary_lines, verdict_summary
 from test_github_actions import signed_report
@@ -91,7 +92,11 @@ def test_checks(status, reason, causes, headline):
 
 
 @pytest.mark.parametrize("code,settings", [
-    ("packet_limit_exceeded", ("max_packet_bytes", "max_request_bytes")),
+    ("packet_limit_exceeded", ("max_packet_bytes",)),
+    ("gate_request_bytes_exceeded", ("max_request_bytes",)),
+    ("gate_file_count_exceeded", ("max_files",)),
+    ("file_limit_exceeded", ("max_file_bytes", "fixture_max_file_bytes")),
+    ("packet_file_count_limit", ()),
     ("run_budget_exceeded", ("max_run_usd",)),
     ("daily_budget_exceeded", ("daily_budget_usd",)),
     ("monthly_budget_exceeded", ("monthly_budget_usd",)),
@@ -112,8 +117,34 @@ def test_limit_stops_name_the_owner_and_settings(code, settings):
     assert all(setting in summary["next_action"] for setting in settings)
 
 
+def test_limit_stops_are_rule_stops():
+    assert LIMIT_STOPS <= REFUSED | CI_REFUSED
+    assert LIMIT_STOPS.isdisjoint({"unsupported_file_type", "non_text_blob"})
+
+
+@pytest.mark.parametrize("reasons", [
+    ["private_path", "daily_budget_exceeded"],
+    ["daily_budget_exceeded", "private_path", "sensitive_content"],
+])
+def test_policy_refusal_takes_priority_over_limits(reasons):
+    report = dict(mode="model-review", verdict="BLOCKED", reasons=reasons)
+    summary = checked(report)
+    assert summary["headline"] == "Reviewer decision required"
+    assert summary["owner"] == "reviewer or policy owner"
+    assert summary["next_action"] == error_fields("private_path")["hint"]
+
+
+def test_checks_policy_refusal_takes_priority_over_limits():
+    report = signed_report(status="blocked", blocking_reasons=["ci_check_budget_exceeded", "ci_model_review_required"])
+    summary = checked(report)
+    assert summary["headline"] == "Reviewer decision required"
+    assert summary["owner"] == "reviewer or policy owner"
+    assert summary["next_action"] == error_fields("ci_model_review_required")["hint"]
+
+
 def test_limit_hint_matches_the_stop_without_overriding_an_incomplete_outcome():
-    report = dict(mode="model-review", verdict="BLOCKED", reasons=["private_path", "daily_budget_exceeded"])
+    report = dict(mode="model-review", verdict="BLOCKED", reasons=["daily_budget_exceeded", "packet_limit_exceeded"])
+    assert checked(report)["headline"] == "Review stopped at a limit"
     assert checked(report)["next_action"] == error_fields("daily_budget_exceeded")["hint"]
     report["reasons"].append("provider_timeout")
     assert checked(report)["headline"] == "Review incomplete"

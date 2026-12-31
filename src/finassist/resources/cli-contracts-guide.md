@@ -26,14 +26,21 @@ when available. An unfamiliar stop reason or a conflict between the verdict
 and its reasons gives **Checks incomplete** or **Review incomplete**.
 An incomplete review shows no finding count.
 
-For a `refused` outcome caused by one of the limits below, the summary says
-**Review stopped at a limit** or **Checks stopped at a limit**. The next
-action directs the **review operator or budget owner** to the relevant
-setting. Run `finassist explain CODE` to read the same guidance offline.
+An incomplete outcome takes precedence over any refusal. For a `refused`
+outcome, the summary says **Review stopped at a limit** or
+**Checks stopped at a limit** only when every reason is a limit listed
+below. The first limit supplies the hint for the **review operator or budget owner**.
+If any other policy rule also stopped the run, the summary says
+**Reviewer decision required** and uses the first non-limit reason's hint.
+Run `finassist explain CODE` to read the guidance offline.
 
-| Reason code | Settings to check |
+| Reason code | Setting or limit to check |
 | --- | --- |
-| `packet_limit_exceeded` | `max_packet_bytes` and the gate policy's `max_request_bytes` |
+| `packet_limit_exceeded` | `max_packet_bytes` |
+| `gate_request_bytes_exceeded` | `max_request_bytes` |
+| `gate_file_count_exceeded` | `max_files` |
+| `file_limit_exceeded` | `max_file_bytes` or `fixture_max_file_bytes` for qualifying fixtures |
+| `packet_file_count_limit` | 2,000 changed paths. Split the range into smaller ranges. |
 | `run_budget_exceeded` | `max_run_usd` |
 | `daily_budget_exceeded` | `daily_budget_usd` |
 | `monthly_budget_exceeded` | `monthly_budget_usd` in the review configuration |

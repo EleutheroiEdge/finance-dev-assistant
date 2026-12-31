@@ -25,10 +25,11 @@ Check whether a smaller range would fit or a budget period must reset.
 The verdict remains `BLOCKED` with `outcome_class` `refused` and exit 2.
 
 A pass covers only the files read. Withheld and generated counts are separate.
-If policy excludes the whole change, the summary shows zero reviewed and
-the number changed. **Review incomplete** omits the finding count. Investigate
-before retrying. In public repositories anyone can read the step summary.
-Read individual findings only in the private report.
+Neither gives a reviewed total. If policy excludes the whole change, the
+summary shows zero reviewed and the number changed. **Review incomplete**
+omits the finding count. Investigate before retrying. In public repositories
+anyone can read the step summary. Read individual findings only in the
+private report.
 
 ## Reviewed policy and exact request
 
@@ -573,9 +574,11 @@ Reports bind base/head, policy/request/report hashes, reasons, token usage and
 reserved/actual estimated spend. Unknown values are `null`. Findings include
 severity, file, line, a screened claim and `source-reference-validated-not-reproduced`.
 Citations identify source without proving the claim. Reports omit provider
-responses, proposed reproductions and source blobs. Action summaries, stdout
-and outputs omit claims, source and provider text. Treat private findings as
-untrusted. Never execute them or render them as workflow commands.
+responses, proposed reproductions and source blobs. Action summaries show
+the verdict, reason codes, report hash and names of generated files left out
+unread. Summaries, stdout and outputs omit claims, source and provider text.
+Treat private findings as untrusted. Never execute them or render them as
+workflow commands.
 Use a new output path. Invalid syntax or an existing or unwritable output
 can prevent report creation and cause exit 2.
 

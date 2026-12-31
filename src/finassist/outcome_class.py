@@ -15,8 +15,16 @@ from __future__ import annotations
 
 CLASSES = ("pass", "fail", "incomplete", "refused", "not_applicable")
 
+# Share the size, count and budget stops with the summaries without changing either gate's rules.
+_MODEL_LIMITS = frozenset({
+    "packet_limit_exceeded", "gate_request_bytes_exceeded", "gate_file_count_exceeded", "file_limit_exceeded",
+    "packet_file_count_limit", "run_budget_exceeded", "daily_budget_exceeded", "monthly_budget_exceeded",
+})
+_CI_LIMITS = frozenset({"ci_check_budget_exceeded"})
+LIMIT_STOPS = _MODEL_LIMITS | _CI_LIMITS
+
 # Rule stops on the change itself. Each is an error code that has a hint (tests/test_outcome_class.py checks that).
-REFUSED = frozenset({
+REFUSED = _MODEL_LIMITS | frozenset({
     # content and privacy screens
     "sensitive_content", "hidden_characters", "project_content_blocked", "forbidden_token_present",
     "gate_key_in_source_context", "private_path", "private_or_binary_path", "private_profile_path",
@@ -25,18 +33,17 @@ REFUSED = frozenset({
     # governance files the change edits, and the fork rule
     "gate_policy_change_requires_review", "gate_ignore_change_requires_review", "gate_profile_change_requires_review",
     "gate_fixture_marker_change_requires_review", "gate_fork_not_allowed",
-    # limits and budgets
-    "packet_limit_exceeded", "gate_request_bytes_exceeded", "gate_file_count_exceeded", "file_limit_exceeded",
-    "packet_file_count_limit", "unsupported_file_type", "non_text_blob", "run_budget_exceeded",
-    "daily_budget_exceeded", "monthly_budget_exceeded",
+    # files the gate cannot review
+    "unsupported_file_type", "non_text_blob",
     # nothing left to review
     "empty_model_context", "empty_review_scope",
 })
 
 
 # The checks-only gate's rule stops: its pinned base policy stopped the change on purpose.
-CI_REFUSED = frozenset({"ci_guarded_change_requires_review", "ci_check_budget_exceeded", "ci_model_review_required",
-                        "ci_changes_absent", "ci_coverage_incomplete"})
+CI_REFUSED = _CI_LIMITS | frozenset({
+    "ci_guarded_change_requires_review", "ci_model_review_required", "ci_changes_absent", "ci_coverage_incomplete",
+})
 # The reasons a run of checks that finished but did not pass reports.
 CI_CHECK_FAILED = frozenset({"workflow_check_failed", "ci_checks_incomplete"})
 # What ended a failed check, from its receipt. Only `nonzero_exit` means the check ran and said no.

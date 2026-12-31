@@ -3,12 +3,7 @@
 import re
 
 from .error_hints import error_fields
-from .outcome_class import ci_outcome_class, model_outcome_class
-
-_LIMIT_STOPS = frozenset({
-    "packet_limit_exceeded", "run_budget_exceeded", "daily_budget_exceeded", "monthly_budget_exceeded",
-    "ci_check_budget_exceeded",
-})
+from .outcome_class import LIMIT_STOPS, ci_outcome_class, model_outcome_class
 
 
 def _outcome(report: dict, reasons: list[str]) -> str:
@@ -55,14 +50,15 @@ def verdict_summary(report: dict) -> dict[str, str]:
                        "A finding meets the policy's blocking criteria.")
         action = "Address the failure and run the gate again."
     elif outcome == "refused":
-        limit = next((code for code in reasons if code in _LIMIT_STOPS), None)
-        if limit:
-            reason = limit
+        # A policy decision remains necessary even when the change would also exceed a limit.
+        policy_reason = next((code for code in reasons if code not in LIMIT_STOPS), None)
+        if policy_reason is None:
             headline = "Checks stopped at a limit" if report["mode"] == "checks-only" else "Review stopped at a limit"
             owner = "review operator or budget owner"
-            explanation = "The planned work exceeds a configured size or budget limit."
+            explanation = "The planned work exceeds a size, file count or budget limit."
             action = "Check the configured limit and reduce the scope if needed."
         else:
+            reason = policy_reason
             headline, owner = "Reviewer decision required", "reviewer or policy owner"
             explanation = "A policy rule stopped this change before the gate could finish."
             action = "Review the rule and decide how to address the stop."
