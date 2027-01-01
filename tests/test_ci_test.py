@@ -13,6 +13,7 @@ import urllib.error
 import pytest
 import yaml
 
+from conftest import ci_plan
 from scripts import ci_install, ci_test
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -193,7 +194,8 @@ def test_the_group_count_is_bounded(capsys):
 def test_the_workflow_checks_a_pull_request_commit_once_and_cancels_what_it_replaces():
     workflow = yaml.safe_load((ROOT / ".github/workflows/ci.yml").read_text(encoding="utf-8"))
     triggers = workflow.get("on", workflow.get(True))  # YAML reads a bare `on` key as true.
-    assert triggers == {"push": {"branches": ["main"]}, "merge_group": None,
+    assert workflow["permissions"] == {"contents": "read"}
+    assert triggers == {"push": {"branches": ["main"]}, "merge_group": None, "workflow_dispatch": None,
                         "pull_request": {"types": ["opened", "synchronize", "reopened", "ready_for_review"]}}
     assert workflow["concurrency"] == {
         "group": "${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}",
@@ -207,72 +209,151 @@ def test_the_workflow_runs_the_suite_through_the_parallel_runner_on_every_platfo
     assert "python scripts/ci_test.py" in commands and "python -m pytest -q" not in commands
     # The Linux rows and the Windows and macOS rows run the same steps, nine rows in all.
     assert workflow["jobs"]["platform"]["steps"] == workflow["jobs"]["test"]["steps"]
-    assert sum(len(workflow["jobs"][job]["strategy"]["matrix"]["include"]) for job in ("test", "platform")) == 9
+    assert len(workflow["jobs"]["test"]["strategy"]["matrix"]["include"]) == 3
 
 
-def test_a_private_repositorys_draft_runs_the_linux_rows_and_a_ready_pull_request_runs_them_all():
-    workflow = yaml.safe_load((ROOT / ".github/workflows/ci.yml").read_text(encoding="utf-8"))
-    jobs = workflow["jobs"]
-    gate = ("${{ !github.event.repository.private || github.event_name != 'pull_request'"
-            " || !github.event.pull_request.draft }}")
-    triggers = workflow[True]  # PyYAML reads the key `on` as true
-    assert set(triggers["pull_request"]["types"]) == {"opened", "synchronize", "reopened", "ready_for_review"}
-    assert triggers["push"] == {"branches": ["main"]} and "merge_group" in triggers
-    # Windows and macOS sit in their own jobs under one condition, with the Linux jobs' steps and check names.
-    assert jobs["platform"]["if"] == jobs["dashboard-platform"]["if"] == gate
-    assert not any("if" in jobs[name] for name in set(jobs) - {"platform", "dashboard-platform", "all-checks"})
+def test_platform_jobs_wait_for_linux_and_use_the_planned_rows():
+    jobs = yaml.safe_load((ROOT / ".github/workflows/ci.yml").read_text(encoding="utf-8"))["jobs"]
+    planner = jobs["plan"]
+    assert set(planner) == {"runs-on", "timeout-minutes", "outputs", "steps"}
+    assert planner["runs-on"] == "ubuntu-24.04" and planner["timeout-minutes"] == 2
+    plan, = planner["steps"]
+    assert set(plan) == {"name", "id", "shell", "env", "run"}
+    assert "${{" not in plan["run"]
+    tree = ast.parse(plan["run"])
+    assert [ast.unparse(node.func) for node in ast.walk(tree) if isinstance(node, ast.Call)
+            and ast.unparse(node.func) not in {"row", "dict", "print", "json.dumps"}] == ["open"]
+    assert "open(os.environ[\"GITHUB_OUTPUT\"], \"a\", encoding=\"utf-8\")" in plan["run"]
+    assert plan["env"] == {"PRIVATE": "${{ github.event.repository.private }}", "EVENT": "${{ github.event_name }}",
+                           "BOT": "${{ github.actor == 'dependabot[bot]' }}", "DRAFT": "${{ github.event.pull_request.draft }}"}
+    for key in ("platform", "dashboards", "tier"):
+        assert planner["outputs"][key] == "${{ steps.plan.outputs." + key + " }}"
+    assert jobs["platform"]["if"] == "${{ needs.plan.outputs.platform != '[]' }}"
+    assert jobs["dashboard-platform"]["if"] == "${{ needs.plan.outputs.dashboards != '[]' }}"
+    assert jobs["platform"]["strategy"]["matrix"]["include"] == "${{ fromJSON(needs.plan.outputs.platform) }}"
+    assert jobs["dashboard-platform"]["strategy"]["matrix"]["os"] == "${{ fromJSON(needs.plan.outputs.dashboards) }}"
+    assert jobs["lint"]["if"] == jobs["test"]["if"] == "${{ needs.plan.outputs.tier != '' }}"
+    assert not any("if" in jobs[name] for name in ("plan", "dashboard", "isolation"))
     assert {row["os"] for row in jobs["test"]["strategy"]["matrix"]["include"]} == {"ubuntu-24.04"}
-    assert {row["os"] for row in jobs["platform"]["strategy"]["matrix"]["include"]} == {
-        "windows-latest", "macos-latest"}
     assert jobs["dashboard"]["strategy"]["matrix"]["os"] == ["ubuntu-24.04"]
-    assert jobs["dashboard-platform"]["strategy"]["matrix"]["os"] == ["windows-latest", "macos-latest"]
     # Each gated job is its Linux job but for the keys the split changes, and keeps the Linux job's check names.
     split = {"if", "needs", "strategy", "name", "timeout-minutes"}
     for linux, other in (("test", "platform"), ("dashboard", "dashboard-platform")):
         assert {key: value for key, value in jobs[other].items() if key not in split} == {
             key: value for key, value in jobs[linux].items() if key not in split}, other
         assert jobs[other]["strategy"]["fail-fast"] is jobs[linux]["strategy"]["fail-fast"] is False
-    assert jobs["platform"]["needs"] == jobs["dashboard-platform"]["needs"] == "lint"  # no minutes after a lint error
+    assert jobs["platform"]["needs"] == jobs["dashboard-platform"]["needs"] == ["plan", "lint", "test", "dashboard"]
     assert jobs["platform"]["name"] == jobs["test"]["name"] == "${{ matrix.check_name }}"
     assert jobs["dashboard-platform"]["name"] == "dashboard (${{ matrix.os }})" and "name" not in jobs["dashboard"]
     assert "name" not in jobs["all-checks"]  # the check is named all-checks
     # continue-on-error, on a job or a step, would report a failure as a pass.
     assert not any("continue-on-error" in job for job in jobs.values())
     assert not any("continue-on-error" in step for job in jobs.values() for step in job.get("steps", []))
-    assert len(jobs["all-checks"]["steps"]) == 1
-    # The one check to require passes only when every job ran and passed: a skipped job is not a pass.
+    assert len(jobs["all-checks"]["steps"]) == 2
+    # The required check observes every job, including cancellations.
     checks = jobs["all-checks"]
     assert checks["if"] == "${{ always() }}" and set(checks["needs"]) == set(jobs) - {"all-checks"}
-    assert checks["steps"][0]["env"]["RESULTS"] == "${{ toJSON(needs) }}"
-    assert " ".join(checks["steps"][0]["env"]["PRIVATE_DRAFT"].split()) == (
-        "${{ github.event.repository.private && github.event_name == 'pull_request'"
-        " && github.event.pull_request.draft }}")
+    assert checks["steps"][0] == plan
+    assert checks["steps"][1]["env"] == {"RESULTS": "${{ toJSON(needs) }}", "EXPECTED": "${{ toJSON(steps.plan.outputs) }}"}
 
 
-@pytest.mark.parametrize("results,draft,passed,hint", [
-    ({"lint": "success", "test": "success", "platform": "success"}, "false", True, False),
-    ({"lint": "success", "test": "success", "platform": "skipped"}, "true", False, True),  # a private draft's run
-    ({"lint": "success", "test": "failure", "platform": "success"}, "false", False, False),
-    ({"lint": "success", "test": "cancelled", "platform": "success"}, "false", False, False),
-    ({"lint": "failure", "test": "skipped", "platform": "skipped"}, "false", False, False),  # skipped after lint
-    ({"lint": "failure", "test": "skipped", "platform": "skipped"}, "true", False, False),
-    ({"lint": "success", "test": "failure", "platform": "skipped"}, "true", False, False),
-    ({"lint": "cancelled", "test": "cancelled", "platform": "skipped"}, "true", False, False),
-    ({"lint": "success", "test": "cancelled", "platform": "skipped"}, "true", False, False),  # cancelled midway
-    ({}, "false", False, False),  # no result at all fails closed
-], ids=["all-passed", "draft", "failed", "cancelled", "after-lint-failed", "draft-after-lint-failed",
-        "draft-linux-failed", "draft-cancelled", "draft-cancelled-midway", "none"])
-def test_all_checks_passes_only_when_every_job_ran_and_passed(results, draft, passed, hint):
-    run = yaml.safe_load((ROOT / ".github/workflows/ci.yml").read_text(encoding="utf-8"))["jobs"]["all-checks"][
-        "steps"][0]["run"]
-    script = run.split("<<'PY'\n", 1)[1].rsplit("\nPY", 1)[0]
-    environment = {**os.environ, "RESULTS": json.dumps({job: {"result": result} for job, result in results.items()}),
-                   "PRIVATE_DRAFT": draft}
-    completed = subprocess.run([sys.executable, "-c", script], env=environment, capture_output=True, text=True,
-                               check=False)
+@pytest.mark.parametrize("flags,tier", [
+    ({"draft": True, "bot": True}, "public"),
+    ({"event": "workflow_dispatch"}, "public"),
+    ({"event": "push"}, "public"),
+    ({"event": "merge_group"}, "public"),
+    ({"private": True, "event": "workflow_dispatch"}, "manual"),
+    ({"private": True, "event": "push"}, "main"),
+    ({"private": True, "event": "merge_group"}, "main"),
+    ({"private": True}, "ready"),
+    ({"private": True, "bot": True}, "bot"),
+    ({"private": True, "draft": True}, "draft"),
+    ({"private": True, "draft": True, "bot": True}, "draft"),
+])
+def test_platform_plan(flags, tier):
+    jobs = yaml.safe_load((ROOT / ".github/workflows/ci.yml").read_text(encoding="utf-8"))["jobs"]
+    actual, rows, dashboards = ci_plan(jobs, **flags)
+    assert actual == tier
+    windows, mac = "windows-latest", "macos-latest"
+    expected = {
+        "public": [(os_name, version) for os_name in (windows, mac) for version in ("3.11", "3.12", "3.13")],
+        "manual": [(windows, "3.12"), (mac, "3.13")],
+    }
+    assert [(row["os"], row["python"]) for row in rows] == expected.get(tier, [])
+    assert dashboards == {"public": [windows, mac], "manual": [mac]}.get(tier, [])
+
+
+@pytest.mark.parametrize("tier,platform,dashboard,changes,passed,hint", [
+    ("public", "success", "success", {}, True, False),
+    ("manual", "success", "success", {}, True, False),
+    ("main", "skipped", "skipped", {}, True, False),
+    ("main", "success", "success", {}, False, False),
+    ("main", "success", "skipped", {}, False, False),
+    ("main", "success", "failure", {}, False, False),
+    ("main", "skipped", "skipped", {"lint": "cancelled", "test": "skipped"}, False, False),
+    ("ready", "success", "skipped", {}, False, False),
+    ("ready", "skipped", "skipped", {}, True, False),
+    ("ready", "skipped", "skipped", {"test": "failure"}, False, False),
+    ("ready", "failure", "skipped", {}, False, False),
+    ("ready", "cancelled", "skipped", {}, False, False),
+    ("bot", "skipped", "skipped", {}, True, False),
+    ("bot", "failure", "skipped", {}, False, False),
+    ("bot", "skipped", "skipped", {"dashboard": "cancelled"}, False, False),
+    ("bot", "skipped", "skipped", {"isolation": "skipped"}, False, False),
+    ("draft", "skipped", "skipped", {}, False, True),
+    ("draft", "skipped", "skipped", {"lint": "failure", "test": "skipped"}, False, False),
+    ("", "success", "success", {}, False, False),
+    ("public", "success", "success", {"test": None}, False, False),
+])
+def test_all_checks_requires_every_scheduled_job(tier, platform, dashboard, changes, passed, hint):
+    completed = _gate(tier, platform, dashboard, changes)
     assert (completed.returncode == 0) is passed, completed.stdout + completed.stderr
-    # The draft hint only for a private draft whose jobs all passed or were skipped by their condition.
     assert ("mark it ready" in completed.stdout) is hint
+
+
+@pytest.mark.parametrize("tier", ["public", "manual", "main", "ready", "draft", "bot"])
+@pytest.mark.parametrize("change", [
+    {"plan": None}, {"plan": "failure"}, {"test": None}, {"test": "failure"},
+    {"lint": "skipped"}, {"dashboard": "skipped"}, {"isolation": "skipped"},
+    {"platform": None}, {"dashboard-platform": None},
+])
+def test_incomplete_or_failed_jobs_block_every_tier(tier, change):
+    result = _gate(tier, changes=change)
+    assert result.returncode and "Unexpected job results" in result.stderr
+
+
+@pytest.mark.parametrize("tier", ["manual", "public"])
+@pytest.mark.parametrize("job", ["platform", "dashboard-platform"])
+@pytest.mark.parametrize("result", ["skipped", "cancelled", "failure"])
+def test_native_coverage_requires_success(tier, job, result):
+    completed = _gate(tier, changes={job: result})
+    assert completed.returncode and "Unexpected job results" in completed.stderr
+
+
+@pytest.mark.parametrize("tamper", [{"tier": "bot"}, {"platform": "[]"}, {"dashboards": "[]"},
+                                    {"platform": '[{"os": "other"}]'}, {"dashboards": '["windows-latest"]'}])
+def test_changed_plan_cannot_authorize_a_skip(tamper):
+    result = _gate("manual", tamper=tamper)
+    assert result.returncode and "Unexpected platform plan" in result.stderr
+
+
+def _gate(tier, platform=None, dashboard=None, changes=None, tamper=None):
+    jobs = yaml.safe_load((ROOT / ".github/workflows/ci.yml").read_text(encoding="utf-8"))["jobs"]
+    checks = jobs["all-checks"]
+    event = {"main": "push", "manual": "workflow_dispatch"}.get(tier, "pull_request")
+    actual, rows, dashboards = ci_plan(jobs, private=tier != "public", draft=tier == "draft",
+                                       bot=tier == "bot", event=event)
+    expected = dict(tier=actual, platform=json.dumps(rows), dashboards=json.dumps(dashboards))
+    run = checks["steps"][1]["run"]
+    script = run.split("<<'PY'\n", 1)[1].rsplit("\nPY", 1)[0]
+    results = dict.fromkeys(checks["needs"], "success")
+    results.update({"platform": platform or ("success" if rows else "skipped"),
+                    "dashboard-platform": dashboard or ("success" if dashboards else "skipped"), **(changes or {})})
+    payload = {job: {"result": result} for job, result in results.items() if result}
+    if "plan" in payload:
+        payload["plan"]["outputs"] = {**expected, "tier": tier, **(tamper or {})}
+    environment = dict(os.environ, RESULTS=json.dumps(payload), EXPECTED=json.dumps(expected))
+    return subprocess.run([sys.executable, "-c", script], env=environment, capture_output=True, text=True, check=False)
 
 
 def _flaky(failures: int, error: Exception, calls: list):

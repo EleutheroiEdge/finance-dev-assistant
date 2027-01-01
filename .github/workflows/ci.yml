@@ -1,14 +1,15 @@
 name: checks
 on:
-  # A pull request's commits are checked once, by the pull_request event. Pushes are checked
-  # on main only, so a branch with an open pull request no longer runs every job twice.
+  # Check branches on pull requests and main on push to avoid duplicate runs.
   push:
     branches: [main]
-  # ready_for_review runs the Windows and macOS jobs that a private repository's draft skips.
+  # Marking a draft ready reruns checks so a private pull request can pass all-checks.
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
-  # A merge queue's candidate runs everything, as a push to main does.
+  # A merge queue's candidate runs the same checks as a push to main does.
   merge_group:
+  # Manual runs add selected Windows and macOS checks in private repositories. Public runs use the full matrix.
+  workflow_dispatch:
 permissions:
   contents: read
 # A newer commit on the same pull request cancels the run it replaces. Every other run has a group of its own, so a
@@ -18,10 +19,61 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
-  # The linter and the two lock-copy checks run once, first. The nine test rows wait for them,
-  # so such an error fails in under a minute instead of after the tests on every row.
-  # scripts/ci.py is the same entry locally.
+  # No checkout or repository commands can influence runner selection.
+  plan:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    outputs:
+      tier: ${{ steps.plan.outputs.tier }}
+      platform: ${{ steps.plan.outputs.platform }}
+      dashboards: ${{ steps.plan.outputs.dashboards }}
+    steps:
+      - &coverage
+        name: Select platform coverage before allocating runners
+        id: plan
+        shell: python3 -I {0}
+        env:
+          PRIVATE: ${{ github.event.repository.private }}
+          EVENT: ${{ github.event_name }}
+          DRAFT: ${{ github.event.pull_request.draft }}
+          BOT: ${{ github.actor == 'dependabot[bot]' }}
+        run: |
+          import json, os
+          if os.environ["PRIVATE"] != "true":
+              tier = "public"
+          elif os.environ["EVENT"] == "workflow_dispatch":
+              tier = "manual"
+          elif os.environ["EVENT"] != "pull_request":
+              tier = "main"
+          elif os.environ["DRAFT"] == "true":
+              tier = "draft"
+          elif os.environ["BOT"] == "true":
+              tier = "bot"
+          else:
+              tier = "ready"
+
+          def row(system, version):
+              label, timeout = {"windows-latest": ("Windows", 90), "macos-latest": ("macOS", 40)}[system]
+              suffix = "" if version == "3.13" else f", {version}"
+              return dict(os=system, python=version, timeout_minutes=timeout, check_name=f"platform ({label}{suffix})")
+
+          rows = []
+          dashboards = []
+          if tier == "public":
+              dashboards = ["windows-latest", "macos-latest"]
+              rows = [row(system, version) for system in dashboards for version in ("3.11", "3.12", "3.13")]
+          elif tier == "manual":
+              rows = [row("windows-latest", "3.12"), row("macos-latest", "3.13")]
+              dashboards = ["macos-latest"]
+
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
+              print(f"tier={tier}", file=output)
+              print(f"platform={json.dumps(rows)}", file=output)
+              print(f"dashboards={json.dumps(dashboards)}", file=output)
+  # Lint and the Python test matrix wait for the isolated planner to supply a tier.
   lint:
+    needs: plan
+    if: ${{ needs.plan.outputs.tier != '' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
@@ -42,14 +94,15 @@ jobs:
       - run: python scripts/ci.py fast
   test:
     name: ${{ matrix.check_name }}
-    needs: lint
+    needs: [plan, lint]
+    # Keep the Linux suite on every planned tier, including drafts.
+    if: ${{ needs.plan.outputs.tier != '' }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: ${{ matrix.timeout_minutes }}
     strategy:
       fail-fast: false
       matrix:
-        # About 7 minutes on a public repository's runners. A private repository's have half the cores: there one
-        # group of the tests took 13 minutes and the other was still running when the 15-minute limit stopped it.
+        # Allow slower Linux runners time to finish the parallel test groups.
         include:
           - {os: ubuntu-24.04, python: '3.11', check_name: 'test (3.11)', timeout_minutes: 30}
           - {os: ubuntu-24.04, python: '3.12', check_name: 'test (3.12)', timeout_minutes: 30}
@@ -79,27 +132,17 @@ jobs:
         run: python scripts/wheel_smoke.py
         env:
           FINASSIST_HISTORICAL_WHEELS: ${{ runner.temp }}/historical-wheels
-  # Windows and macOS: on main, in a merge queue, on a pull request that is not a draft, and always in a public
-  # repository, whose minutes are free. In a private repository a draft's pushes run the Linux rows only, and marking
-  # it ready runs these. The steps are the Linux job's, which a test keeps identical.
-  # A private repository's Windows runners have half a public one's cores and the tests run one group per core, so a
-  # Windows row takes 30 to 60 minutes there.
+  # Wait for Linux. Only public runs and private manual runs have platform rows.
   platform:
     name: ${{ matrix.check_name }}
-    needs: lint
-    if: ${{ !github.event.repository.private || github.event_name != 'pull_request' || !github.event.pull_request.draft }}
+    needs: [plan, lint, test, dashboard]
+    if: ${{ needs.plan.outputs.platform != '[]' }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: ${{ matrix.timeout_minutes }}
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - {os: windows-latest, python: '3.11', check_name: 'platform (Windows, 3.11)', timeout_minutes: 90}
-          - {os: windows-latest, python: '3.12', check_name: 'platform (Windows, 3.12)', timeout_minutes: 90}
-          - {os: windows-latest, python: '3.13', check_name: 'platform (Windows)', timeout_minutes: 90}
-          - {os: macos-latest, python: '3.11', check_name: 'platform (macOS, 3.11)', timeout_minutes: 40}
-          - {os: macos-latest, python: '3.12', check_name: 'platform (macOS, 3.12)', timeout_minutes: 40}
-          - {os: macos-latest, python: '3.13', check_name: 'platform (macOS)', timeout_minutes: 40}
+        include: ${{ fromJSON(needs.plan.outputs.platform) }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -169,19 +212,17 @@ jobs:
         env:
           FINASSIST_TEST_PYTHON: python
       - run: python scripts/dashboard_wheel_smoke.py
-  # Windows and macOS: on main, in a merge queue, on a pull request that is not a draft, and always in a public
-  # repository, whose minutes are free. In a private repository a draft's pushes run the Linux rows only, and marking
-  # it ready runs these. The steps are the Linux job's, which a test keeps identical.
+  # Private manual runs add the macOS dashboard. Public runs add both native dashboards.
   dashboard-platform:
     name: dashboard (${{ matrix.os }})
-    needs: lint
-    if: ${{ !github.event.repository.private || github.event_name != 'pull_request' || !github.event.pull_request.draft }}
+    needs: [plan, lint, test, dashboard]
+    if: ${{ needs.plan.outputs.dashboards != '[]' }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-latest, macos-latest]
+        os: ${{ fromJSON(needs.plan.outputs.dashboards) }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -239,28 +280,37 @@ jobs:
         run: |
           image_id="$(docker image inspect finassist-test-runner --format '{{.Id}}')"
           python scripts/container_smoke.py "$image_id" --require-runtime
-  # One check for branch protection to require: it passes only when every job above ran and passed. A job its
-  # condition skipped, as the Windows and macOS jobs of a private repository's draft, counts as not passed, so a
-  # draft's run never reads as mergeable.
+  # Branch protection requires this check even when Linux failed or a matrix was intentionally omitted.
   all-checks:
     if: ${{ always() }}
-    needs: [lint, test, platform, dashboard, dashboard-platform, isolation]
+    needs: [plan, lint, test, platform, dashboard, dashboard-platform, isolation]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
-      - name: Require every job to have run and passed
+      # Recompute the plan from event fields on this fresh runner before trusting any outputs.
+      - *coverage
+      - name: Require every scheduled job to pass
         env:
           RESULTS: ${{ toJSON(needs) }}
-          PRIVATE_DRAFT: >-
-            ${{ github.event.repository.private && github.event_name == 'pull_request'
-            && github.event.pull_request.draft }}
+          EXPECTED: ${{ toJSON(steps.plan.outputs) }}
         run: |
           python3 - <<'PY'
           import json, os, sys
-          results = {job: need["result"] for job, need in json.loads(os.environ["RESULTS"]).items()}
-          missing = sorted(f"{job}: {result}" for job, result in results.items() if result != "success")
-          print("not passed:", ", ".join(missing) if missing else "none")
-          if os.environ.get("PRIVATE_DRAFT") == "true" and set(results.values()) == {"success", "skipped"}:
-              print("A draft in a private repository skips Windows and macOS: mark it ready to run them.")
-          sys.exit(1 if not results or missing else 0)
+          needs = json.loads(os.environ["RESULTS"])
+          coverage = json.loads(os.environ["EXPECTED"])
+          tier = coverage["tier"]
+          results = {job: need["result"] for job, need in needs.items()}
+          print("tier:", tier, "results:", results)
+          expected = dict.fromkeys(("plan", "lint", "test", "dashboard", "isolation", "platform", "dashboard-platform"), "success")
+          if tier in ("draft", "bot", "ready", "main"):
+              expected["platform"] = expected["dashboard-platform"] = "skipped"
+          if results != expected:
+              sys.exit("Unexpected job results")
+          if needs["plan"]["outputs"] != coverage:
+              sys.exit("Unexpected platform plan")
+          if tier == "draft":
+              print("A private draft runs Linux only. Please mark it ready for review.")
+              sys.exit(1)
+          if tier not in ("public", "manual", "main", "ready", "bot"):
+              sys.exit("Unknown coverage tier")
           PY

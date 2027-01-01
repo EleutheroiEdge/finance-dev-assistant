@@ -24,5 +24,9 @@ Keep dependencies and CI actions pinned. No new default permissions or external
 services should be introduced as an incidental refactor. Review the exact head
 and green CI before merging. Security fixes use synthetic public reproducers.
 
-Maintainers: a release is ready when every gate in
-[docs/maintainers/release-readiness.md](docs/maintainers/release-readiness.md) passes on the built wheel.
+Check the [CI coverage](docs/maintainers/repository-settings.md#ci-coverage)
+for your repository. In a private repository, run `checks` manually to
+test Windows and macOS before a release.
+
+A release also requires every gate in
+[docs/maintainers/release-readiness.md](docs/maintainers/release-readiness.md) to pass on the built wheel.
