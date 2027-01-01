@@ -52,20 +52,28 @@ count as GitHub approvals. See the [settings checklist](maintainers/repository-s
 - Synthetic tests and mocked transports exercise contracts, not live protocol compatibility, model quality or the truth of findings. Version pins and release provenance do not replace complete dependency artifact-hash locking or security review.
 - Configuration and local evidence do not authorize merges, deployment, settings changes or financial actions. No settings-write command or hosted production target is provided.
 
-Secret and confidential-figure screening is a backstop, not the control that keeps
-data private. The primary controls are the path allowlist, keeping secrets in
-gitignored files or a secret manager, and a policy that keeps client data out of
-reviewed source. A pass means only that no rule matched.
+### Credential screening
+
+Keep secrets in a secret manager or in files that Git ignores. Limit the paths
+that can enter a review and keep client data out of the source. If a request
+passes screening, that means only that no rule matched. Inspect the request
+before sending it.
+
+The common text rules also apply to version-1 checks and manual review. Custom
+patterns apply to each file. Known formats and custom patterns also run against
+the complete serialized packet, including JSON escapes. The model gate and
+history evaluations can separately check
+[confidential figures](pre-merge-gate.md#confidential-numeric-tokens-policy-approved-model-gate).
 
 In parseable `.py`/`.pyi` source, credential screening reads code with Python's own
 parser. A credential-named target given a literal value is refused: an assignment,
 typed assignment, walrus target, keyword argument, function default, dictionary
 key, attribute or subscript, including a literal fallback in `os.getenv(NAME, ...)`
 or `os.environ.get(NAME, ...)` and a literal `default=` argument. Credential names
-use the label vocabulary below: a name matches when it ends with a credential word,
-at any length and whatever characters come first. A string or numeric value must
-have at least 12 characters, counted in its source spelling; account and routing
-numbers need at least six digits, and integers count by magnitude. Type
+match the same [credential labels](#credential-labels) as text. A matching suffix
+counts regardless of the length or characters of its prefix. A string or numeric
+value must have at least 12 characters in its source spelling. Account and
+routing numbers need at least six digits, and integers count by magnitude. Type
 annotations are never inspected, so a `signing_key` field annotated
 `Ed25519PrivateKey | None` passes. Unquoted names and call results are not literals and pass. Comments,
 docstrings and other string text are screened with the text rules, and known
@@ -185,12 +193,21 @@ model may repeat the bare value, so an enrolled value must be safe to disclose. 
 through is sent to the provider, and its digest is not confidentiality. See
 [reviewed placeholder values in YAML files](configuration.md#single-reviewed-values-in-yaml-files).
 
+#### Credential labels
+
+The screen checks labels ending in `password`, `secret` or `api_key`, and token
+labels such as `access_token`, `api_token`, `auth_token`, `refresh_token`,
+`session_token`, `bearer_token`, `gh_token` and `github_token`. It also recognizes
+`github_enterprise_token`. Key labels include `secret_key`, `access_key` and
+`aws_secret_access_key`.
+
 Credential key screening requires a credential word in the label: secret,
 private, signing, encryption, access, client, master, auth or api, optionally
 followed by access and then key (underscore/hyphen separators are supported).
-Bare key, primary/foreign/partition/sort/cache/idempotency keys are not secrets
-by name alone. In text, the matcher screens quoted literals of at least 12
-characters and unquoted values; it excludes unquoted calls,
+The words `key`, `database_key`, `primary_key`, `foreign_key`, `partition_key`,
+`sort_key`, `cache_key` and `idempotency_key` alone do not trigger the rule.
+In text, the matcher screens quoted literals of at least 12 characters and
+unquoted values. It excludes unquoted calls,
 dotted references and digit-free uppercase-leading whole identifiers. Whitespace,
 end of input and annotation punctuation (`[`, `]`, `)`, `,`, `;`) can end such an
 identifier; `/`, `+`, `=`, `-`, `:` and `@` continue a candidate literal.
@@ -264,6 +281,8 @@ is refused wherever it stands, under `placeholder_credential_paths` too, and in 
 returns. A token in a format that is not listed here is not known by its shape: it is refused
 only where a credential label stands before it.
 
+#### Screening limits
+
 Known limits of the text rules, which are no longer extended:
 
 - A typed assignment in non-Python text, such as `password: str = "..."` in a
@@ -323,8 +342,10 @@ Known limits of the Python check: values computed at runtime (concatenation,
 variables and calls other than the two fallback forms above) are not literals and
 pass, and a credential written as a type annotation is not inspected.
 
-Quote literal credentials. Filename and syntax are not proof of privacy. This
-supplements inspection, not a confidentiality proof.
+Quote literal credential values to make their intent clear. Inspect the full
+outgoing request even if its filename and syntax look safe.
+
+### Hidden characters
 
 Text that a reviewer cannot see is refused with `hidden_characters`. A person reads what
 is displayed and a model reads every character, so hidden text lets a change say one thing
