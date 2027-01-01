@@ -24,12 +24,10 @@ operator or budget owner to the [setting](cli-contracts.md#human-gate-summaries)
 Check whether a smaller range would fit or a budget period must reset.
 The verdict remains `BLOCKED` with `outcome_class` `refused` and exit 2.
 
-A pass covers only the files read. Withheld and generated counts are separate.
-Neither gives a reviewed total. If policy excludes the whole change, the
-summary shows zero reviewed and the number changed. **Review incomplete**
-omits the finding count. Investigate before retrying. In public repositories
-anyone can read the step summary. Read individual findings only in the
-private report.
+A pass covers only files read. Neither the withheld nor the generated count
+gives a reviewed total. If policy excludes the whole change, the summary shows
+how many files changed and zero reviewed. **Review incomplete** omits the
+finding count. Investigate before retrying. See the private report for findings.
 
 ## Reviewed policy and exact request
 
@@ -574,9 +572,14 @@ Reports bind base/head, policy/request/report hashes, reasons, token usage and
 reserved/actual estimated spend. Unknown values are `null`. Findings include
 severity, file, line, a screened claim and `source-reference-validated-not-reproduced`.
 Citations identify source without proving the claim. Reports omit provider
-responses, proposed reproductions and source blobs. Action summaries show
-the verdict, reason codes, report hash and names of generated files left out
-unread. Summaries, stdout and outputs omit claims, source and provider text.
+responses, proposed reproductions and source blobs.
+
+Anyone can read the GitHub Actions step summary in a public repository.
+It shows the gate, headline, verdict, explanation, next step, who should act,
+report hash and any reason codes. It counts withheld files without naming them
+and lists up to 100 excluded generated paths. Completed model reviews show
+any nonzero finding count. Summaries, stdout and outputs omit claims, source
+and provider text.
 Treat private findings as untrusted. Never execute them or render them as
 workflow commands.
 Use a new output path. Invalid syntax or an existing or unwritable output
