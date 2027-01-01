@@ -11,7 +11,9 @@ from urllib.parse import unquote, urlsplit
 import comrak
 import pytest
 
+from finassist.generated_files import LOCKFILES
 from finassist.integrations import export_kit
+from finassist.security import PUBLIC_ASSETS
 
 ROOT = Path(__file__).resolve().parent.parent
 REPOSITORY = "/EleutheroiEdge/finance-dev-assistant/"
@@ -103,32 +105,38 @@ def test_exported_guide_relative_links_resolve_inside_kit(tmp_path):
 
 # Use only generic examples and rules here. Report the location without echoing the matched text.
 WORDING = {
-    "personal path": r"/(?:home|users)/[^/\r\n]+/|[a-z]:[\\/]+users[\\/]+[^\\/\r\n]+[\\/]+|/mnt/[a-z]/",
+    "personal path": (r"(?<![\w./\\-])(?:file://(?:/(?=[a-z]:))?)?(?:/(?:home|users)/[^/\\\r\n{}<>:?#]+/"
+                      r"|[a-z]:[\\/]+users[\\/]+[^\\/\r\n]+[\\/]+|/mnt/[a-z]/)"),
     "session link": (r"(?:https?://[^\s/]+/(?:[^\s/]+/)*sessions?[/_-]|claude\.ai/(?:code/session|chat/|share/)"
                      r"|chatgpt\.com/(?:c|share|codex/tasks)/|codex://threads/)"),
     "commit trailer": r"\b(?:Claude-Session|Co-Authored-By)\s*:",
     "review handoff": r"\b(?:ready for Claude|upstream owner|review[\s-]+rounds?|sub[\s-]?sessions?)\b",
     "unfinished copy": r"\b(?:final\s+draft|work\s+in\s+progress|WIP|TODO|FIXME)\b",
-    "dated memo": r"^(?:#+\s*.*\b(?:memo|reviewed|dated)\b.*\b20\d{2}\b|Reviewed\s+\w+\s+\d{1,2},\s+20\d{2})",
+    "dated memo": (r"^(?:#(?=[^\r\n]*\b20\d{2}\b)[^\r\n]*\b(?:memo|reviewed|dated)\b"
+                   r"|Reviewed[ \t]+\w+[ \t]+\d{1,2},[ \t]+20\d{2})"),
 }
+
+# SVG is text. Skip raster images, fonts and compiled files before UTF-8 decoding.
+BINARY_SUFFIXES = (PUBLIC_ASSETS - {".svg"}) | {".avif", ".bmp", ".eot", ".otf", ".pyc", ".ttf", ".woff", ".woff2"}
 
 
 def product_text_paths(root):
-    # The root Action is optional. The shipped dashboard is built from the sources checked below.
     for name in ("README.md", "llms.txt", "AGENTS.md", "SECURITY.md", "CONTRIBUTING.md", "CHANGELOG.md",
-                 ".github/pull_request_template.md", "dashboard/index.html"):
+                 ".github/pull_request_template.md", "dashboard/index.html", "pyproject.toml"):
         yield root / name
-    for pattern in ("action.yml", "docs/**/*.md", "src/finassist/**/*.py", "src/finassist/resources/**/*.md",
-                    "src/finassist/resources/hints-*.json", "dashboard/src/**/*", "actions/**/*"):
-        for path in sorted(root.glob(pattern)):
-            if {"__pycache__", "node_modules"} & set(path.relative_to(root).parts):
-                continue
-            if path.name in {"package-lock.json", "pnpm-lock.yaml"} or path.suffix in {".lock", ".pyc"}:
-                continue
-            if path.name.startswith(".env") or path.suffix.lower() in {".png", ".jpg", ".ico", ".woff2"}:
-                continue
-            if path.is_file():
-                yield path
+    # Resources include Python templates. Check them once, and scan the dashboard at source.
+    patterns = ("action.yml", "docs/**/*.md", "src/finassist/**/*.py", "src/finassist/resources/**/*",
+                "examples/**/*", "dashboard/src/**/*", "actions/**/*")
+    for path in sorted({path for pattern in patterns for path in root.glob(pattern)}):
+        parts = path.relative_to(root).parts
+        if parts[:4] == ("src", "finassist", "resources", "dashboard"):
+            continue
+        if {"__pycache__", "node_modules", ".git"} & set(parts) or any(part.startswith(".env") for part in parts):
+            continue
+        if path.name in LOCKFILES or path.name in {".DS_Store", "Thumbs.db"} or path.suffix == ".lock":
+            continue
+        if path.suffix.lower() not in BINARY_SUFFIXES and path.is_file():
+            yield path
 
 
 def wording_problems(relative, text):
@@ -136,8 +144,10 @@ def wording_problems(relative, text):
         # The lowercase function name in the error detector's vocabulary is data, not a reminder.
         text = re.sub(r'^(_RAISES = frozenset\(\{[^{}]*?)"todo", ', r'\1', text, count=1, flags=re.M)
     for reason, pattern in WORDING.items():
-        if match := re.search(pattern, text, re.I | re.M):
-            line = 1 + text.count("\n", 0, match.start())
+        line, offset = 1, 0
+        for match in re.finditer(pattern, text, re.I | re.M):
+            line += text.count("\n", offset, match.start())
+            offset = match.start()
             yield f"{relative}:{line} ({reason})"
 
 
@@ -150,17 +160,26 @@ def test_product_text_has_no_internal_notes():
 
 
 def test_product_text_selection(tmp_path):
-    samples = {"action.yml", "actions/gate/action.yml", "actions/gate/run.py", "docs/topic/page.md",
-               "src/finassist/cli/main.py", "src/finassist/resources/kit/page.md",
+    samples = {"pyproject.toml", "examples/nested/check.json", "examples/policy.yaml",
+               "src/finassist/resources/kit/config.toml", "src/finassist/resources/example.yml",
+               "src/finassist/resources/knowledge/topic/pack.json", "src/finassist/resources/sample.py",
+               "dashboard/src/mark.svg", "action.yml", "actions/gate/action.yml", "actions/gate/run.py",
+               "docs/topic/page.md", "src/finassist/cli/main.py", "src/finassist/resources/kit/page.md",
                "src/finassist/resources/hints-example.json", "dashboard/src/view/page.tsx"}
     excluded = {"dashboard/src/icon.png", "dashboard/dist/app.js",
                 "src/finassist/resources/dashboard/assets/app.js",
                 "actions/gate/pnpm-lock.yaml", "actions/gate/tools.lock", "actions/gate/__pycache__/run.pyc"}
+    excluded.update({"actions/gate/.DS_Store", "examples/Thumbs.db",
+                     "actions/gate/node_modules/lib/external.js", "src/finassist/resources/dashboard/manifest.json"})
+    excluded.update(f"{folder}/asset.{ext}" for folder in ("dashboard/src", "actions/gate")
+                    for ext in ("webp", "gif", "jpeg", "woff", "woff2", "ttf", "otf", "PNG"))
     for name in samples | excluded:
         path = tmp_path / name
         path.parent.mkdir(parents=True, exist_ok=True)
         path.touch()
-    selected = {path.relative_to(tmp_path).as_posix() for path in product_text_paths(tmp_path)}
+    paths = list(product_text_paths(tmp_path))
+    assert len(paths) == len(set(paths))
+    selected = {path.relative_to(tmp_path).as_posix() for path in paths}
     assert selected == samples | {"README.md", "AGENTS.md", "SECURITY.md", "CONTRIBUTING.md", "CHANGELOG.md",
                                   ".github/pull_request_template.md", "llms.txt", "dashboard/index.html"}
 
@@ -169,11 +188,33 @@ def test_product_text_selection(tmp_path):
     "/home/example/project", "/Users/example/file", r"D:\Users\example\file", "/mnt/d/project",
     "https://example.invalid/code/session_sample", "Claude-Session: example", "Co-Authored-By: example",
     "Ready for Claude", "upstream owner", "# Memo 2025", "Reviewed May 1, 2025",
+    "## 2025-04-01 Memo", "# 2025 Reviewed", "### 2025 Dated notes",
+    "see '/Users/example/file'", "file:///Users/example/file", "file:///D:/Users/example/file",
+    "folder=/home/example/path",
     "https://claude.ai/chat/example", "codex://threads/example", "https://chatgpt.com/c/example",
     "review round 2", "sub-session", "Final draft", "work in\nprogress", "WIP", "TODO", "fixme",
 ])
 def test_wording_flags_internal_text(sample):
     assert list(wording_problems("page.md", sample))
+
+
+@pytest.mark.parametrize("sample", [
+    "/users/{id}/profile", "GET /users/:id/profile", "/users/<id>/profile",
+    "https://example.invalid/users/example/profile", "api/users/example/profile",
+    "https://example.invalid/mnt/d/docs", "/docs/home/example/guide",
+    "# Memo\nUpdated 2025", "## 2025\nReviewed elsewhere",
+])
+def test_wording_allows_routes_and_unrelated_dates(sample):
+    assert not list(wording_problems("page.md", sample))
+
+
+def test_wording_reports_every_occurrence_without_echoing_the_text():
+    text = "TODO and FIXME\n\nwork in\nprogress\nWIP\n# 2025 Memo\n# Memo 2026"
+    assert list(wording_problems("page.md", text)) == [
+        "page.md:1 (unfinished copy)", "page.md:1 (unfinished copy)",
+        "page.md:3 (unfinished copy)", "page.md:5 (unfinished copy)",
+        "page.md:6 (dated memo)", "page.md:7 (dated memo)",
+    ]
 
 
 def test_detector_vocabulary_does_not_exempt_messages():

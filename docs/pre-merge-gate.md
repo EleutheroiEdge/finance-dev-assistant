@@ -10,24 +10,26 @@ patches, merges or financial operations. Pair it with your deterministic checks
 and your project's approval process. PASS means this component completed under
 its policy; it does not mean financial correctness or permission to merge.
 
-For automation, `gate run` is the one command to call. It plans, screens, sizes the request,
-reserves the budget, calls the model and writes the report in one step. `plan` and `review` are
-the manual flow, for a person who inspects and approves each request. Before the first run,
-check the range with [`doctor --policy`](#checking-readiness-first); see also [your first run](first-run.md).
+`gate run` automates planning, screening, request sizing, budget reservation,
+the model call and reporting. For manual approval, inspect each `plan` before
+`review`. First check the range with [`doctor --policy`](#checking-readiness-first).
+See [your first run](first-run.md).
 
 ## Reading the result
 
-Read advisory notes even on a pass. **Changes required** means a developer
-must address a blocking finding. **Reviewer decision required** calls for a
-reviewer or policy owner. **Review stopped at a limit** directs the review
-operator or budget owner to the [setting](cli-contracts.md#human-gate-summaries).
-Check whether a smaller range would fit or a budget period must reset.
-The verdict remains `BLOCKED` with `outcome_class` `refused` and exit 2.
+Anyone can read a public repository's step summary. See the private report
+for findings. Check advisories even on a pass.
+
+**Changes required** means developers must fix blockers.
+**Reviewer decision required** needs a reviewer or policy owner.
+For **Review stopped at a limit** (`BLOCKED`, `outcome_class` `refused`, exit 2),
+check the [limit](cli-contracts.md#human-gate-summaries). Consider a smaller
+range or a budget reset. **Review incomplete** omits the finding count.
+Investigate before retrying.
 
 A pass covers only files read. Neither the withheld nor the generated count
 gives a reviewed total. If policy excludes the whole change, the summary shows
-how many files changed and zero reviewed. **Review incomplete** omits the
-finding count. Investigate before retrying. See the private report for findings.
+how many files changed and zero reviewed.
 
 ## Reviewed policy and exact request
 
