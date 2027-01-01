@@ -10,10 +10,10 @@ patches, merges or financial operations. Pair it with your deterministic checks
 and your project's approval process. PASS means this component completed under
 its policy; it does not mean financial correctness or permission to merge.
 
-For automation, `gate run` is the one command to call. It plans, screens, sizes the request,
-reserves the budget, calls the model and writes the report in one step. `plan` and `review` are
-the manual flow, for a person who inspects and approves each request. Before the first run,
-check the range with [`doctor --policy`](#checking-readiness-first); see also [your first run](first-run.md).
+`gate run` automates planning, screening, request sizing, budget reservation,
+the model call and reporting. For manual approval, inspect each `plan` before
+`review`. First check the range with [`doctor --policy`](#checking-readiness-first).
+See [your first run](first-run.md).
 
 ## Reading the result
 
@@ -27,8 +27,9 @@ check the [limit](cli-contracts.md#human-gate-summaries). Consider a smaller
 range or a budget reset. **Review incomplete** omits the finding count.
 Investigate before retrying.
 
-A pass covers only files read. Withheld and generated counts give no total.
-Full exclusion shows files changed and zero reviewed.
+A pass covers only files read. Neither the withheld nor the generated count
+gives a reviewed total. If policy excludes the whole change, the summary shows
+how many files changed and zero reviewed.
 
 ## Reviewed policy and exact request
 
