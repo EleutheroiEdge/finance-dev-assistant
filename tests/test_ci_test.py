@@ -337,13 +337,21 @@ def test_changed_plan_cannot_authorize_a_skip(tamper):
     assert result.returncode and "Unexpected platform plan" in result.stderr
 
 
-def _gate(tier, platform=None, dashboard=None, changes=None, tamper=None):
+def test_all_checks_rejects_an_unknown_tier_even_when_both_plans_agree():
+    result = _gate("public", recomputed_tier="future", tamper={"tier": "future"})
+    assert result.returncode != 0
+    assert result.stderr.strip() == "Unknown coverage tier"
+
+
+def _gate(tier, platform=None, dashboard=None, changes=None, tamper=None, *, recomputed_tier=None):
     jobs = yaml.safe_load((ROOT / ".github/workflows/ci.yml").read_text(encoding="utf-8"))["jobs"]
     checks = jobs["all-checks"]
     event = {"main": "push", "manual": "workflow_dispatch"}.get(tier, "pull_request")
     actual, rows, dashboards = ci_plan(jobs, private=tier != "public", draft=tier == "draft",
                                        bot=tier == "bot", event=event)
     expected = dict(tier=actual, platform=json.dumps(rows), dashboards=json.dumps(dashboards))
+    if recomputed_tier is not None:
+        expected["tier"] = recomputed_tier
     run = checks["steps"][1]["run"]
     script = run.split("<<'PY'\n", 1)[1].rsplit("\nPY", 1)[0]
     results = dict.fromkeys(checks["needs"], "success")

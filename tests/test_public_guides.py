@@ -14,7 +14,6 @@ import pytest
 from finassist.generated_files import LOCKFILES
 from finassist.guides import guide_text
 from finassist.integrations import export_kit
-from finassist.security import PUBLIC_ASSETS
 
 ROOT = Path(__file__).resolve().parent.parent
 REPOSITORY = "/EleutheroiEdge/finance-dev-assistant/"
@@ -128,11 +127,8 @@ WORDING = {
                    r"|Reviewed[ \t]+\w+[ \t]+\d{1,2},[ \t]+20\d{2})"),
 }
 
-# SVG is text. Skip raster images, fonts and compiled files before UTF-8 decoding.
-BINARY_SUFFIXES = (PUBLIC_ASSETS - {".svg"}) | {".avif", ".bmp", ".eot", ".otf", ".pyc", ".ttf", ".woff", ".woff2"}
 
-
-def product_text_paths(root):
+def product_paths(root):
     for name in ("README.md", "llms.txt", "AGENTS.md", "SECURITY.md", "CONTRIBUTING.md", "CHANGELOG.md",
                  ".github/pull_request_template.md", "dashboard/index.html", "pyproject.toml"):
         yield root / name
@@ -147,7 +143,7 @@ def product_text_paths(root):
             continue
         if path.name in LOCKFILES or path.name in {".DS_Store", "Thumbs.db"} or path.suffix == ".lock":
             continue
-        if path.suffix.lower() not in BINARY_SUFFIXES and path.is_file():
+        if path.is_file():
             yield path
 
 
@@ -163,33 +159,73 @@ def wording_problems(relative, text):
             yield f"{relative}:{line} ({reason})"
 
 
+def product_text(root, paths, *, known_binary=frozenset()):
+    # Inspect the whole file. A suffix cannot distinguish an image from a text fixture.
+    binary = set()
+    for path in paths:
+        relative = path.relative_to(root).as_posix()
+        assert path.resolve().is_relative_to(root) and not path.is_symlink(), relative
+        try:
+            text = path.read_text(encoding="utf-8")
+        except UnicodeDecodeError:
+            text = None
+        if text is None or "\0" in text:
+            binary.add(relative)
+        else:
+            yield relative, text
+    # A new binary or a former binary that became text needs an explicit decision.
+    assert binary == known_binary, f"Review binary paths: {sorted(binary ^ known_binary)}"
+
+
 def test_product_text_has_no_internal_notes():
     problems = []
-    for path in product_text_paths(ROOT):
-        assert path.resolve().is_relative_to(ROOT) and not path.is_symlink(), path.relative_to(ROOT)
-        problems.extend(wording_problems(path.relative_to(ROOT).as_posix(), path.read_text(encoding="utf-8")))
+    for relative, text in product_text(ROOT, product_paths(ROOT)):
+        problems.extend(wording_problems(relative, text))
     assert not problems, "\n".join(problems)
+
+
+def test_product_text_checks_content_and_accounts_for_every_binary(tmp_path):
+    samples = {
+        "example.wasm": b"\x00asm\x01\x00\x00\x00",
+        "example.zip": b"PK\x03\x04\xff",
+        "example.pdf": b"%PDF-" + b"x" * 8192 + b"\xff",
+        "example.db": b"SQLite format 3\x00",
+        "notes.PNG": "Café\r\nTODO".encode(),
+    }
+    paths = []
+    for name, data in samples.items():
+        path = tmp_path / name
+        path.write_bytes(data)
+        paths.append(path)
+    known = {"example.wasm", "example.zip", "example.pdf", "example.db"}
+    texts = list(product_text(tmp_path, paths, known_binary=known))
+    assert texts == [("notes.PNG", "Café\nTODO")]
+    assert list(wording_problems(*texts[0])) == ["notes.PNG:2 (unfinished copy)"]
+    with pytest.raises(AssertionError, match="binary"):
+        list(product_text(tmp_path, paths))
+    paths[0].write_text("now text", encoding="utf-8")
+    with pytest.raises(AssertionError, match="binary"):
+        list(product_text(tmp_path, paths, known_binary=known))
 
 
 def test_product_text_selection(tmp_path):
     samples = {"pyproject.toml", "examples/nested/check.json", "examples/policy.yaml",
                "src/finassist/resources/kit/config.toml", "src/finassist/resources/example.yml",
                "src/finassist/resources/knowledge/topic/pack.json", "src/finassist/resources/sample.py",
-               "dashboard/src/mark.svg", "action.yml", "actions/gate/action.yml", "actions/gate/run.py",
-               "docs/topic/page.md", "src/finassist/cli/main.py", "src/finassist/resources/kit/page.md",
-               "src/finassist/resources/hints-example.json", "dashboard/src/view/page.tsx"}
-    excluded = {"dashboard/src/icon.png", "dashboard/dist/app.js",
-                "src/finassist/resources/dashboard/assets/app.js",
+               "dashboard/src/mark.svg", "dashboard/src/icon.png", "action.yml", "actions/gate/action.yml",
+               "actions/gate/run.py", "docs/topic/page.md", "src/finassist/cli/main.py", "dashboard/src/view/page.tsx",
+               "src/finassist/resources/kit/page.md", "src/finassist/resources/hints-example.json"}
+    excluded = {"dashboard/dist/app.js", "src/finassist/resources/dashboard/assets/app.js",
                 "actions/gate/pnpm-lock.yaml", "actions/gate/tools.lock", "actions/gate/__pycache__/run.pyc"}
     excluded.update({"actions/gate/.DS_Store", "examples/Thumbs.db",
                      "actions/gate/node_modules/lib/external.js", "src/finassist/resources/dashboard/manifest.json"})
-    excluded.update(f"{folder}/asset.{ext}" for folder in ("dashboard/src", "actions/gate")
-                    for ext in ("webp", "gif", "jpeg", "woff", "woff2", "ttf", "otf", "PNG"))
+    samples.update(f"{folder}/asset.{ext}" for folder in ("dashboard/src", "actions/gate")
+                   for ext in ("webp", "gif", "jpeg", "woff", "woff2", "ttf", "otf", "PNG"))
     for name in samples | excluded:
         path = tmp_path / name
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.touch()
-    paths = list(product_text_paths(tmp_path))
+        path.write_text("synthetic text", encoding="utf-8")
+    paths = list(product_paths(tmp_path))
     assert len(paths) == len(set(paths))
     selected = {path.relative_to(tmp_path).as_posix() for path in paths}
     assert selected == samples | {"README.md", "AGENTS.md", "SECURITY.md", "CONTRIBUTING.md", "CHANGELOG.md",

@@ -1,7 +1,11 @@
 # Project-owned review profiles in finledgerpoli
 
-The v2 `model_review` object keeps the required `profile` name. With no custom
-text it selects a shipped built-in checklist (`general`, `finance-saas`,
+A review profile is the checklist the model uses to assess a change. Configure it
+in the version-2 [pre-merge gate policy](pre-merge-gate.md#reviewed-policy-and-exact-request)
+you pass to `gate run --policy`, such as `gate-policy.json`.
+
+Set `profile` in the policy's `model_review` object. By default,
+this field selects a built-in checklist (`general`, `finance-saas`,
 `investment-research` or `quant-review`). To own the checklist, use either
 `profile_text` or the pair `profile_path` / `profile_sha256` in that same object.
 Do not supply both forms. Other required policy fields remain unchanged.
@@ -72,65 +76,8 @@ grant execution or merge authority. Protect the profile and policy with
 still need review for confidential content, correctness and consistency with project canon;
 pattern screening cannot establish those properties.
 
-Secret and confidential-figure screening is a backstop, not the control that keeps
-data private. The primary controls are the path allowlist, keeping secrets in
-gitignored files or a secret manager, and a policy that keeps client data out of
-reviewed source. A pass means only that no rule matched.
-
-In parseable `.py`/`.pyi` source, credential screening reads code with Python's own
-parser. A credential-named target given a literal value is refused: an assignment,
-typed assignment, walrus target, keyword argument, function default, dictionary
-key, attribute or subscript, including a literal fallback in `os.getenv(NAME, ...)`
-or `os.environ.get(NAME, ...)` and a literal `default=` argument. Credential names
-use the label vocabulary below: a name matches when it ends with a credential word,
-at any length and whatever characters come first. A string or numeric value must
-have at least 12 characters, counted in its source spelling; account and routing
-numbers need at least six digits, and integers count by magnitude. Type
-annotations are never inspected, so a `signing_key` field annotated
-`Ed25519PrivateKey | None` passes. Unquoted names and call results are not literals and pass. Comments,
-docstrings and other string text are screened with the text rules, and known
-secret formats are screened across the whole file. Python that does not tokenize
-and parse keeps the strict text rules.
-
-Other files (YAML, JSON, Markdown outside Python fences, TypeScript, Kotlin and so
-on) use the text rules. Credential-bearing key labels (`secret_key`, `aws_secret_access_key`,
-`access_key` and labels containing private, signing, encryption, client, master,
-auth or api), and password, secret, API-key and access/GitHub-token labels, are
-screened when their values meet the length/shape threshold. Bare `key` and
-database/cache/idempotency key labels are not treated as credentials. The
-credential-key text rule excludes unquoted calls, dotted identifier references and
-digit-free uppercase-leading whole identifiers. The whole-identifier exclusion ends
-at whitespace, end of input or annotation punctuation such as `[`, `]`, `)`, `,` or
-`;`; `/`, `+`, `=`, `-`, `:` and `@` continue a candidate literal. Uppercase-leading
-unquoted literals containing digits are screened. Custom patterns apply to every
-file, and known formats and custom patterns also read the complete serialized packet
-the model receives. Original source/request bytes are kept. Review output may quote exact credential-label
-matches from screened annotations in that request. The view preserves the label
-and masks the complete recorded annotation, including unions, so a value appended
-after `=` still undergoes assignment screening. Shorter `label: Type` quotes pass;
-unrecorded union/subscript continuations are refused conservatively. Patches screen complete post-images with their paths before target writes;
-active-policy rollback screens both versions with their paths.
-
-Known limits of the text rules, which are no longer extended:
-
-- A typed assignment in non-Python text, such as `password: str = "..."` in a
-  YAML value or a Markdown fence not marked as Python, is not detected.
-- A credential-named label followed by a digit-bearing type name, such as
-  `signing_key` annotated `Ed25519PrivateKey`, is refused in Markdown, YAML,
-  TypeScript or Kotlin.
-- Digit-free all-caps unquoted values resemble constants and are not detected.
-- Labels outside the vocabulary (for example `pwd` or `passphrase`) and values
-  shorter than the threshold are not detected.
-- Values split across lines, encoded or built at runtime are not detected.
-
-Known limits of the Python check: values computed at runtime (concatenation,
-variables and calls other than the two fallback forms above) are not literals and
-pass, and a credential written as a type annotation is not inspected.
-
-Quote literal credential values to make their intent explicit, and inspect
-outgoing requests yourself.
-Profile selection and authorization contracts remain unchanged; common text
-screening also applies to version-1 checks and manual review.
+See [credential screening and its limits](security-design.md#credential-screening)
+for the rules that apply to source files, outgoing requests, patches and rollbacks.
 
 For a history suite selecting a separate policy repository or commit, the profile
 comes from that policy selection and its immutable ignore rules also apply.

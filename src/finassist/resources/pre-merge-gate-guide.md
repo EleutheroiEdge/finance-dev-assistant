@@ -31,7 +31,7 @@ in the private report. Check advisory notes even when the gate passes.
   one before choosing a smaller commit range or waiting for a budget reset.
 - **Review incomplete** omits the finding count. Investigate before retrying.
 
-A pass covers only the files the gate could read. The summary counts withheld
+A pass covers only the files the gate read. The summary counts withheld
 and generated files separately. Neither count tells you how many files the gate
 reviewed. If policy excludes the whole change, the summary shows how many files
 changed and zero reviewed.
@@ -63,6 +63,8 @@ configuration, private formats and Git-ignored source are refused. Both source
 versions are screened. Forced tracked files are still checked against ignore
 rules from the current checkout, immutable base and merge base. Pattern-based
 screening cannot prove confidentiality; the policy owner must review the scope.
+Read about [credential screening](security-design.md#credential-screening) to
+learn which rules apply to source and outgoing requests and what they can miss.
 
 Only after the rules and reservation budget checks pass does the audit record
 `request_approved`, with `approved_by: policy`, `policy_sha256` and
