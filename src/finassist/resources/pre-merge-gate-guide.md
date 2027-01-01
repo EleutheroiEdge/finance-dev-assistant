@@ -17,17 +17,18 @@ check the range with [`doctor --policy`](#checking-readiness-first); see also [y
 
 ## Reading the result
 
-Read advisory notes even on a pass. **Changes required** means a developer
-must address a blocking finding. **Reviewer decision required** calls for a
-reviewer or policy owner. **Review stopped at a limit** directs the review
-operator or budget owner to the [setting](cli-contracts.md#human-gate-summaries).
-Check whether a smaller range would fit or a budget period must reset.
-The verdict remains `BLOCKED` with `outcome_class` `refused` and exit 2.
+Anyone can read a public repository's step summary. See the private report
+for findings. Check advisories even on a pass.
 
-A pass covers only files read. Neither the withheld nor the generated count
-gives a reviewed total. If policy excludes the whole change, the summary shows
-how many files changed and zero reviewed. **Review incomplete** omits the
-finding count. Investigate before retrying. See the private report for findings.
+**Changes required** means developers must fix blockers.
+**Reviewer decision required** needs a reviewer or policy owner.
+For **Review stopped at a limit** (`BLOCKED`, `outcome_class` `refused`, exit 2),
+check the [limit](cli-contracts.md#human-gate-summaries). Consider a smaller
+range or a budget reset. **Review incomplete** omits the finding count.
+Investigate before retrying.
+
+A pass covers only files read. Withheld and generated counts give no total.
+Full exclusion shows files changed and zero reviewed.
 
 ## Reviewed policy and exact request
 
