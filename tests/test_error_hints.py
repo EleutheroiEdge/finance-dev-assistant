@@ -19,6 +19,12 @@ ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ROOT / "src" / "finassist"
 
 
+def test_hint_files_keep_codes_in_alphabetical_order():
+    for path in sorted((SOURCE / "resources").glob("hints-*.json")):
+        codes = list(json.loads(path.read_text(encoding="utf-8")))
+        assert codes == sorted(codes), path.name
+
+
 def _modules() -> dict[str, ast.Module]:
     return {path.name: ast.parse(path.read_text(encoding="utf-8")) for path in sorted(SOURCE.glob("*.py"))}
 
