@@ -12,6 +12,7 @@ import comrak
 import pytest
 
 from finassist.generated_files import LOCKFILES
+from finassist.guides import guide_text
 from finassist.integrations import export_kit
 from finassist.security import PUBLIC_ASSETS
 
@@ -89,6 +90,17 @@ def test_user_guide_links_and_renamed_documents_resolve():
     # Public links must go straight to the canonical pages.
     for name in ["releasing.md", "repository-settings.md"]:
         assert not (ROOT / "docs" / name).exists()
+
+
+def test_gate_profile_anchor_links_to_the_offline_checklist_guide():
+    gate = guide_text("pre-merge-gate")
+    heading = "\n## Project-owned review profiles\n"
+    assert gate.count(heading) == 1
+    section = gate.split(heading)[1].split("\n## ", 1)[0]
+    assert "review-profiles.md" in targets(section)
+    profiles = guide_text("review-profiles")
+    for field in ("profile_text", "profile_path", "profile_sha256"):
+        assert field in profiles and field not in section
 
 
 def test_exported_guide_relative_links_resolve_inside_kit(tmp_path):
