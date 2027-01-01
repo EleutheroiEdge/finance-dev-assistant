@@ -39,6 +39,30 @@ See GitHub's guides for [push protection](https://docs.github.com/en/code-securi
 [private reporting](https://docs.github.com/en/code-security/how-tos/report-and-fix-vulnerabilities/configure-vulnerability-reporting/configure-for-a-repository)
 and [CodeQL setup](https://docs.github.com/en/code-security/how-tos/find-and-fix-code-vulnerabilities/configure-code-scanning/configuring-advanced-setup-for-code-scanning).
 
+## CI coverage
+
+The `checks` workflow runs lint, Python 3.11–3.13 tests, dashboard checks and
+container isolation on Linux. Additional coverage depends on the repository
+and event.
+
+| Run | Additional checks |
+| --- | --- |
+| Private pull requests, including drafts, Dependabot and ready pull requests | None |
+| Private pushes to `main` and merge queue candidates (`merge_group`) | None |
+| Private manual runs (`workflow_dispatch`) | Windows with Python 3.12, macOS with Python 3.13 and the macOS dashboard |
+| Public runs on every supported event | Windows and macOS with Python 3.11–3.13 and dashboard checks on both systems |
+
+Branch protection can require `all-checks`. Every job in the plan must pass.
+A failure, cancellation or unexpected skip blocks the check. A private draft
+also fails `all-checks` even when Linux passes. Marking it ready for review
+runs the Linux checks again.
+
+In a private repository, automatic runs cover Linux only. Select the
+`checks` workflow and run it manually on a branch or tag pointing to the
+release commit. Check that the run recorded the intended commit and that
+the Windows and macOS jobs passed.
+See the [release requirements](releasing.md) for the remaining checks.
+
 ## Dependency and scanning workflows
 
 Dependabot checks pip, the dashboard's npm ecosystem (pnpm lockfile) and Actions
@@ -88,9 +112,8 @@ claim a finding cleared until a new scan reports it.
 Python CI/release dependencies are exact pins with distribution hashes in
 `requirements-dev.lock`, resolved for supported Python versions and platforms.
 Regenerate from `pyproject.toml` with the command in the lockfile header, review
-version/hash changes and run the full native matrix: in a private repository a draft pull request runs the Linux
-jobs only, so mark it ready for review to run Windows and macOS too. Branch protection can require the one check
-`all-checks`, which passes only when every job ran and passed. Installs use
+version and hash changes and test the new lock on each supported platform.
+See [CI coverage](#ci-coverage) for the available jobs. Installs use
 `pip --require-hashes` with wheels required by default. The sole source-build
 exception is comrak on Windows/Python 3.11–3.13: its sdist hash is checked,
 Maturin is first installed from the same hash lock, build isolation is disabled,

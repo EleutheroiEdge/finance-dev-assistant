@@ -1,3 +1,5 @@
+import json
+import sys
 from pathlib import Path
 import os
 import re
@@ -6,6 +8,21 @@ import subprocess
 import pytest
 from finassist.platform_support import find_tool
 from finassist.scope import git_environment
+
+
+def ci_plan(jobs, *, private=False, event="pull_request", draft=False, bot=False):
+    """Run the workflow's matrix selection with synthetic event flags."""
+    import tempfile
+
+    step = next(step for step in jobs["plan"]["steps"] if step.get("id") == "plan")
+    assert step["shell"] == "python3 -I {0}"
+    with tempfile.TemporaryDirectory() as directory:
+        output = Path(directory) / "outputs"
+        env = dict(os.environ, PRIVATE=str(private).lower(), EVENT=event, DRAFT=str(draft).lower(),
+                   BOT=str(bot).lower(), GITHUB_OUTPUT=str(output))
+        subprocess.run([sys.executable, "-I", "-c", step["run"]], cwd=directory, env=env, check=True)
+        values = dict(line.split("=", 1) for line in output.read_text(encoding="utf-8").splitlines())
+    return values["tier"], json.loads(values["platform"]), json.loads(values["dashboards"])
 
 
 def pytest_configure(config):

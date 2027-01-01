@@ -13,6 +13,7 @@ from packaging.utils import canonicalize_name
 import pytest
 import yaml
 
+from conftest import ci_plan
 from scripts import ci_install
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -63,10 +64,10 @@ def test_workflows_keep_hash_verification_and_existing_check_identities():
             if "uses" in step:
                 assert re.fullmatch(r"[^@]+@[a-f0-9]{40}", step["uses"].split()[0])
         if name == "ci.yml":
-            assert set(workflow["jobs"]) == {"lint", "test", "platform", "dashboard", "dashboard-platform", "isolation",
+            assert set(workflow["jobs"]) == {"plan", "lint", "test", "platform", "dashboard", "dashboard-platform", "isolation",
                                              "all-checks"}
-            assert [item["check_name"] for job in ("test", "platform")
-                    for item in workflow["jobs"][job]["strategy"]["matrix"]["include"]] == [
+            rows = workflow["jobs"]["test"]["strategy"]["matrix"]["include"] + ci_plan(workflow["jobs"])[1]
+            assert [item["check_name"] for item in rows] == [
                 "test (3.11)", "test (3.12)", "test (3.13)", "platform (Windows, 3.11)",
                 "platform (Windows, 3.12)", "platform (Windows)", "platform (macOS, 3.11)",
                 "platform (macOS, 3.12)", "platform (macOS)",
@@ -113,10 +114,12 @@ def test_the_wheel_tool_installs_exactly_one_built_wheel(tmp_path, monkeypatch):
 
 def test_native_upgrade_checks_have_a_bounded_windows_time_allowance():
     workflow = yaml.safe_load((ROOT / ".github/workflows/ci.yml").read_text(encoding="utf-8"))
-    for job in (workflow["jobs"]["test"], workflow["jobs"]["platform"]):
+    jobs = workflow["jobs"]
+    for name in ("test", "platform"):
+        job = jobs[name]
         assert job["timeout-minutes"] == "${{ matrix.timeout_minutes }}"
-        for item in job["strategy"]["matrix"]["include"]:
-            # A private repository's runners have half the cores, and the tests run one group per core.
+        rows = job["strategy"]["matrix"]["include"] if name == "test" else ci_plan(jobs)[1]
+        for item in rows:
             assert item["timeout_minutes"] == {"windows-latest": 90, "macos-latest": 40}.get(item["os"], 30)
     assert workflow["jobs"]["dashboard"]["timeout-minutes"] == workflow["jobs"]["dashboard-platform"]["timeout-minutes"]
     assert workflow["jobs"]["dashboard"]["timeout-minutes"] == 15

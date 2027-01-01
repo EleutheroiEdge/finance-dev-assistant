@@ -12,7 +12,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from conftest import command
+from conftest import ci_plan, command
 from finassist.cli import main
 from finassist.config import Config
 from finassist.errors import AssistantError
@@ -429,7 +429,7 @@ def test_ci_covers_each_native_python_version_and_the_protection_proposal_requir
 
     root = Path(__file__).resolve().parents[1]
     jobs = yaml.safe_load((root / ".github/workflows/ci.yml").read_text(encoding="utf-8"))["jobs"]
-    rows = [row for job in ("test", "platform") for row in jobs[job]["strategy"]["matrix"]["include"]]
+    rows = jobs["test"]["strategy"]["matrix"]["include"] + ci_plan(jobs)[1]
     for system in ("ubuntu-24.04", "windows-latest", "macos-latest"):
         assert {row["python"] for row in rows if row["os"] == system} == {"3.11", "3.12", "3.13"}
     proposal = json.loads((root / "docs/maintainers/branch-protection-proposal.json").read_text(encoding="utf-8"))

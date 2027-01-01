@@ -30,14 +30,25 @@ A saved record binds an action to hashes. Readiness requires matching configurat
 
 A local patch guard and a live server policy protect different boundaries. The read-only GitHub inspector reports classic PR, CI, administrator, force-push and deletion controls. A zero formal-approval count is an explicit policy observation. Your team must independently verify actual reviews, discussions and current server rules.
 
-Adapt the [branch-protection template](maintainers/branch-protection-proposal.json) to your check identities: it requires the one check `all-checks`, which passes only when every job, the native platform and isolation checks included, ran and passed. Require up-to-date successful CI, PRs, resolved conversations, administrator enforcement and linear history; prevent force pushes and deletion. Require an independent formal approval when an eligible reviewer exists. With a sole author, select a workable approval policy explicitly; model comments are not GitHub approvals. See the [settings checklist](maintainers/repository-settings.md).
+Adapt the [branch-protection template](maintainers/branch-protection-proposal.json) to your check identities.
+It requires `all-checks`. Every job in the [CI plan](maintainers/repository-settings.md#ci-coverage)
+must pass, including Linux isolation. Private drafts cannot pass this check.
+In a private repository, run `checks` manually on a branch or tag pointing
+to the release commit. Verify the commit recorded by the run and the Windows
+and macOS results. Automatic runs cover Linux only.
+
+Require up-to-date successful CI, PRs, resolved conversations, administrator
+enforcement and linear history. Prevent force pushes and deletion. Require
+an independent formal approval when an eligible reviewer exists. With a sole
+author, select a workable approval policy explicitly. Model comments do not
+count as GitHub approvals. See the [settings checklist](maintainers/repository-settings.md).
 
 ## Limits
 
 - Pattern screening cannot establish confidentiality. Inspect the outgoing request yourself; prompt delimiters cannot make untrusted text safe.
 - Local hash chains detect corruption but do not defeat a malicious same-user rewrite. Independent identities, retention and external integrity anchors require a separate integration.
 - `check` tests committed source, not an uncommitted applied proposal. Commit a candidate in an isolated feature branch or use a separately reviewed adapter.
-- Native tests cover Windows, macOS and Linux; real OCI isolation is exercised on Linux. Runtime sharing, contexts and host/kernel safety remain your responsibility. Local recipes require trusted-code approval and have no OS sandbox.
+- The plan determines which native tests run on Linux, Windows and macOS. Only Linux runs the real OCI isolation tests. Runtime sharing, contexts and host/kernel safety remain your responsibility. Local recipes require trusted-code approval and have no OS sandbox.
 - Synthetic tests and mocked transports exercise contracts, not live protocol compatibility, model quality or the truth of findings. Version pins and release provenance do not replace complete dependency artifact-hash locking or security review.
 - Configuration and local evidence do not authorize merges, deployment, settings changes or financial actions. No settings-write command or hosted production target is provided.
 
